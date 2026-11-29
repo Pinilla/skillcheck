@@ -49,6 +49,25 @@ export function pointAlongPolyline(points: readonly Point[], length: number): Po
   return pointAt(points, points.length - 1);
 }
 
+export function distanceToSegment(point: Point, start: Point, end: Point): number {
+  return distanceBetween(
+    point,
+    interpolate(start, end, closestFractionOnSegment(start, end, point)),
+  );
+}
+
+export function distanceBetweenSegments(a: Point, b: Point, c: Point, d: Point): number {
+  if (segmentsCross(a, b, c, d)) {
+    return 0;
+  }
+  return Math.min(
+    distanceToSegment(a, c, d),
+    distanceToSegment(b, c, d),
+    distanceToSegment(c, a, b),
+    distanceToSegment(d, a, b),
+  );
+}
+
 export function interpolate(start: Point, end: Point, fraction: number): Point {
   return { x: start.x + (end.x - start.x) * fraction, y: start.y + (end.y - start.y) * fraction };
 }
@@ -74,6 +93,18 @@ function closestFractionOnSegment(start: Point, end: Point, point: Point): numbe
     return 0;
   }
   return clampToUnit(((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared);
+}
+
+function segmentsCross(a: Point, b: Point, c: Point, d: Point): boolean {
+  const abC = turnDirection(a, b, c);
+  const abD = turnDirection(a, b, d);
+  const cdA = turnDirection(c, d, a);
+  const cdB = turnDirection(c, d, b);
+  return abC * abD < 0 && cdA * cdB < 0;
+}
+
+function turnDirection(from: Point, to: Point, point: Point): number {
+  return Math.sign((to.x - from.x) * (point.y - from.y) - (to.y - from.y) * (point.x - from.x));
 }
 
 function pointAt(points: readonly Point[], index: number): Point {

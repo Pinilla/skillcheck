@@ -2,6 +2,7 @@ import { Container, Graphics } from "pixi.js";
 import type { Effects } from "../../game/effects.ts";
 import type { Point } from "../../game/geometry.ts";
 import type { OperationLayout, OperationState } from "../../game/minigames/operation.ts";
+import { WALL_THICKNESS } from "../../game/minigames/operation-path.ts";
 import { PALETTE } from "../palette.ts";
 import { traceArenaOutline } from "./arena-shapes.ts";
 import { createHud } from "./hud.ts";
@@ -11,7 +12,6 @@ export type OperationView = {
   render(state: OperationState): void;
 };
 
-const WALL_THICKNESS = 10;
 const NEEDLE_RADIUS = 5;
 const BLIND_LIGHT_RADIUS = 70;
 const MARKER_RADIUS = 14;
