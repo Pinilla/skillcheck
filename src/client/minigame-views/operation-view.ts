@@ -4,7 +4,7 @@ import type { Point } from "../../game/geometry.ts";
 import type { OperationLayout, OperationState } from "../../game/minigames/operation.ts";
 import { WALL_THICKNESS } from "../../game/minigames/operation-path.ts";
 import { PALETTE } from "../palette.ts";
-import { traceArenaOutline } from "./arena-shapes.ts";
+import { drawArenaPanel, traceArenaOutline } from "./arena-shapes.ts";
 import { createHud } from "./hud.ts";
 
 export type OperationView = {
@@ -27,7 +27,7 @@ export function createOperationView(layout: OperationLayout, effects: Effects): 
   const blind = effects.has("blind");
   const startPad = drawPad(layout, firstPoint(layout.path), PALETTE.startPad);
   touchFlash.alpha = 0;
-  view.addChild(drawPanel(), drawCorridor(layout), startPad);
+  view.addChild(drawArenaPanel(), drawCorridor(layout), startPad);
   if (blind) {
     goal.alpha = 0.6;
     view.addChild(touchFlash, darkness, goal);
@@ -75,12 +75,6 @@ function drawResumeMarker(marker: Graphics, state: OperationState) {
     .fill(PALETTE.marker);
 }
 
-function drawPanel(): Graphics {
-  return traceArenaOutline(new Graphics())
-    .fill(PALETTE.panel)
-    .stroke({ width: 3, color: PALETTE.panelEdge });
-}
-
 function drawCorridor(layout: OperationLayout): Graphics {
   const corridor = new Graphics();
   traceLine(corridor, layout.path).stroke({
@@ -119,11 +113,15 @@ function drawNeedle(needle: Graphics, state: OperationState) {
   if (state.needle === undefined) {
     return;
   }
+  const { x, y } = state.needle;
+  if (state.layout.carryRadius > 0) {
+    needle
+      .circle(x, y, state.layout.carryRadius)
+      .fill({ color: PALETTE.carriedBlob, alpha: 0.85 })
+      .stroke({ width: 2, color: PALETTE.background });
+  }
   const color = state.touching ? PALETTE.touchFlash : PALETTE.needle;
-  needle
-    .circle(state.needle.x, state.needle.y, NEEDLE_RADIUS)
-    .fill(color)
-    .stroke({ width: 2, color: PALETTE.background });
+  needle.circle(x, y, NEEDLE_RADIUS).fill(color).stroke({ width: 2, color: PALETTE.background });
 }
 
 function drawDarkness(darkness: Graphics, light: Point) {

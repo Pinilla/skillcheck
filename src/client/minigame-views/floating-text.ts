@@ -36,12 +36,9 @@ export function createFloatingText(): FloatingText {
   const view = new Container();
   const floaters: Floater[] = [];
   let shownCount = 0;
-  let nextFreeMs = 0;
+  let lastBatchEndsMs = 0;
 
-  function spawn(text: Text, at: Point, nowMs: number) {
-    const bornMs = Math.max(nowMs, nextFreeMs);
-    const stackIndex = floaters.filter((floater) => floater.bornMs >= nowMs).length;
-    nextFreeMs = bornMs + STAGGER_MS;
+  function spawn(text: Text, at: Point, bornMs: number, stackIndex: number) {
     text.anchor.set(0.5);
     text.position.set(clampX(at.x), at.y - stackIndex * STACK_GAP);
     text.visible = false;
@@ -52,13 +49,15 @@ export function createFloatingText(): FloatingText {
   return {
     view,
     showNewEvents(events, nowMs) {
-      for (const event of events.slice(shownCount)) {
-        spawn(scoringText(event), event.at ?? DEFAULT_POSITION, nowMs);
-      }
+      events.slice(shownCount).forEach((event, index) => {
+        const bornMs = nowMs + index * STAGGER_MS;
+        spawn(scoringText(event), event.at ?? DEFAULT_POSITION, bornMs, index);
+        lastBatchEndsMs = bornMs;
+      });
       shownCount = events.length;
     },
     announce(text, nowMs) {
-      spawn(bigText(text), DEFAULT_POSITION, nowMs);
+      spawn(bigText(text), DEFAULT_POSITION, Math.max(nowMs, lastBatchEndsMs + STAGGER_MS), 0);
     },
     animate(nowMs) {
       for (const floater of [...floaters]) {

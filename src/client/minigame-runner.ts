@@ -1,5 +1,5 @@
 import type { Application, Ticker } from "pixi.js";
-import type { MinigameInput, MinigameResult } from "../game/minigames/minigame.ts";
+import type { MinigameResult, PointerInput } from "../game/minigames/minigame.ts";
 import { fitArena, viewToArena } from "./arena-layout.ts";
 import type { MinigameSession } from "./minigame-session.ts";
 
@@ -22,11 +22,19 @@ export function runMinigame(
     session.view.scale.set(fit.scale);
   }
 
-  function toInput(kind: MinigameInput["kind"], event: PointerEvent): MinigameInput {
+  function toInput(kind: PointerInput["kind"], event: PointerEvent): PointerInput {
     const bounds = canvas.getBoundingClientRect();
     const fit = fitArena(app.screen.width, app.screen.height);
     const viewPoint = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
     return { kind, atMs: event.timeStamp, position: viewToArena(fit, viewPoint) };
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.repeat || event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    session.input({ kind: "key", atMs: event.timeStamp, key: event.key });
   }
 
   function onPointerMove(event: PointerEvent) {
@@ -61,6 +69,8 @@ export function runMinigame(
     app.renderer.off("resize", fitToScreen);
     canvas.removeEventListener("pointermove", onPointerMove);
     canvas.removeEventListener("pointerdown", onPointerDown);
+    document.removeEventListener("keydown", onKeyDown);
+    session.dispose();
     app.stage.removeChild(session.view);
     session.view.destroy({ children: true });
     delete document.body.dataset.phase;
@@ -71,6 +81,7 @@ export function runMinigame(
   app.renderer.on("resize", fitToScreen);
   canvas.addEventListener("pointermove", onPointerMove);
   canvas.addEventListener("pointerdown", onPointerDown);
+  document.addEventListener("keydown", onKeyDown);
   app.ticker.add(onTick);
   return { stop };
 }

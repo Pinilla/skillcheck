@@ -1,10 +1,18 @@
 import { clampToUnit, type Point } from "../geometry.ts";
 
-export type MinigameInput = {
+export type PointerInput = {
   kind: "move" | "press";
   atMs: number;
   position: Point;
 };
+
+export type KeyInput = {
+  kind: "key";
+  atMs: number;
+  key: string;
+};
+
+export type MinigameInput = PointerInput | KeyInput;
 
 export type MinigameResult = {
   failed: boolean;
@@ -47,6 +55,10 @@ export function createScoringLog(): ScoringLog {
     },
     events: () => events,
   };
+}
+
+export function speedScore(takenMs: number, parMs: number, limitMs: number): number {
+  return clampToUnit((limitMs - takenMs) / (limitMs - parMs));
 }
 
 export function toEfficiency(score: number): number {

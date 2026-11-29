@@ -1,50 +1,121 @@
+import type { CalledShotSettings } from "./minigames/called-shot.ts";
+import type { FanTheHammerSettings } from "./minigames/fan-the-hammer.ts";
 import type { OperationSettings } from "./minigames/operation.ts";
 import type { QuickDrawSettings } from "./minigames/quick-draw.ts";
+import type { RhythmSettings } from "./minigames/rhythm.ts";
+import type { TypingBurstSettings } from "./minigames/typing-burst.ts";
+import type { TypingDefenseSettings } from "./minigames/typing-defense.ts";
+import type { TypingLineSettings } from "./minigames/typing-line.ts";
 
-export type ClassId = "surgeon" | "gunslinger";
-
-export type AbilityPurpose = "heal" | "damage";
+export type ClassId = "troll" | "surgeon" | "gunslinger" | "bard";
 
 export type AbilityMinigame =
   | { kind: "operation"; settings: OperationSettings }
-  | { kind: "quick-draw"; settings: QuickDrawSettings };
+  | { kind: "quick-draw"; settings: QuickDrawSettings }
+  | { kind: "fan-the-hammer"; settings: FanTheHammerSettings }
+  | { kind: "called-shot"; settings: CalledShotSettings }
+  | { kind: "typing-line"; settings: TypingLineSettings }
+  | { kind: "typing-defense"; settings: TypingDefenseSettings }
+  | { kind: "typing-burst"; settings: TypingBurstSettings }
+  | { kind: "rhythm"; settings: RhythmSettings };
 
 export type Ability = {
   id: string;
   name: string;
   classId: ClassId;
-  purpose: AbilityPurpose;
   description: string;
   instructions: string;
   critThreshold: number;
+  describeOutcome(percent: number): string;
   minigame: AbilityMinigame;
 };
 
 export const CLASS_NAMES: Record<ClassId, string> = {
+  troll: "Troll",
   surgeon: "Surgeon",
   gunslinger: "Gunslinger",
+  bard: "Bard",
 };
 
+const SURGEON_PATH = { parSpeed: 380, timeLimitFactor: 2 };
+
+const BARD_SONG = { leadInMs: 1600 };
+
 export const ABILITIES: readonly Ability[] = [
+  {
+    id: "taunt",
+    name: "Taunt",
+    classId: "troll",
+    description: "Insult the dragon so it attacks you. A crit holds it for an extra round.",
+    instructions: "Type the insult. Speed counts, and every typo costs.",
+    critThreshold: 0.9,
+    describeOutcome: (percent) => `Taunt pulls the dragon with ${percent}% of its base force.`,
+    minigame: {
+      kind: "typing-line",
+      settings: {
+        parCharactersPerSecond: 5,
+        timeLimitFactor: 1.8,
+        typoPenalty: 0.04,
+        readingMs: 2000,
+      },
+    },
+  },
+  {
+    id: "guard",
+    name: "Guard",
+    classId: "troll",
+    description: "Shield an ally. Words fly at them, and each one you type is blocked.",
+    instructions: "Type each word before it reaches your ally on the left.",
+    critThreshold: 0.9,
+    describeOutcome: (percent) => `Guard blocks ${percent}% of its base damage for your ally.`,
+    minigame: {
+      kind: "typing-defense",
+      settings: {
+        words: 8,
+        leadInMs: 800,
+        spawnIntervalMs: 700,
+        travelMs: 3200,
+        typoPenalty: 0.02,
+      },
+    },
+  },
+  {
+    id: "smash",
+    name: "Smash",
+    classId: "troll",
+    description: "A big hit. Five seconds to type as many battle words as you can.",
+    instructions: "When SMASH appears, type the words. No spaces needed.",
+    critThreshold: 0.85,
+    describeOutcome: (percent) => `Smash hits for ${percent}% of its base damage.`,
+    minigame: {
+      kind: "typing-burst",
+      settings: {
+        readyMs: 1200,
+        durationMs: 5000,
+        targetCharactersPerSecond: 6,
+        typoPenalty: 0.03,
+      },
+    },
+  },
   {
     id: "stitch",
     name: "Stitch",
     classId: "surgeon",
-    purpose: "heal",
-    description: "A small heal. The path is wide and forgives three wall touches.",
+    description: "A small heal. The path forgives three wall touches.",
     instructions:
       "Click the green pad, then guide the needle to the gold pad without touching the walls.",
     critThreshold: 0.9,
+    describeOutcome: (percent) => `Stitch heals for ${percent}% of its base amount.`,
     minigame: {
       kind: "operation",
       settings: {
         corridorWidth: 48,
         lanes: 2,
         wigglesPerLane: 8,
+        carryRadius: 0,
         allowedTouches: 3,
         touchPenalty: 0.15,
-        parSpeed: 380,
-        timeLimitFactor: 2,
+        ...SURGEON_PATH,
       },
     },
   },
@@ -52,17 +123,18 @@ export const ABILITIES: readonly Ability[] = [
     id: "transplant",
     name: "Transplant",
     classId: "surgeon",
-    purpose: "heal",
     description: "A big heal. The path is narrow and the first wall touch fails it.",
     instructions:
       "Click the green pad, then guide the needle to the gold pad. One touch and it's over.",
     critThreshold: 0.9,
+    describeOutcome: (percent) => `Transplant heals for ${percent}% of its base amount.`,
     minigame: {
       kind: "operation",
       settings: {
         corridorWidth: 32,
         lanes: 3,
         wigglesPerLane: 9,
+        carryRadius: 0,
         allowedTouches: 0,
         touchPenalty: 0,
         parSpeed: 330,
@@ -71,14 +143,38 @@ export const ABILITIES: readonly Ability[] = [
     },
   },
   {
+    id: "extract",
+    name: "Extract",
+    classId: "surgeon",
+    description:
+      "Cures a debuff. Carry it out along the path. It is bulky, so the walls are closer.",
+    instructions:
+      "Click the green pad and carry the purple blob to the gold pad. One touch allowed.",
+    critThreshold: 0.9,
+    describeOutcome: (percent) => `Extract cures with ${percent}% of its base strength.`,
+    minigame: {
+      kind: "operation",
+      settings: {
+        corridorWidth: 56,
+        lanes: 2,
+        wigglesPerLane: 6,
+        carryRadius: 12,
+        allowedTouches: 1,
+        touchPenalty: 0.25,
+        parSpeed: 340,
+        timeLimitFactor: 2,
+      },
+    },
+  },
+  {
     id: "quick-draw",
     name: "Quick draw",
     classId: "gunslinger",
-    purpose: "damage",
     description:
       "One shot. Speed after the signal sets the damage, and the ring you hit multiplies it.",
     instructions: "Wait for DRAW, then click the target. Shooting early is a misfire.",
     critThreshold: 0.85,
+    describeOutcome: (percent) => `Quick draw hits for ${percent}% of its base damage.`,
     minigame: {
       kind: "quick-draw",
       settings: {
@@ -87,6 +183,105 @@ export const ABILITIES: readonly Ability[] = [
         maxDelayMs: 3500,
         bestReactionMs: 450,
         worstReactionMs: 1500,
+      },
+    },
+  },
+  {
+    id: "fan-the-hammer",
+    name: "Fan the hammer",
+    classId: "gunslinger",
+    description: "Six targets, six bullets. Each hit counts by the ring it lands in.",
+    instructions: "Click each target before it vanishes. A miss wastes a bullet.",
+    critThreshold: 0.85,
+    describeOutcome: (percent) => `Fan the hammer hits for ${percent}% of its base damage.`,
+    minigame: {
+      kind: "fan-the-hammer",
+      settings: {
+        targets: 6,
+        leadInMs: 900,
+        spawnIntervalMs: 550,
+        targetLifetimeMs: 1100,
+        targetRadius: 34,
+      },
+    },
+  },
+  {
+    id: "called-shot",
+    name: "Called shot",
+    classId: "gunslinger",
+    description: "One bullet at a moving weak spot. A hit staggers the dragon and stops its flame.",
+    instructions: "Track the weak spot and click it. Faster and closer to center scores more.",
+    critThreshold: 0.85,
+    describeOutcome: (percent) => `Called shot staggers with ${percent}% of its base force.`,
+    minigame: {
+      kind: "called-shot",
+      settings: {
+        weakSpotRadius: 18,
+        fastHitMs: 1200,
+        windowMs: 4500,
+        swingX: 220,
+        swingY: 120,
+        cyclesPerSecond: 0.35,
+      },
+    },
+  },
+  {
+    id: "anthem",
+    name: "Anthem",
+    classId: "bard",
+    description: "An upbeat song that makes every ally's next minigame easier.",
+    instructions: "Press D F J K as notes cross the line.",
+    critThreshold: 0.9,
+    describeOutcome: (percent) => `Anthem helps the party with ${percent}% of its base boost.`,
+    minigame: {
+      kind: "rhythm",
+      settings: {
+        beatsPerMinute: 128,
+        beats: 12,
+        notesPerBeat: 2,
+        noteChance: 0.7,
+        chordChance: 0.1,
+        ...BARD_SONG,
+      },
+    },
+  },
+  {
+    id: "dirge",
+    name: "Dirge",
+    classId: "bard",
+    description: "A slow, off-beat lament that weakens the dragon's next attack.",
+    instructions: "Press D F J K as notes cross the line. Watch the off-beats.",
+    critThreshold: 0.9,
+    describeOutcome: (percent) => `Dirge weakens the dragon with ${percent}% of its base effect.`,
+    minigame: {
+      kind: "rhythm",
+      settings: {
+        beatsPerMinute: 80,
+        beats: 8,
+        notesPerBeat: 2,
+        noteChance: 0.5,
+        chordChance: 0.3,
+        ...BARD_SONG,
+      },
+    },
+  },
+  {
+    id: "cleansing-chord",
+    name: "Cleansing chord",
+    classId: "bard",
+    description: "Nearly every note is a chord. Removes debuffs from allies nearby.",
+    instructions: "Press both keys of each chord together as it crosses the line.",
+    critThreshold: 0.9,
+    describeOutcome: (percent) => `Cleansing chord cleanses with ${percent}% of its base reach.`,
+    minigame: {
+      kind: "rhythm",
+      settings: {
+        beatsPerMinute: 96,
+        beats: 10,
+        notesPerBeat: 1,
+        noteChance: 1,
+        chordChance: 0.9,
+        ...BARD_SONG,
       },
     },
   },
