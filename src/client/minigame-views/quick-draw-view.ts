@@ -1,7 +1,11 @@
 import { Container, Graphics } from "pixi.js";
 import type { Effects } from "../../game/effects.ts";
 import type { Point } from "../../game/geometry.ts";
-import type { QuickDrawLayout, QuickDrawState } from "../../game/minigames/quick-draw.ts";
+import {
+  TARGET_RINGS,
+  type QuickDrawLayout,
+  type QuickDrawState,
+} from "../../game/minigames/quick-draw.ts";
 import { PALETTE } from "../palette.ts";
 import { traceArenaBelow, traceArenaOutline } from "./arena-shapes.ts";
 import { createHud } from "./hud.ts";
@@ -65,14 +69,12 @@ function drawBackdrop(): Graphics {
 
 function drawTarget(layout: QuickDrawLayout): Graphics {
   const { x, y } = layout.target;
-  const radius = layout.targetRadius;
-  const target = new Graphics()
-    .circle(x, y, radius)
-    .fill(PALETTE.targetRing)
-    .circle(x, y, radius * 0.66)
-    .fill(PALETTE.targetCenter)
-    .circle(x, y, radius * 0.33)
-    .fill(PALETTE.targetRing);
+  const target = new Graphics();
+  const outermostFirst = [...TARGET_RINGS].reverse();
+  outermostFirst.forEach((ring, index) => {
+    const color = index % 2 === 0 ? PALETTE.targetRing : PALETTE.targetCenter;
+    target.circle(x, y, layout.targetRadius * ring.radiusFraction).fill(color);
+  });
   target.visible = false;
   return target;
 }

@@ -35,6 +35,18 @@ export type QuickDrawState = {
   reactionWindowMs: number;
 };
 
+export type TargetRing = {
+  name: string;
+  radiusFraction: number;
+  multiplier: number;
+};
+
+export const TARGET_RINGS: readonly TargetRing[] = [
+  { name: "Bullseye", radiusFraction: 1 / 3, multiplier: 1 },
+  { name: "Middle ring", radiusFraction: 2 / 3, multiplier: 0.85 },
+  { name: "Outer ring", radiusFraction: 1, multiplier: 0.7 },
+];
+
 const TARGET_AREA = { left: 80, right: 880, top: 120, bottom: 480 };
 
 export function quickDrawLayout(settings: QuickDrawSettings, seed: number): QuickDrawLayout {
@@ -88,10 +100,14 @@ export function createQuickDraw(
     if (reactionMs > settings.worstReactionMs) {
       return tooSlow();
     }
-    if (distanceBetween(at, layout.target) > layout.targetRadius) {
+    const ring = ringAt(distanceBetween(at, layout.target) / layout.targetRadius);
+    if (ring === undefined) {
       return failure("Missed the target.");
     }
-    return success(scoreForReaction(reactionMs), `Hit in ${Math.round(reactionMs)} ms.`);
+    return success(
+      scoreForReaction(reactionMs) * ring.multiplier,
+      `${ring.name} in ${Math.round(reactionMs)} ms.`,
+    );
   }
 
   function scoreForReaction(reactionMs: number): number {
@@ -127,6 +143,10 @@ export function createQuickDraw(
     }),
     result: () => result,
   };
+}
+
+function ringAt(distanceFraction: number): TargetRing | undefined {
+  return TARGET_RINGS.find((ring) => distanceFraction <= ring.radiusFraction);
 }
 
 function tooSlow(): MinigameResult {

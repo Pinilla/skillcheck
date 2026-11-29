@@ -35,6 +35,20 @@ export function projectOntoPolyline(points: readonly Point[], point: Point): Pol
   return best;
 }
 
+export function pointAlongPolyline(points: readonly Point[], length: number): Point {
+  let remaining = Math.max(0, length);
+  for (let index = 1; index < points.length; index++) {
+    const start = pointAt(points, index - 1);
+    const end = pointAt(points, index);
+    const segmentLength = distanceBetween(start, end);
+    if (remaining <= segmentLength && segmentLength > 0) {
+      return interpolate(start, end, remaining / segmentLength);
+    }
+    remaining -= segmentLength;
+  }
+  return pointAt(points, points.length - 1);
+}
+
 export function interpolate(start: Point, end: Point, fraction: number): Point {
   return { x: start.x + (end.x - start.x) * fraction, y: start.y + (end.y - start.y) * fraction };
 }

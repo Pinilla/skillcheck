@@ -4,6 +4,7 @@ import {
   clampToUnit,
   distanceBetween,
   polylineLength,
+  pointAlongPolyline,
   projectOntoPolyline,
   stepsBetween,
   type Point,
@@ -41,6 +42,8 @@ export type OperationState = {
   layout: OperationLayout;
   needle: Point | undefined;
   touching: boolean;
+  onTrack: boolean;
+  resumePoint: Point;
   touches: number;
   allowedTouches: number;
   progress: number;
@@ -54,7 +57,8 @@ const PATH_TOP = 130;
 const PATH_BOTTOM = 450;
 const MAX_RISE = 170;
 const SAMPLE_STEP = 4;
-const PROGRESS_SLACK = 40;
+const MINIMUM_PROGRESS_SLACK = 40;
+const PROGRESS_SLACK_IN_CORRIDOR_WIDTHS = 1.5;
 const BASE_SCORE_FOR_FINISHING = 0.4;
 
 export function operationLayout(settings: OperationSettings, seed: number): OperationLayout {
@@ -74,9 +78,14 @@ export function createOperation(
 ): Minigame<OperationState> {
   const layout = operationLayout(settings, seed);
   const confused = effects.has("confused");
+  const progressSlack = Math.max(
+    MINIMUM_PROGRESS_SLACK,
+    settings.corridorWidth * PROGRESS_SLACK_IN_CORRIDOR_WIDTHS,
+  );
   let phase: OperationPhase = "waiting";
   let needle: Point | undefined;
   let touching = false;
+  let onTrack = true;
   let touches = 0;
   let progressLength = 0;
   let startedAtMs = 0;
@@ -128,13 +137,16 @@ export function createOperation(
       isInPad(point, startPad()) ||
       isInPad(point, endPad());
     if (!inside) {
+      onTrack = false;
       touchWall();
       return;
     }
     touching = false;
-    if (projection.alongLength <= progressLength + PROGRESS_SLACK) {
-      progressLength = Math.max(progressLength, projection.alongLength);
+    onTrack = projection.alongLength <= progressLength + progressSlack;
+    if (!onTrack) {
+      return;
     }
+    progressLength = Math.max(progressLength, projection.alongLength);
     if (isInPad(point, endPad()) && hasCoveredPath()) {
       finishWith(scoreForFinishing(atMs - startedAtMs));
     }
@@ -159,7 +171,7 @@ export function createOperation(
   }
 
   function hasCoveredPath(): boolean {
-    return progressLength >= layout.length - layout.padRadius - PROGRESS_SLACK;
+    return progressLength >= layout.length - layout.padRadius - progressSlack;
   }
 
   function scoreForFinishing(elapsedMs: number): MinigameResult {
@@ -224,6 +236,8 @@ export function createOperation(
       layout,
       needle,
       touching,
+      onTrack: phase !== "operating" || onTrack,
+      resumePoint: pointAlongPolyline(layout.path, progressLength),
       touches,
       allowedTouches: settings.allowedTouches,
       progress: clampToUnit(progressLength / layout.length),

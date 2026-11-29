@@ -14,11 +14,13 @@ export type OperationView = {
 const WALL_THICKNESS = 10;
 const NEEDLE_RADIUS = 5;
 const BLIND_LIGHT_RADIUS = 70;
+const MARKER_RADIUS = 14;
 
 export function createOperationView(layout: OperationLayout, effects: Effects): OperationView {
   const view = new Container();
   const hud = createHud();
   const needle = new Graphics();
+  const marker = new Graphics();
   const touchFlash = traceArenaOutline(new Graphics()).fill(PALETTE.touchFlash);
   const darkness = new Graphics();
   const goal = drawPad(layout, lastPoint(layout.path), PALETTE.endPad);
@@ -32,20 +34,44 @@ export function createOperationView(layout: OperationLayout, effects: Effects): 
   } else {
     view.addChild(goal, touchFlash);
   }
-  view.addChild(needle, hud.view);
+  view.addChild(marker, needle, hud.view);
   return {
     view,
     render(state) {
       hud.showTimeLeft(1 - state.elapsedMs / state.timeLimitMs);
       hud.showLeftText(touchesText(state));
-      hud.showCenterText(state.phase === "waiting" ? "Click the green pad" : "");
+      hud.showCenterText(instructionText(state));
       touchFlash.alpha = state.touching ? 0.25 : 0;
+      drawResumeMarker(marker, state);
       drawNeedle(needle, state);
       if (blind) {
         drawDarkness(darkness, state.needle ?? firstPoint(layout.path));
       }
     },
   };
+}
+
+function instructionText(state: OperationState): string {
+  if (state.phase === "waiting") {
+    return "Click the green pad";
+  }
+  if (state.phase === "operating" && !state.onTrack) {
+    return "Back to the marker";
+  }
+  return "";
+}
+
+function drawResumeMarker(marker: Graphics, state: OperationState) {
+  marker.clear();
+  if (state.phase !== "operating" || state.onTrack) {
+    return;
+  }
+  const pulse = MARKER_RADIUS + Math.sin(state.elapsedMs / 90) * 3;
+  marker
+    .circle(state.resumePoint.x, state.resumePoint.y, pulse)
+    .stroke({ width: 4, color: PALETTE.marker })
+    .circle(state.resumePoint.x, state.resumePoint.y, 3)
+    .fill(PALETTE.marker);
 }
 
 function drawPanel(): Graphics {

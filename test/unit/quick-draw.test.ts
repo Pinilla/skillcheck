@@ -21,6 +21,10 @@ function quickDrawSettings(): QuickDrawSettings {
   return minigame.settings;
 }
 
+function offTarget(radiusFraction: number) {
+  return { x: LAYOUT.target.x + SETTINGS.targetRadius * radiusFraction, y: LAYOUT.target.y };
+}
+
 function startQuickDraw(effects: Effects = NO_EFFECTS) {
   return createQuickDraw(SETTINGS, SEED, effects, START_MS);
 }
@@ -51,14 +55,38 @@ describe("quick draw", () => {
     assert.equal(game.result()?.summary, "Drew before the signal.");
   });
 
-  test("a hit at the best reaction time scores 1", () => {
+  test("a bullseye at the best reaction time scores 1", () => {
     const game = startQuickDraw();
     game.input({
       kind: "press",
       atMs: DRAW_AT_MS + SETTINGS.bestReactionMs,
       position: LAYOUT.target,
     });
-    assert.deepEqual(game.result(), { failed: false, score: 1, summary: "Hit in 450 ms." });
+    assert.deepEqual(game.result(), { failed: false, score: 1, summary: "Bullseye in 450 ms." });
+  });
+
+  test("a fast hit on the middle ring scores 0.85", () => {
+    const game = startQuickDraw();
+    game.input({
+      kind: "press",
+      atMs: DRAW_AT_MS + SETTINGS.bestReactionMs,
+      position: offTarget(0.5),
+    });
+    assert.deepEqual(game.result(), {
+      failed: false,
+      score: 0.85,
+      summary: "Middle ring in 450 ms.",
+    });
+  });
+
+  test("a fast hit on the outer ring scores 0.7", () => {
+    const game = startQuickDraw();
+    game.input({
+      kind: "press",
+      atMs: DRAW_AT_MS + SETTINGS.bestReactionMs,
+      position: offTarget(0.9),
+    });
+    assert.equal(game.result()?.score, 0.7);
   });
 
   test("a hit halfway between the best and worst reaction scores 0.5", () => {
