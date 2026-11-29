@@ -120,7 +120,15 @@ These are Claude's numbers and can change after playtests.
 - On the dragon's turn it first whips its tail at anyone in the 3 by 2 tiles behind it, for 20 damage and a 2-tile knockback. Then it turns toward its target, the taunting troll or else the nearest fighter, and walks up to 2 tiles. Last, it bites the target for 35 if they stand in the 5 by 2 tiles in front of it. The board shades both areas.
 - Ranges in tiles: Taunt 5, Guard 3, Smash 1, Stitch 3, Transplant 2, Quick draw 8, Fan the hammer 5, Dirge 6. Anthem inspires allies within 4.
 - Damage and healing are the ability's base amount times the outcome's power: Smash 60, Quick draw 45, Fan the hammer 65, Stitch 30, Transplant 65. Guard blocks up to 60% of the next dragon turn's damage, and Dirge up to 40%. A taunt holds for one dragon turn, or two on a crit. An inspired fighter's next minigame is easier, with wider paths, bigger targets, slower songs and more time to type.
-- Extract, Called shot and Cleansing chord have nothing to act on until milestone 6 brings debuffs and flame breath, so they show as unavailable.
+- Smash, Quick draw and Fan the hammer can hit an imp instead of the dragon.
+
+### The full dragon as built in milestone 6
+
+- Flame breath. On its 2nd turn, then every 3rd turn after that, the dragon marks a cone of fire 4 rows deep in front of it. On its next turn it breathes instead of walking and biting: 30 damage and Blind to everyone still on the marked tiles. Rubble between the dragon and a fighter shields them. A hit from Called shot staggers the dragon, and it chokes on its next breath.
+- Imps. On its 3rd turn, then every 4th turn, the dragon summons 2 imps at the top corners, with at most 4 alive. An imp has 30 health and walks 3 tiles a turn toward the surgeon, else the bard, else the nearest fighter. When it ends next to its prey, it scratches for 5 and casts Confused.
+- Debuffs. Blind and Confused last through two of the fighter's turns and change their minigames the same way the practice toggles do. Extract cures every debuff on one teammate within 2 tiles. Cleansing chord removes the longest debuff from everyone within 4 tiles, and that reach scales with the outcome's power.
+- Phase two. At half health the dragon roars. From then on, each dragon turn it marks the tiles under up to 3 fighters, and on its next turn debris falls there. Anyone still standing on a marked tile takes 25, and empty marked tiles become rubble, up to 14 pieces. Rubble blocks walking and flame but not the dragon, which crushes it.
+- Revives. A fighter standing next to a downed teammate can spend 2 points and their turn's minigame on a revive. It runs the two-player heartbeat relay, so the downed player has to be online. Success brings them back with 40% of their health times the outcome's power. Each fighter can be revived once per fight, and a failed revive doesn't use that up.
 - Any player in the room can start the fight, and everyone in the room joins it. If a fighter is offline when their turn comes, their turn is skipped. Someone who leaves the room is out of the fight.
 
 ### Status effects that distort minigames

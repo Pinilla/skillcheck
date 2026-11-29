@@ -325,4 +325,60 @@ describe("rooms", () => {
     back.say({ type: "hello", room: code, playerId: guestId });
     assert.equal(back.last("fight").fight.fighters.length, 2);
   });
+
+  test("in a fight, a revive runs the relay and brings the teammate back", () => {
+    const { host, guest } = roomWithTwo();
+    const annId = host.last("joined").playerId;
+    const clients = new Map([
+      [annId, host],
+      [guest.last("joined").playerId, guest],
+    ]);
+    host.say({ type: "start-fight" });
+    for (let turn = 0; turn < 40; turn++) {
+      const fight = host.last("fight").fight;
+      if (fight.fighters.some((fighter) => fighter.downed) || fight.outcome !== undefined) {
+        break;
+      }
+      clients.get(fight.activeId ?? "")?.say({ type: "end-turn" });
+    }
+    const fight = host.last("fight").fight;
+    const downed = fight.fighters.find((fighter) => fighter.downed);
+    const reviver = fight.fighters.find((fighter) => !fighter.downed);
+    assert.ok(downed && reviver, "someone should be down with someone left to help");
+    const reviverClient = clients.get(reviver.id);
+    const downedClient = clients.get(downed.id);
+    assert.ok(reviverClient && downedClient);
+    if (fight.activeId !== reviver.id) {
+      downedClient.say({ type: "end-turn" });
+    }
+    const next = { x: downed.tile.x + 1, y: downed.tile.y };
+    reviverClient.say({ type: "fight-move", to: next });
+    reviverClient.say({ type: "fight-revive", downedId: downed.id, seed: 5 });
+    const lead = downedClient.last("turn").turn;
+    assert.equal(lead.playerId, downed.id);
+    const steady = { failed: false, score: 0.8, summary: "Kept 12 of 12 beats." };
+    downedClient.say({ type: "finish", turnId: lead.turnId, result: steady, leadTaps: [1, 2] });
+    const follow = reviverClient.last("turn").turn;
+    reviverClient.say({ type: "finish", turnId: follow.turnId, result: steady });
+    const after = host.last("fight").fight.fighters.find((fighter) => fighter.id === downed.id);
+    assert.equal(after?.downed, false);
+    assert.equal(after?.revived, true);
+  });
+
+  test("a fighter blinded by the flame plays their next minigame blind", () => {
+    startRooms();
+    const { host } = createdRoom();
+    joinAs(host, "Ann", "gunslinger");
+    host.say({ type: "start-fight" });
+    for (let turn = 0; turn < 10; turn++) {
+      const ann = host.last("fight").fight.fighters[0];
+      if ((ann?.debuffs.blind ?? 0) > 0) {
+        break;
+      }
+      host.say({ type: "end-turn" });
+    }
+    assert.ok((host.last("fight").fight.fighters[0]?.debuffs.blind ?? 0) > 0);
+    host.say({ type: "fight-ability", abilityId: "quick-draw" });
+    assert.deepEqual(host.last("turn").turn.play.effects, ["blind"]);
+  });
 });

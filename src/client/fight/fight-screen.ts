@@ -1,7 +1,13 @@
 import type { Application, Ticker } from "pixi.js";
 import type { Ability } from "../../game/abilities.ts";
-import { needsTarget, targetsInRange, walkableTiles } from "../../game/fight/fight.ts";
-import type { Fighter, FightEvent, FightState } from "../../game/fight/state.ts";
+import {
+  enemiesInRange,
+  needsAlly,
+  targetsInRange,
+  walkableTiles,
+} from "../../game/fight/fight.ts";
+import { ABILITY_RULES } from "../../game/fight/rules.ts";
+import type { FightEvent, FightState } from "../../game/fight/state.ts";
 import type { ClientMessage } from "../../game/protocol.ts";
 import { tileKey } from "../../game/fight/board.ts";
 import { fitBox, viewToArena, type ArenaFit } from "../arena-layout.ts";
@@ -9,7 +15,7 @@ import { mountArena, type MountedArena } from "../arena-mount.ts";
 import { showScene } from "../dom.ts";
 import { fixedSeed } from "../page-options.ts";
 import { BOARD_EXTENT, createFightBoard, type FightBoard } from "./fight-board.ts";
-import { renderFightPanel } from "./fight-panel.ts";
+import { renderFightPanel, type TargetChoice, type TargetPicking } from "./fight-panel.ts";
 
 export type FightScreenHandlers = {
   myId(): string | undefined;
@@ -19,7 +25,7 @@ export type FightScreenHandlers = {
 
 export type FightScreen = {
   receive(fight: FightState, events: readonly FightEvent[]): void;
-  refused(): void;
+  stopWaiting(): void;
   wantsScreen(): boolean;
   dismiss(): void;
   show(): void;
@@ -47,7 +53,7 @@ export function createFightScreen(
   let dismissed = false;
   let shown: Shown | undefined;
   let pauseTimer: ReturnType<typeof setTimeout> | undefined;
-  let picking: { ability: Ability; targets: Fighter[] } | undefined;
+  let picking: TargetPicking | undefined;
   let awaitingServer = false;
   const queue: FightEvent[] = [];
   const log: string[] = [];
@@ -84,11 +90,11 @@ export function createFightScreen(
     if (event.popup !== undefined && event.tile !== undefined) {
       shown.board.popup(event.popup, event.tile, event.tone, performance.now());
     }
-    render();
     pauseTimer = setTimeout(() => {
       pauseTimer = undefined;
       playNext();
     }, pauseAfter(event));
+    render();
   }
 
   function controlsEnabled(): boolean {
@@ -125,12 +131,15 @@ export function createFightScreen(
       log,
       picking,
       onAbility: chooseAbility,
-      onTarget: (target) => {
+      onChoose: (targetId) => {
         if (picking !== undefined) {
-          useAbility(picking.ability, target.id);
+          useAbility(picking.ability, targetId);
         }
       },
       onCancelPick: cancelPick,
+      onRevive: (downed) => {
+        sendAction({ type: "fight-revive", downedId: downed.id, seed: fixedSeed() });
+      },
       onEndTurn: () => sendAction({ type: "end-turn" }),
       onBackToRoom: () => {
         dismissed = true;
@@ -140,13 +149,27 @@ export function createFightScreen(
   }
 
   function chooseAbility(ability: Ability) {
-    const myId = handlers.myId();
-    if (!needsTarget(ability.id) || displayed === undefined || myId === undefined) {
-      useAbility(ability, undefined);
+    const choices = targetChoices(ability);
+    if (choices.length > 1 || (choices.length === 1 && needsAlly(ability.id))) {
+      picking = { ability, choices };
+      render();
       return;
     }
-    picking = { ability, targets: targetsInRange(displayed, myId, ability.id) };
-    render();
+    useAbility(ability, choices[0]?.id);
+  }
+
+  function targetChoices(ability: Ability): TargetChoice[] {
+    const myId = handlers.myId();
+    if (displayed === undefined || myId === undefined) {
+      return [];
+    }
+    if (needsAlly(ability.id)) {
+      return targetsInRange(displayed, myId, ability.id);
+    }
+    if (ABILITY_RULES[ability.id]?.target === "enemy") {
+      return enemiesInRange(displayed, myId, ability.id);
+    }
+    return [];
   }
 
   function useAbility(ability: Ability, targetId: string | undefined) {
@@ -209,7 +232,7 @@ export function createFightScreen(
 
   return {
     receive,
-    refused: stopAwaiting,
+    stopWaiting: stopAwaiting,
     wantsScreen: () => latest !== undefined && !dismissed,
     dismiss() {
       dismissed = true;
@@ -234,7 +257,6 @@ export function createFightScreen(
       clearTimeout(pauseTimer);
       pauseTimer = undefined;
       picking = undefined;
-      awaitingServer = false;
       app.ticker.remove(animate);
       app.canvas.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
