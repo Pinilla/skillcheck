@@ -37,6 +37,7 @@ export function createQuickDrawView(layout: QuickDrawLayout, effects: Effects): 
     render(state) {
       hud.showTimeLeft(1 - state.msSinceDraw / state.reactionWindowMs);
       hud.showLeftText(blind ? "Blind: the target shows for a moment" : "");
+      hud.showEfficiency(state.efficiency);
       hud.showCenterText(signalText(state));
       target.visible = isTargetVisible(state, blind);
       drawMarks(marks, state);

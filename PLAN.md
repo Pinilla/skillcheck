@@ -77,6 +77,15 @@ Each ability changes the settings of its class's minigame. A bigger heal might m
 - Gunslinger. An aim-trainer game. Targets appear and the player clicks them with the mouse.
 - Bard. A rhythm game in the style of StepMania. Notes scroll toward a line and the player hits keys in time.
 
+### Efficiency
+
+Every minigame scores on one scale, efficiency from 0 to 100, so watchers can compare any two players without knowing their class. A failed action is 0, and crit thresholds use the same scale.
+
+- A live efficiency number sits in the corner of every minigame.
+- Each change to it pops up as floating text where it happened, such as "-15 Wall touch", "Speed 82" or "Middle ring ×0.85", followed by the final efficiency. Failures pop up in red.
+- A crit gets a large gold "CRIT!".
+- The minigame logic produces these events, not the drawing code, so every watcher sees the same text as the player.
+
 ### Class abilities
 
 Every player can also move and revive.

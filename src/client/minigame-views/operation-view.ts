@@ -40,6 +40,7 @@ export function createOperationView(layout: OperationLayout, effects: Effects): 
     render(state) {
       hud.showTimeLeft(1 - state.elapsedMs / state.timeLimitMs);
       hud.showLeftText(touchesText(state));
+      hud.showEfficiency(state.efficiency);
       hud.showCenterText(instructionText(state));
       touchFlash.alpha = state.touching ? 0.25 : 0;
       drawResumeMarker(marker, state);
