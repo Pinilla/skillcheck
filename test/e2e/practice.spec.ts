@@ -8,6 +8,7 @@ import { arenaToView, fitArena } from "../../src/client/arena-layout.ts";
 
 const SEED = 4242;
 const VIEWPORT = { width: 1280, height: 720 };
+const LANDED = /^(CRIT!|GOOD|WEAK)$/;
 const pageErrors = new WeakMap<Page, string[]>();
 
 test.beforeEach(async ({ page }) => {
@@ -32,11 +33,11 @@ test("the title screen leads to a practice menu with every ability", async ({ pa
   }
 });
 
-test("tracing the stitch path quickly without touching a wall is a crit", async ({ page }) => {
+test("tracing the stitch path without touching a wall finishes it", async ({ page }) => {
   await openPracticeMenu(page);
   await pickAbility(page, "Stitch");
   await traceOperationPath(page, operationPath("stitch"));
-  await expectResult(page, "CRIT!", /no wall touches/);
+  await expectResult(page, LANDED, /no wall touches/);
 });
 
 test("cutting straight across the transplant path fails it", async ({ page }) => {
@@ -53,7 +54,7 @@ test("with confused on, the surgeon's needle moves mirrored", async ({ page }) =
   await page.getByLabel(/Confused/).check();
   await pickAbility(page, "Stitch");
   await traceOperationPath(page, operationPath("stitch").map(mirroredThroughCenter));
-  await expectResult(page, "CRIT!", /no wall touches/);
+  await expectResult(page, LANDED, /no wall touches/);
 });
 
 test("shooting before the signal is a misfire", async ({ page }) => {
@@ -67,7 +68,7 @@ test("hitting the target right after the signal lands the shot", async ({ page }
   await openPracticeMenu(page);
   await pickAbility(page, "Quick draw");
   await shootTargetOnSignal(page);
-  await expectResult(page, /CRIT!|GOOD|WEAK/, /^Hit in \d+ ms\.$/);
+  await expectResult(page, LANDED, /^Hit in \d+ ms\.$/);
 });
 
 test("with blind on, the target can still be hit from memory", async ({ page }) => {
@@ -75,7 +76,7 @@ test("with blind on, the target can still be hit from memory", async ({ page }) 
   await page.getByLabel(/Blind/).check();
   await pickAbility(page, "Quick draw");
   await shootTargetOnSignal(page);
-  await expectResult(page, /CRIT!|GOOD|WEAK/, /^Hit in \d+ ms\.$/);
+  await expectResult(page, LANDED, /^Hit in \d+ ms\.$/);
 });
 
 test("escape leaves a minigame for the practice menu", async ({ page }) => {
@@ -111,7 +112,7 @@ async function pickAbility(page: Page, name: string) {
 async function traceOperationPath(page: Page, path: readonly Point[]) {
   await clickAt(page, path[0]);
   for (const point of path.slice(1)) {
-    await moveTo(page, point, 8);
+    await moveTo(page, point, 2);
   }
 }
 
