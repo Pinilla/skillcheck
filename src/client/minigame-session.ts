@@ -1,5 +1,6 @@
 import { Container } from "pixi.js";
 import type { Action } from "../game/abilities.ts";
+import { boostedMinigame } from "../game/boost.ts";
 import type { Effects } from "../game/effects.ts";
 import { calledShotLayout, createCalledShot } from "../game/minigames/called-shot.ts";
 import { createFanTheHammer, fanTheHammerLayout } from "../game/minigames/fan-the-hammer.ts";
@@ -72,7 +73,8 @@ export function createMinigameSession(
   const effects: Effects = new Set(play.effects);
   const { seed } = play;
   const { startMs } = clock;
-  const minigame = action.minigame;
+  const minigame =
+    play.boost === undefined ? action.minigame : boostedMinigame(action.minigame, play.boost);
   switch (minigame.kind) {
     case "operation":
       return bind(action, {

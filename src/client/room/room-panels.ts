@@ -22,6 +22,7 @@ export type LobbyOptions = {
   onToggleEffect(effect: Effect, on: boolean): void;
   onPlay(action: Action): void;
   onRevive(player: PlayerSummary): void;
+  onStartFight(): void;
   onLeave(): void;
 };
 
@@ -56,6 +57,7 @@ export function renderLobby(ui: HTMLElement, options: LobbyOptions) {
       shareLine(options.link),
       ...noticeLine(options.notice),
       playerList(options.room, options.me.id),
+      fightStarter(options),
       element("h2", { text: "Your abilities" }),
       element("p", { text: "Everyone in the room watches while you play." }),
       ...myAbilities(options),
@@ -82,6 +84,17 @@ export function renderMessagePanel(ui: HTMLElement, options: MessagePanelOptions
 
 export function renderTurnBanner(ui: HTMLElement, text: string) {
   ui.replaceChildren(element("div", { className: "turn-banner", text }));
+}
+
+function fightStarter(options: LobbyOptions): HTMLElement {
+  const start = button("Fight the dragon", options.onStartFight, "button start-fight");
+  start.disabled = options.room.busy;
+  return element("div", { className: "fight-starter" }, [
+    start,
+    element("p", {
+      text: "Everyone in the room joins the fight. Until then, practice below while the others watch.",
+    }),
+  ]);
 }
 
 function nameField(options: JoinFormOptions): HTMLInputElement {

@@ -111,6 +111,18 @@ Every player can also move and revive.
 
 Each player gets 4 action points per turn. Moving one tile costs 1 point. A minigame ability costs 2 points, and a player can use at most one per turn, so the wait between your turns stays short. A charge-style ability would move the player as part of the ability.
 
+### The fight as built in milestone 5
+
+These are Claude's numbers and can change after playtests.
+
+- The hall is 12 by 12 tiles. The dragon starts at the top facing down, and the party starts along the bottom row. Fighters can't walk through the dragon or each other.
+- Health: the troll has 160 and the others 100. The dragon has 1100, tuned for four players, so smaller groups face a long fight.
+- On the dragon's turn it first whips its tail at anyone in the 3 by 2 tiles behind it, for 20 damage and a 2-tile knockback. Then it turns toward its target, the taunting troll or else the nearest fighter, and walks up to 2 tiles. Last, it bites the target for 35 if they stand in the 5 by 2 tiles in front of it. The board shades both areas.
+- Ranges in tiles: Taunt 5, Guard 3, Smash 1, Stitch 3, Transplant 2, Quick draw 8, Fan the hammer 5, Dirge 6. Anthem inspires allies within 4.
+- Damage and healing are the ability's base amount times the outcome's power: Smash 60, Quick draw 45, Fan the hammer 65, Stitch 30, Transplant 65. Guard blocks up to 60% of the next dragon turn's damage, and Dirge up to 40%. A taunt holds for one dragon turn, or two on a crit. An inspired fighter's next minigame is easier, with wider paths, bigger targets, slower songs and more time to type.
+- Extract, Called shot and Cleansing chord have nothing to act on until milestone 6 brings debuffs and flame breath, so they show as unavailable.
+- Any player in the room can start the fight, and everyone in the room joins it. If a fighter is offline when their turn comes, their turn is skipped. Someone who leaves the room is out of the fight.
+
 ### Status effects that distort minigames
 
 Negative effects change how the minigame plays, not only the numbers. An effect may hit each class differently.

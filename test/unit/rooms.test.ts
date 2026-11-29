@@ -253,4 +253,76 @@ describe("rooms", () => {
     client.session.receive(JSON.stringify({ type: "steps", turnId: 1, steps: [{ kind: "fly" }] }));
     assert.equal(client.all("error").length, 2);
   });
+
+  test("starting a fight puts every connected player in it", () => {
+    const { host, guest } = roomWithTwo();
+    host.say({ type: "start-fight" });
+    const fight = guest.last("fight").fight;
+    assert.deepEqual(
+      fight.fighters.map((fighter) => fighter.name),
+      ["Ann", "Ben"],
+    );
+    assert.equal(fight.activeId, host.last("joined").playerId);
+  });
+
+  test("a fight ability plays its minigame, then its result hits the dragon", () => {
+    const { host, guest } = roomWithTwo();
+    host.say({ type: "start-fight" });
+    host.say({ type: "fight-ability", abilityId: "quick-draw", seed: 3 });
+    const turn = guest.last("turn").turn;
+    assert.deepEqual(turn.play, { actionId: "quick-draw", seed: 3, effects: [] });
+    const result = { failed: false, score: 0.6, summary: "Bullseye." };
+    host.say({ type: "finish", turnId: turn.turnId, result });
+    const update = guest.last("fight");
+    assert.equal(update.fight.dragon.health, update.fight.dragon.maxHealth - 36);
+    assert.equal(update.events[0]?.text, "Ann's Quick draw for 36 damage.");
+  });
+
+  test("an ability out of range is refused before any minigame starts", () => {
+    const { host } = roomWithTwo();
+    host.say({ type: "start-fight" });
+    host.say({ type: "fight-ability", abilityId: "fan-the-hammer" });
+    assert.match(host.last("error").message, /out of range/);
+    assert.equal(host.all("turn").length, 0);
+  });
+
+  test("moving in a fight is shared with everyone", () => {
+    const { host, guest } = roomWithTwo();
+    host.say({ type: "start-fight" });
+    host.say({ type: "fight-move", to: { x: 3, y: 8 } });
+    const ann = guest.last("fight").fight.fighters[0];
+    assert.deepEqual(ann?.tile, { x: 3, y: 8 });
+  });
+
+  test("free play waits until the fight is over", () => {
+    const { host } = roomWithTwo();
+    host.say({ type: "start-fight" });
+    host.say({ type: "play", actionId: "quick-draw", effects: [] });
+    assert.equal(host.last("error").message, "Finish the fight first.");
+  });
+
+  test("when the fighter whose turn it is drops, their turn is skipped", () => {
+    const { host, guest } = roomWithTwo();
+    host.say({ type: "start-fight" });
+    host.session.disconnect();
+    assert.equal(guest.last("fight").fight.activeId, guest.last("joined").playerId);
+  });
+
+  test("someone who leaves mid-fight is out of it", () => {
+    const { host, guest } = roomWithTwo();
+    host.say({ type: "start-fight" });
+    guest.say({ type: "leave" });
+    const ben = host.last("fight").fight.fighters[1];
+    assert.equal(ben?.downed, true);
+  });
+
+  test("someone who reconnects mid-fight gets the fight back", () => {
+    const { host, guest, code } = roomWithTwo();
+    host.say({ type: "start-fight" });
+    const guestId = guest.last("joined").playerId;
+    guest.session.disconnect();
+    const back = connectClient();
+    back.say({ type: "hello", room: code, playerId: guestId });
+    assert.equal(back.last("fight").fight.fighters.length, 2);
+  });
 });

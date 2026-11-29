@@ -6,13 +6,22 @@ export type ArenaFit = { x: number; y: number; scale: number };
 const MARGIN = 24;
 
 export function fitArena(viewWidth: number, viewHeight: number): ArenaFit {
+  return fitBox(viewWidth, viewHeight, ARENA.width, ARENA.height);
+}
+
+export function fitBox(
+  viewWidth: number,
+  viewHeight: number,
+  boxWidth: number,
+  boxHeight: number,
+): ArenaFit {
   const scale = Math.min(
-    (viewWidth - MARGIN * 2) / ARENA.width,
-    (viewHeight - MARGIN * 2) / ARENA.height,
+    (viewWidth - MARGIN * 2) / boxWidth,
+    (viewHeight - MARGIN * 2) / boxHeight,
   );
   return {
-    x: Math.round((viewWidth - ARENA.width * scale) / 2),
-    y: Math.round((viewHeight - ARENA.height * scale) / 2),
+    x: Math.round((viewWidth - boxWidth * scale) / 2),
+    y: Math.round((viewHeight - boxHeight * scale) / 2),
     scale,
   };
 }

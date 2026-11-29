@@ -1,6 +1,23 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { REVIVE, abilityById, type ClassId } from "../game/abilities.ts";
 import type { Effect } from "../game/effects.ts";
+import {
+  abilityRefusal,
+  boostOf,
+  dropFighter,
+  endTurn,
+  moveFighter,
+  resolveAbility,
+  startFight,
+} from "../game/fight/fight.ts";
+import {
+  livingFighters,
+  type FightEvent,
+  type FightRefusal,
+  type FightState,
+  type FightUpdate,
+} from "../game/fight/state.ts";
+import type { Point } from "../game/geometry.ts";
 import type { MinigameResult, MinigameStep } from "../game/minigames/minigame.ts";
 import {
   MAX_NAME_LENGTH,
@@ -43,11 +60,22 @@ type PendingFollow = {
   effects: Effect[];
 };
 
+type FightUse = {
+  abilityId: string;
+  targetId: string | undefined;
+};
+
+type TurnExtras = {
+  follow?: PendingFollow;
+  fightUse?: FightUse;
+};
+
 type Activity = {
   turn: Turn;
   startMs: number | undefined;
   steps: MinigameStep[];
   follow: PendingFollow | undefined;
+  fightUse: FightUse | undefined;
 };
 
 type Room = {
@@ -55,6 +83,7 @@ type Room = {
   players: Map<string, Player>;
   visitors: Set<Peer>;
   activity: Activity | undefined;
+  fight: FightState | undefined;
   nextTurnId: number;
   expiry: ReturnType<typeof setTimeout> | undefined;
 };
@@ -68,6 +97,7 @@ type Connection = {
 const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const ROOM_CODE_LENGTH = 4;
 const MAX_STORED_STEPS = 200_000;
+const MAX_SKIPPED_TURNS = 64;
 
 export function createRooms(options: RoomsOptions): Rooms {
   const rooms = new Map<string, Room>();
@@ -113,6 +143,18 @@ export function createRooms(options: RoomsOptions): Rooms {
       case "finish":
         finish(connection, message.turnId, message.result, message.leadTaps);
         return;
+      case "start-fight":
+        beginFight(connection);
+        return;
+      case "fight-move":
+        moveInFight(connection, message.to);
+        return;
+      case "fight-ability":
+        useAbilityInFight(connection, message.abilityId, message.targetId, message.seed);
+        return;
+      case "end-turn":
+        endFightTurn(connection);
+        return;
       case "leave":
         leaveRoom(connection);
         return;
@@ -125,6 +167,7 @@ export function createRooms(options: RoomsOptions): Rooms {
       players: new Map(),
       visitors: new Set(),
       activity: undefined,
+      fight: undefined,
       nextTurnId: 1,
       expiry: undefined,
     };
@@ -180,6 +223,9 @@ export function createRooms(options: RoomsOptions): Rooms {
     connection.playerId = player.id;
     send(connection.peer, { type: "joined", playerId: player.id });
     broadcastRoom(room);
+    if (room.fight !== undefined) {
+      send(connection.peer, { type: "fight", fight: room.fight, events: [] });
+    }
     catchUp(connection.peer, room.activity);
   }
 
@@ -226,7 +272,7 @@ export function createRooms(options: RoomsOptions): Rooms {
 
   function play(connection: Connection, actionId: string, effects: Effect[], seed?: number) {
     const player = seatedPlayer(connection);
-    if (player === undefined || !isFree(connection)) {
+    if (player === undefined || !isFree(connection) || !isOutOfFight(connection)) {
       return;
     }
     if (abilityById(actionId)?.classId !== player.classId) {
@@ -239,7 +285,7 @@ export function createRooms(options: RoomsOptions): Rooms {
   function revive(connection: Connection, downedId: string, effects: Effect[], seed?: number) {
     const reviver = seatedPlayer(connection);
     const downed = connection.room?.players.get(downedId);
-    if (reviver === undefined || !isFree(connection)) {
+    if (reviver === undefined || !isFree(connection) || !isOutOfFight(connection)) {
       return;
     }
     if (downed === undefined || downed.id === reviver.id || downed.peer === undefined) {
@@ -250,7 +296,7 @@ export function createRooms(options: RoomsOptions): Rooms {
       connection.room,
       downed.id,
       { actionId: REVIVE.id, seed: seed ?? randomSeed(), effects: [] },
-      { reviverId: reviver.id, effects },
+      { follow: { reviverId: reviver.id, effects } },
     );
   }
 
@@ -269,19 +315,34 @@ export function createRooms(options: RoomsOptions): Rooms {
     return false;
   }
 
+  function isOutOfFight(connection: Connection): boolean {
+    if (!isFightOn(connection.room)) {
+      return true;
+    }
+    send(connection.peer, { type: "error", message: "Finish the fight first." });
+    return false;
+  }
+
   function startTurn(
     room: Room | undefined,
     playerId: string,
     play: MinigamePlay,
-    follow?: PendingFollow,
+    extras: TurnExtras = {},
   ) {
     if (room === undefined) {
       return;
     }
+    const { follow, fightUse } = extras;
     const revive =
       follow === undefined ? undefined : { reviverId: follow.reviverId, downedId: playerId };
-    const turn: Turn = { turnId: room.nextTurnId++, playerId, play, revive };
-    room.activity = { turn, startMs: undefined, steps: [], follow };
+    const turn: Turn = {
+      turnId: room.nextTurnId++,
+      playerId,
+      play,
+      revive,
+      targetId: fightUse?.targetId,
+    };
+    room.activity = { turn, startMs: undefined, steps: [], follow, fightUse };
     broadcast(room, { type: "turn", turn });
     broadcastRoom(room);
   }
@@ -335,9 +396,131 @@ export function createRooms(options: RoomsOptions): Rooms {
     room.activity = undefined;
     if (follow === undefined) {
       broadcastRoom(room);
+      resolveFightUse(room, activity, result);
       return;
     }
     startFollow(room, activity.turn, follow, leadTaps ?? []);
+  }
+
+  function resolveFightUse(room: Room, activity: Activity, result: MinigameResult) {
+    const use = activity.fightUse;
+    if (use === undefined || !isFightOn(room) || room.fight === undefined) {
+      return;
+    }
+    const { playerId } = activity.turn;
+    updateFight(room, resolveAbility(room.fight, playerId, use.abilityId, use.targetId, result));
+  }
+
+  function beginFight(connection: Connection) {
+    const room = connection.room;
+    if (room === undefined || seatedPlayer(connection) === undefined || !isFree(connection)) {
+      return;
+    }
+    if (isFightOn(room)) {
+      send(connection.peer, { type: "error", message: "A fight is already on." });
+      return;
+    }
+    const members = [...room.players.values()]
+      .filter((player) => player.peer !== undefined)
+      .map(({ id, name, classId }) => ({ id, name, classId }));
+    updateFight(room, { state: startFight(members), events: [] });
+  }
+
+  function fightTurnOwner(
+    connection: Connection,
+  ): { room: Room; fight: FightState; player: Player } | undefined {
+    const room = connection.room;
+    const player = seatedPlayer(connection);
+    if (room?.fight === undefined || player === undefined || !isFree(connection)) {
+      return undefined;
+    }
+    return { room, fight: room.fight, player };
+  }
+
+  function moveInFight(connection: Connection, to: Point) {
+    const owner = fightTurnOwner(connection);
+    if (owner !== undefined) {
+      applyToFight(connection, owner.room, moveFighter(owner.fight, owner.player.id, to));
+    }
+  }
+
+  function endFightTurn(connection: Connection) {
+    const owner = fightTurnOwner(connection);
+    if (owner !== undefined) {
+      applyToFight(connection, owner.room, endTurn(owner.fight, owner.player.id));
+    }
+  }
+
+  function useAbilityInFight(
+    connection: Connection,
+    abilityId: string,
+    targetId: string | undefined,
+    seed: number | undefined,
+  ) {
+    const owner = fightTurnOwner(connection);
+    if (owner === undefined) {
+      return;
+    }
+    const { room, fight, player } = owner;
+    const refusal = abilityRefusal(fight, player.id, abilityId, targetId);
+    if (refusal !== undefined) {
+      send(connection.peer, { type: "error", message: refusal });
+      return;
+    }
+    const boost = boostOf(fight, player.id);
+    startTurn(
+      room,
+      player.id,
+      {
+        actionId: abilityId,
+        seed: seed ?? randomSeed(),
+        effects: [],
+        boost: boost > 0 ? boost : undefined,
+      },
+      { fightUse: { abilityId, targetId } },
+    );
+  }
+
+  function applyToFight(connection: Connection, room: Room, outcome: FightUpdate | FightRefusal) {
+    if ("refused" in outcome) {
+      send(connection.peer, { type: "error", message: outcome.refused });
+      return;
+    }
+    updateFight(room, outcome);
+  }
+
+  function updateFight(room: Room, update: FightUpdate) {
+    room.fight = update.state;
+    broadcastFight(room, update.events);
+    skipAbsentTurns(room);
+  }
+
+  function skipAbsentTurns(room: Room) {
+    for (let skipped = 0; skipped < MAX_SKIPPED_TURNS; skipped++) {
+      const fight = room.fight;
+      if (fight === undefined || fight.outcome !== undefined || room.activity !== undefined) {
+        return;
+      }
+      const activeId = fight.activeId ?? "";
+      if (
+        isConnected(room, activeId) ||
+        !livingFighters(fight).some((f) => isConnected(room, f.id))
+      ) {
+        return;
+      }
+      const update = endTurn(fight, activeId);
+      if ("refused" in update) {
+        return;
+      }
+      room.fight = update.state;
+      broadcastFight(room, update.events);
+    }
+  }
+
+  function broadcastFight(room: Room, events: FightEvent[]) {
+    if (room.fight !== undefined) {
+      broadcast(room, { type: "fight", fight: room.fight, events });
+    }
   }
 
   function startFollow(room: Room, lead: Turn, follow: PendingFollow, leadTaps: number[]) {
@@ -352,7 +535,7 @@ export function createRooms(options: RoomsOptions): Rooms {
       play: { actionId: REVIVE.id, seed: lead.play.seed, effects: follow.effects, leadTaps },
       revive: lead.revive,
     };
-    room.activity = { turn, startMs: undefined, steps: [], follow: undefined };
+    room.activity = { turn, startMs: undefined, steps: [], follow: undefined, fightUse: undefined };
     broadcast(room, { type: "turn", turn });
   }
 
@@ -364,7 +547,7 @@ export function createRooms(options: RoomsOptions): Rooms {
     }
     if (player !== undefined) {
       room.players.delete(player.id);
-      afterPlayerGone(room, player);
+      afterPlayerLeft(room, player);
     }
     expireIfEmpty(room);
   }
@@ -376,7 +559,7 @@ export function createRooms(options: RoomsOptions): Rooms {
       return;
     }
     if (player !== undefined) {
-      afterPlayerGone(room, player);
+      afterPlayerDropped(room, player);
     }
     expireIfEmpty(room);
   }
@@ -393,8 +576,17 @@ export function createRooms(options: RoomsOptions): Rooms {
     return player;
   }
 
-  function afterPlayerGone(room: Room, player: Player) {
+  function afterPlayerLeft(room: Room, player: Player) {
     cancelTurnsNeeding(room, player);
+    if (isFightOn(room) && room.fight !== undefined) {
+      updateFight(room, dropFighter(room.fight, player.id));
+    }
+    broadcastRoom(room);
+  }
+
+  function afterPlayerDropped(room: Room, player: Player) {
+    cancelTurnsNeeding(room, player);
+    skipAbsentTurns(room);
     broadcastRoom(room);
   }
 
@@ -442,6 +634,14 @@ export function createRooms(options: RoomsOptions): Rooms {
       rooms.clear();
     },
   };
+}
+
+function isFightOn(room: Room | undefined): boolean {
+  return room?.fight !== undefined && room.fight.outcome === undefined;
+}
+
+function isConnected(room: Room, playerId: string): boolean {
+  return room.players.get(playerId)?.peer !== undefined;
 }
 
 function summarize(room: Room): RoomSummary {
