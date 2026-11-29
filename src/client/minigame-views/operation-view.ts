@@ -1,0 +1,122 @@
+import { Container, Graphics } from "pixi.js";
+import type { Effects } from "../../game/effects.ts";
+import type { Point } from "../../game/geometry.ts";
+import type { OperationLayout, OperationState } from "../../game/minigames/operation.ts";
+import { PALETTE } from "../palette.ts";
+import { traceArenaOutline } from "./arena-shapes.ts";
+import { createHud } from "./hud.ts";
+
+export type OperationView = {
+  view: Container;
+  render(state: OperationState): void;
+};
+
+const WALL_THICKNESS = 10;
+const NEEDLE_RADIUS = 5;
+const BLIND_LIGHT_RADIUS = 70;
+
+export function createOperationView(layout: OperationLayout, effects: Effects): OperationView {
+  const view = new Container();
+  const hud = createHud();
+  const needle = new Graphics();
+  const touchFlash = traceArenaOutline(new Graphics()).fill(PALETTE.touchFlash);
+  const darkness = new Graphics();
+  const goal = drawPad(layout, lastPoint(layout.path), PALETTE.endPad);
+  const blind = effects.has("blind");
+  const startPad = drawPad(layout, firstPoint(layout.path), PALETTE.startPad);
+  touchFlash.alpha = 0;
+  view.addChild(drawPanel(), drawCorridor(layout), startPad);
+  if (blind) {
+    goal.alpha = 0.6;
+    view.addChild(touchFlash, darkness, goal);
+  } else {
+    view.addChild(goal, touchFlash);
+  }
+  view.addChild(needle, hud.view);
+  return {
+    view,
+    render(state) {
+      hud.showTimeLeft(1 - state.elapsedMs / state.timeLimitMs);
+      hud.showLeftText(touchesText(state));
+      hud.showCenterText(state.phase === "waiting" ? "Click the green pad" : "");
+      touchFlash.alpha = state.touching ? 0.25 : 0;
+      drawNeedle(needle, state);
+      if (blind) {
+        drawDarkness(darkness, state.needle ?? firstPoint(layout.path));
+      }
+    },
+  };
+}
+
+function drawPanel(): Graphics {
+  return traceArenaOutline(new Graphics())
+    .fill(PALETTE.panel)
+    .stroke({ width: 3, color: PALETTE.panelEdge });
+}
+
+function drawCorridor(layout: OperationLayout): Graphics {
+  const corridor = new Graphics();
+  traceLine(corridor, layout.path).stroke({
+    width: layout.corridorWidth + WALL_THICKNESS * 2,
+    color: PALETTE.wall,
+    cap: "round",
+    join: "round",
+  });
+  traceLine(corridor, layout.path).stroke({
+    width: layout.corridorWidth,
+    color: PALETTE.corridor,
+    cap: "round",
+    join: "round",
+  });
+  return corridor;
+}
+
+function traceLine(graphics: Graphics, points: readonly Point[]): Graphics {
+  const [first, ...rest] = points;
+  if (first === undefined) {
+    return graphics;
+  }
+  graphics.moveTo(first.x, first.y);
+  for (const point of rest) {
+    graphics.lineTo(point.x, point.y);
+  }
+  return graphics;
+}
+
+function drawPad(layout: OperationLayout, center: Point, color: number): Graphics {
+  return new Graphics().circle(center.x, center.y, layout.padRadius).fill(color);
+}
+
+function drawNeedle(needle: Graphics, state: OperationState) {
+  needle.clear();
+  if (state.needle === undefined) {
+    return;
+  }
+  const color = state.touching ? PALETTE.touchFlash : PALETTE.needle;
+  needle
+    .circle(state.needle.x, state.needle.y, NEEDLE_RADIUS)
+    .fill(color)
+    .stroke({ width: 2, color: PALETTE.background });
+}
+
+function drawDarkness(darkness: Graphics, light: Point) {
+  traceArenaOutline(darkness.clear())
+    .fill({ color: PALETTE.darkness, alpha: 0.97 })
+    .circle(light.x, light.y, BLIND_LIGHT_RADIUS)
+    .cut();
+}
+
+function touchesText(state: OperationState): string {
+  if (state.allowedTouches === 0) {
+    return "No wall touches allowed";
+  }
+  return `Wall touches ${state.touches}/${state.allowedTouches}`;
+}
+
+function firstPoint(points: readonly Point[]): Point {
+  return points[0] ?? { x: 0, y: 0 };
+}
+
+function lastPoint(points: readonly Point[]): Point {
+  return points[points.length - 1] ?? { x: 0, y: 0 };
+}

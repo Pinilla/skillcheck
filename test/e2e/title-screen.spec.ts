@@ -13,6 +13,7 @@ test("the title screen draws on a full-window canvas without errors", async ({ p
 
   await expect(page).toHaveTitle("Skill Check");
   await expect(page.locator("body")).toHaveAttribute("data-scene", "title");
+  await expect(page.getByRole("button", { name: "Practice" })).toBeVisible();
   const canvas = page.locator("canvas");
   await expect(canvas).toHaveCount(1);
   const box = await canvas.boundingBox();

@@ -1,10 +1,17 @@
-import { Container, Text, type Application } from "pixi.js";
+import { Container, Text, type Application, type Ticker } from "pixi.js";
+import { button, element, showScene } from "./dom.ts";
 import { PALETTE } from "./palette.ts";
 import { createSkillCheckBar } from "./skill-check-bar.ts";
 
+export type TitleScreen = { close(): void };
+
 const FONT_FAMILY = "monospace";
 
-export function showTitleScreen(app: Application) {
+export function showTitleScreen(
+  app: Application,
+  ui: HTMLElement,
+  onPractice: () => void,
+): TitleScreen {
   const screen = new Container();
   const bar = createSkillCheckBar();
   const title = createTitle();
@@ -13,10 +20,26 @@ export function showTitleScreen(app: Application) {
   subtitle.y = 60;
   screen.addChild(title, bar.view, subtitle);
   app.stage.addChild(screen);
-  centerOnScreen(app, screen);
-  app.renderer.on("resize", () => centerOnScreen(app, screen));
-  app.ticker.add((ticker) => bar.advance(ticker.deltaMS));
-  document.body.dataset.scene = "title";
+
+  const center = () => centerOnScreen(app, screen);
+  const animate = (ticker: Ticker) => bar.advance(ticker.deltaMS);
+  center();
+  app.renderer.on("resize", center);
+  app.ticker.add(animate);
+  ui.replaceChildren(
+    element("div", { className: "title-actions" }, [button("Practice", onPractice)]),
+  );
+  showScene("title");
+
+  return {
+    close() {
+      app.ticker.remove(animate);
+      app.renderer.off("resize", center);
+      app.stage.removeChild(screen);
+      screen.destroy({ children: true });
+      ui.replaceChildren();
+    },
+  };
 }
 
 function createTitle(): Text {
@@ -30,7 +53,7 @@ function createTitle(): Text {
 
 function createSubtitle(): Text {
   const subtitle = new Text({
-    text: "Under construction. The first minigames are coming soon.",
+    text: "Practice the minigames while the rest of the game is built.",
     style: { fontFamily: FONT_FAMILY, fontSize: 16, fill: PALETTE.subtitle },
   });
   subtitle.anchor.set(0.5);
