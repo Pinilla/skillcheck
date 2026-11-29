@@ -1,0 +1,205 @@
+# Skill Check
+
+The game is called Skill Check. It lives at `skillcheck.pinillaweb.org`.
+
+This file collects the decisions from the planning talks on 2026-11-28. Claude builds the game from it, one milestone at a time.
+
+## 1. Concept
+
+Two to four adult friends fight one boss together in turn-based combat on a tactics grid, in the style of Final Fantasy Tactics.
+
+- When a player picks an action, they play a short skill minigame. The score sets how strong the action is. Scores past set thresholds count as crits.
+- The other players watch the minigame live as it is played.
+- Minigames happen only on player turns. There are no defensive minigames when the boss attacks.
+- The boss fight works like a raid boss, with mechanics such as telegraphed attacks and adds.
+- The encounter ends when the boss dies or every player dies.
+- The boss can mark the tiles it will hit next turn, so players spend part of their turn moving out of danger.
+
+### Turn order
+
+Turns go in a fixed rotation with no speed stat, so every player gets the same number of turns.
+
+A round is a player phase followed by an enemy phase. Every player acts, then the boss and its adds act, then the next round starts.
+
+Players act in a fixed order within the player phase for now.
+
+Each player spends a pool of action points on moving, attacking and abilities. This is a first try. The owner hasn't liked action points in other games, so expect to revisit it after playtesting.
+
+### Melee movement (proposed, not agreed)
+
+The owner finds melee movement clumsy in tactics games. Melee has to walk up next to a target, which then hits back. This matters once a melee damage class exists.
+
+- Melee abilities carry their own movement, like a charge or a leap that ends in a strike. Melee never spends a separate move just to reach the boss.
+- The boss is large and covers several tiles. Its front, sides and back matter, as in a raid. For example, it cleaves in front and tail-swipes behind, so where melee stands is a real choice.
+
+### Design risks
+
+- Waiting. Each player watches up to three minigames for every one they play. Minigames must be short, probably under 10 seconds, and fun to watch.
+- Live watching. Every player's screen shows the active player's minigame as it happens, so the game needs real-time networking inside the turn-based flow.
+
+## 2. Scope
+
+- The first version has one boss.
+- Each fight stands alone. Nothing carries over between fights, so there are no levels, gear or saved characters.
+- A fight lasts 15 to 20 rounds. At two to three minutes per round with four players, that is roughly 30 to 60 minutes.
+
+## 3. Platform and tech
+
+- A browser game at a pinillaweb.org address, played in Chrome or Firefox on Windows and Linux desktops. Each player is on their own computer. Nobody installs anything, and a deploy reaches everyone on their next page load.
+- Two to four players per fight.
+- Private game for the owner's friends. No Steam release planned.
+- The server runs on server1, so friends can join without the owner's desktop being on.
+- The group talks over its own voice chat during play.
+- Minigames run on the player's own machine, because they need tight timing that network lag would ruin. The server receives the result.
+
+### Proposed stack, Claude's call unless the owner objects
+
+- TypeScript for both client and server, following the owner's code style: oxlint with `curly: "all"` and Prettier at print width 100.
+- The client draws with a 2D canvas library such as PixiJS.
+- A Node server on server1 talks to clients over WebSockets and owns the fight state, which covers turns, health, positions and boss decisions. Clients send actions and minigame results, and the server applies them.
+- Each minigame starts from a seed the server sends, so every client generates the same targets, paths and notes. The active player's client streams its inputs through the server, and the watching clients replay them on the same seed. Watchers see the minigame a fraction of a second behind, which doesn't matter because they aren't playing.
+- No anti-cheat. The players are friends.
+- Automated tests drive the client in a headless browser with scripted input, so Claude can play through fights without the owner.
+
+## 4. Mechanics
+
+### Classes and their minigames
+
+The first version has four classes, one per player: troll, surgeon, gunslinger and bard. A melee damage class may come later, once playtests show whether charge-and-strike abilities fix clumsy melee movement.
+
+Each class has its own kind of minigame. The minigame should feel like doing the thing the class does, so a surgeon operates and a gunslinger shoots.
+
+Each ability changes the settings of its class's minigame. A bigger heal might mean a longer or narrower path.
+
+- Troll. The tank, and a troll in both senses. Its main job is holding the boss's attention by insulting it. The taunt minigame shows an insult, such as "Your mother was a lizard and your father smelled of lava", and the player types it fast and without mistakes. The score sets how long the taunt holds or how many boss attacks it pulls onto the troll. Confused could scramble the letters and blind could fade them out.
+  - Guard. The troll picks a teammate. Words move across the screen toward that teammate, and the player types each word to destroy it before it arrives. Every word that gets through lets damage through to the teammate during the next enemy phase. This keeps the troll to one kind of minigame, which is typing.
+- Surgeon. A game like the board game Operation. The player guides the mouse along a narrow path, sometimes carrying an object, and touching the walls is a failure.
+- Gunslinger. An aim-trainer game. Targets appear and the player clicks them with the mouse.
+- Bard. A rhythm game in the style of StepMania. Notes scroll toward a line and the player hits keys in time.
+
+### Class abilities
+
+Every player can also move and revive.
+
+- Troll
+  - Taunt: type an insult. The score sets how long the dragon stays on the troll, with a crit holding it an extra enemy phase.
+  - Guard: type the words flying at a chosen ally before they arrive.
+  - Smash: type a short burst of battle words as fast as possible. Typing speed sets the damage.
+- Surgeon
+  - Stitch: a small heal on a wide path that forgives a few wall touches.
+  - Transplant: a big heal on a narrow path that fails on the first touch.
+  - Extract: carry a debuff out of a teammate's body along a path, curing it.
+- Gunslinger
+  - Quick draw: one target appears, and reaction time sets the damage.
+  - Fan the hammer: many targets in a few seconds, with each hit counting as one bullet.
+  - Called shot: hit a small moving weak spot. A hit staggers the dragon and cancels its next flame breath.
+- Bard
+  - Anthem: every ally's next minigame gets easier, with wider paths, bigger targets and slower notes.
+  - Dirge: the dragon's next attack does less damage.
+  - Cleansing chord: removes a debuff from every ally in range.
+
+### Turn economy
+
+Each player gets 4 action points per turn. Moving one tile costs 1 point. A minigame ability costs 2 points, and a player can use at most one per turn, so the wait between your turns stays short. A charge-style ability would move the player as part of the ability.
+
+### Status effects that distort minigames
+
+Negative effects change how the minigame plays, not only the numbers. An effect may hit each class differently.
+
+- Confused. Inputs get scrambled, such as swapped keys or inverted mouse movement.
+- Blind. The minigame is harder to see.
+
+Positive effects are the mirror of negative ones. A bard song could widen the surgeon's path, enlarge the gunslinger's targets, or slow the next rhythm chart.
+
+Boss mechanics apply the negative effects, and some abilities remove them.
+
+### Death and revival
+
+Any living player can revive a downed teammate by standing next to them, so the party can recover when the surgeon dies. Each player can be revived once per fight.
+
+The revive is a two-player relayed rhythm. The downed player sees a tempo on their screen and taps along to it. The reviver never sees the original. They get the downed player's taps instead and have to match that tempo. The game records the downed player's taps and plays them back to the reviver with exact timing, so network lag can't distort the pattern. The score compares the reviver's taps with the original tempo, so mistakes from both players add up and both have to play well.
+
+### Ideas for later
+
+- Split information, in the spirit of Keep Talking and Nobody Explodes. One player sees what the other needs to know and has to tell them over voice chat. The first version was a defibrillator revive, where the downed player watches a heart monitor and shouts "now!" to a reviver who can't see it.
+
+### Failing the surgeon minigame
+
+Each ability sets its own rule. A small heal forgives a few wall touches, with each touch costing points. A big heal fails on the first touch.
+
+## 5. Content
+
+### The first boss: a dragon in a stone castle
+
+This boss is a proof of concept. It should show whether the core loop is fun, not be the final content.
+
+Phase one attacks:
+
+- A big single-target attack.
+- A tail whip.
+- Flame breath, used only some turns.
+- Summoning adds.
+
+Phase two: the dragon knocks debris off the ceiling onto the party, and keeps all its phase-one attacks.
+
+Details:
+
+- The dragon covers about 3 by 3 tiles of a hall roughly 12 by 12 tiles.
+- The big attack is a bite on one target. It hits hard and is what the troll's taunt pulls.
+- The tail whip hits the tiles behind the dragon and knocks players back.
+- Flame breath is a cone in front of the dragon, marked on the grid one turn ahead. The smoke afterwards blinds anyone caught in it.
+- The adds are small imps that go after the surgeon and bard and cast confused.
+- Phase two starts at half health. Falling debris is marked on the grid one turn ahead, and the rubble stays where it lands as cover. Standing behind rubble blocks the flame breath.
+
+## 6. Art and sound
+
+Art comes from a mix of sources, in this order of preference:
+
+1. Free asset packs, when a good one exists. Sources include Kenney, OpenGameArt and itch.io. Use only packs whose license allows this use, prefer CC0, and record every asset's source and license in a credits file.
+2. Generated art where no pack fits.
+3. Art drawn in code for minigames, effects and interface.
+
+- Style: pixel art, so packs and generated images can be matched to each other.
+- Camera: top-down, with characters drawn from slightly above. An isometric view like Final Fantasy Tactics can come later if the game proves fun.
+- Generated art: Claude runs an image model such as Flux or Stable Diffusion on the owner's desktop GPU over SSH, then cleans up and scales the output to match the pixel style.
+
+Sound follows the same order. The bard's rhythm game needs songs with a known tempo, so its music must come with or be given a tempo map.
+
+## 7. Story and characters
+
+No story. The only flavor is in the troll's insults and the names of the dragon's attacks.
+
+## 8. Menus and the rest of the shell
+
+- Joining. One player creates a room and gets a link to share on Discord. Friends open the link, type a name and pick a class. There are no accounts or passwords.
+- Practice mode. Any player can play any class's minigame alone, outside a fight, to learn the controls. Claude also uses it to tune difficulty.
+
+Tabled for now: whether the dragon scales with party size, and whether two players may pick the same class. Until decided, the build assumes each class is picked at most once and the dragon is tuned for four players, with its health and damage kept as easy-to-change settings.
+
+## 9. Milestones
+
+Each milestone ends with something the owner can play. Claude stops after every milestone, and the owner plays it before the next one starts. The order tests the riskiest question first, which is whether the minigames are fun.
+
+1. Setup. The repo, lint and format scripts, the headless-browser test setup, and a deploy to `skillcheck.pinillaweb.org` that shows a placeholder page.
+2. Two minigames in practice mode: the surgeon's operation game and the gunslinger's quick draw. Each has scoring, crit thresholds, and the confused and blind effects, and is playable alone. Placeholder art drawn in code.
+3. The other minigames in practice mode: the rest of the surgeon and gunslinger abilities, plus the troll's typing games and the bard's rhythm game.
+4. Watching over the network. Room links, joining with a name, picking a class, and watching another player's minigame live through seeds and input replay. This includes the two-player revive relay, since it is the first minigame that needs the network.
+5. A bare fight. The grid, action points, movement, the player phase and enemy phase, and a dragon with only its bite and tail whip. A fight can be won or lost from start to finish.
+6. The full dragon. Telegraphed tiles, flame breath and its blinding smoke, imp adds that cast confused, phase two with falling debris and rubble cover, death and revives.
+7. Art and sound. Asset packs, generated art, sound effects, and music for the bard's rhythm game.
+8. Playtest and tune. The owner and friends play full fights, and Claude adjusts numbers and difficulty from the feedback.
+
+## 10. How Claude works once handed off
+
+- Skill Check follows the owner's app workflow, the `app-workflow` skill. It has a public GitHub repo with an MIT license, a deploy script, and a service page in `~/homelab/services/`. Claude merges its own PRs once all checks pass. The owner doesn't review PRs.
+- Milestone 1 adds Skill Check to the `app-workflow` skill's table of apps.
+- During the build, each milestone deploys to `skillcheck.pinillaweb.org` as soon as it passes its tests. Claude then tells the owner it's ready to play and stops until the owner has played it. This replaces the usual question about deploy strategy until the game reaches the owner's friends. After that, Skill Check joins the list of apps in the owner's CLAUDE.md and every change starts with that question.
+- Claude decides alone on code, numbers, tuning, which asset packs to use, and anything marked as Claude's call.
+- Claude asks before changing an agreed rule or adding something this plan doesn't mention.
+- Questions that come up mid-build go in the open-questions list below, each with the default Claude picked, and Claude keeps building on that default.
+
+## Open questions
+
+- Melee movement. The ideas under "Melee movement" in part 1 apply to a future melee damage class.
+- Letting the party choose who goes next in the player phase, so players can set up combos. The owner is thinking about it.
+- Whether the dragon scales with party size, and whether two players may pick the same class.

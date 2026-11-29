@@ -1,0 +1,35 @@
+{
+  "name": "skillcheck",
+  "version": "0.1.0",
+  "description": "A co-op turn-based boss fight where every action is a skill minigame.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "start": "node src/server/main.ts",
+    "typecheck": "tsc",
+    "test": "node --test \"test/unit/**/*.test.ts\"",
+    "test:e2e": "playwright test",
+    "format": "oxlint --fix --quiet; oxlint --fix --quiet; prettier --write --log-level warn . && oxlint",
+    "check-format": "oxlint && prettier --check .",
+    "prepare": "git config core.hooksPath .githooks || true"
+  },
+  "dependencies": {
+    "pixi.js": "^8.23.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0",
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "oxlint": "^1.95.0",
+    "prettier": "^3.10.1",
+    "typescript": "^7.0.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}
