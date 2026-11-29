@@ -25,14 +25,15 @@ npm test
 npm run test:e2e
 ```
 
-`npm test` runs the unit tests in `test/unit`. `npm run test:e2e` builds the client, starts the server on port 3599, and runs the Playwright tests in `test/e2e` in headless Chromium. `npm run format` fixes formatting, and the pre-commit hook runs it.
+`npm test` runs the unit tests in `test/unit`. Add `?seed=<number>` to the page address to make every practice run use that seed, which is how the browser tests know where the path and target will be. `npm run test:e2e` builds the client, starts the server on port 3599, and runs the Playwright tests in `test/e2e` in headless Chromium. `npm run format` fixes formatting, and the pre-commit hook runs it.
 
 ## Layout
 
 | Path | Contents |
 |---|---|
+| `src/game` | Game rules with no drawing: abilities, scoring, and each minigame as a state machine fed timestamped mouse input. Minigames are built from a seed, so the same seed and input give the same result anywhere |
 | `src/server` | The Node server. It serves the client and answers `/healthz` |
-| `src/client` | The browser game, drawn with PixiJS |
+| `src/client` | The browser game, drawn with PixiJS. Menus and result panels are HTML over the canvas |
 | `scripts/build.ts` | Bundles the client. Bundles get a content hash in their name and are cached for a year, and `index.html` is always revalidated |
 | `deploy` | The systemd unit, nginx block and deploy script for server1 |
 

@@ -1,0 +1,93 @@
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { abilityById } from "../../src/game/abilities.ts";
+import { mirroredHorizontally } from "../../src/game/arena.ts";
+import { NO_EFFECTS, type Effects } from "../../src/game/effects.ts";
+import {
+  createQuickDraw,
+  quickDrawLayout,
+  type QuickDrawSettings,
+} from "../../src/game/minigames/quick-draw.ts";
+
+const SEED = 99;
+const START_MS = 10_000;
+const SETTINGS = quickDrawSettings();
+const LAYOUT = quickDrawLayout(SETTINGS, SEED);
+const DRAW_AT_MS = START_MS + LAYOUT.drawDelayMs;
+
+function quickDrawSettings(): QuickDrawSettings {
+  const minigame = abilityById("quick-draw")?.minigame;
+  assert.equal(minigame?.kind, "quick-draw");
+  return minigame.settings;
+}
+
+function startQuickDraw(effects: Effects = NO_EFFECTS) {
+  return createQuickDraw(SETTINGS, SEED, effects, START_MS);
+}
+
+describe("quick draw", () => {
+  test("the same seed always gives the same delay and target", () => {
+    assert.deepEqual(quickDrawLayout(SETTINGS, 5), quickDrawLayout(SETTINGS, 5));
+  });
+
+  test("the signal comes within the ability's delay range", () => {
+    for (let seed = 0; seed < 50; seed++) {
+      const delay = quickDrawLayout(SETTINGS, seed).drawDelayMs;
+      assert.ok(delay >= SETTINGS.minDelayMs && delay <= SETTINGS.maxDelayMs);
+    }
+  });
+
+  test("the phase turns to draw when the signal comes", () => {
+    const game = startQuickDraw();
+    game.advanceTo(DRAW_AT_MS - 1);
+    assert.equal(game.state().phase, "steady");
+    game.advanceTo(DRAW_AT_MS);
+    assert.equal(game.state().phase, "draw");
+  });
+
+  test("shooting before the signal is a misfire", () => {
+    const game = startQuickDraw();
+    game.input({ kind: "press", atMs: DRAW_AT_MS - 1, position: LAYOUT.target });
+    assert.equal(game.result()?.summary, "Drew before the signal.");
+  });
+
+  test("a hit at the best reaction time scores 1", () => {
+    const game = startQuickDraw();
+    game.input({
+      kind: "press",
+      atMs: DRAW_AT_MS + SETTINGS.bestReactionMs,
+      position: LAYOUT.target,
+    });
+    assert.deepEqual(game.result(), { failed: false, score: 1, summary: "Hit in 450 ms." });
+  });
+
+  test("a hit halfway between the best and worst reaction scores 0.5", () => {
+    const game = startQuickDraw();
+    const halfway = (SETTINGS.bestReactionMs + SETTINGS.worstReactionMs) / 2;
+    game.input({ kind: "press", atMs: DRAW_AT_MS + halfway, position: LAYOUT.target });
+    assert.equal(game.result()?.score, 0.5);
+  });
+
+  test("a shot outside the target misses", () => {
+    const game = startQuickDraw();
+    const wide = { x: LAYOUT.target.x + SETTINGS.targetRadius + 1, y: LAYOUT.target.y };
+    game.input({ kind: "press", atMs: DRAW_AT_MS + 500, position: wide });
+    assert.equal(game.result()?.summary, "Missed the target.");
+  });
+
+  test("waiting past the worst reaction time fails", () => {
+    const game = startQuickDraw();
+    game.advanceTo(DRAW_AT_MS + SETTINGS.worstReactionMs + 1);
+    assert.equal(game.result()?.summary, "Too slow. The target got away.");
+  });
+
+  test("confused mirrors the aim left to right", () => {
+    const game = startQuickDraw(new Set(["confused"]));
+    game.input({
+      kind: "press",
+      atMs: DRAW_AT_MS + 600,
+      position: mirroredHorizontally(LAYOUT.target),
+    });
+    assert.equal(game.result()?.failed, false);
+  });
+});
