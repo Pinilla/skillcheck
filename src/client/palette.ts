@@ -55,4 +55,10 @@ export const PALETTE = {
   bard: 0xb07ad9,
   healthBack: 0x2a2038,
   healthFill: 0x5fb96b,
+  flameMark: 0xff7a1a,
+  debrisMark: 0xc9b38f,
+  rubble: 0x8a8296,
+  rubbleEdge: 0x3b3546,
+  imp: 0xd6453d,
+  impEdge: 0x5c1714,
 } as const;

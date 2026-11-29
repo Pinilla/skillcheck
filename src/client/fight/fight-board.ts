@@ -7,7 +7,7 @@ import {
   tailZone,
   type Facing,
 } from "../../game/fight/board.ts";
-import type { DragonState, Fighter, FightState } from "../../game/fight/state.ts";
+import type { DragonState, Fighter, FightState, Imp } from "../../game/fight/state.ts";
 import type { Point } from "../../game/geometry.ts";
 import type { ScoringEvent, ScoringTone } from "../../game/minigames/minigame.ts";
 import { createFloatingText } from "../minigame-views/floating-text.ts";
@@ -30,6 +30,8 @@ export const BOARD_ORIGIN = { x: 10, y: 10 };
 export const BOARD_EXTENT = BOARD_ORIGIN.x * 2 + BOARD_SIZE * TILE;
 
 const ZONE_ALPHA = 0.28;
+const FLAME_ALPHA = 0.55;
+const IMP_RADIUS = 10;
 const WALKABLE_ALPHA = 0.4;
 const FIGHTER_RADIUS = 14;
 const FONT_FAMILY = "monospace";
@@ -56,7 +58,10 @@ export function createFightBoard(): FightBoard {
       pieces.addChild(
         drawZones(fight.dragon),
         drawWalkable(highlights.walkable),
+        drawHazards(fight),
+        drawRubble(fight.rubble),
         drawDragon(fight.dragon),
+        ...fight.imps.map(drawImp),
         ...fight.fighters.map((fighter) => drawFighter(fighter, fighter.id === fight.activeId)),
       );
     },
@@ -107,6 +112,65 @@ function drawZones(dragon: DragonState): Graphics {
   fillTiles(zones, biteReach(dragon.corner, dragon.facing), PALETTE.biteZone, ZONE_ALPHA);
   fillTiles(zones, tailZone(dragon.corner, dragon.facing), PALETTE.tailZone, ZONE_ALPHA);
   return zones;
+}
+
+function drawHazards(fight: FightState): Graphics {
+  const hazards = fillTiles(new Graphics(), fight.dragon.flame, PALETTE.flameMark, FLAME_ALPHA);
+  for (const tile of fight.dragon.flame) {
+    const corner = tileCorner(tile);
+    hazards
+      .rect(corner.x + 3, corner.y + 3, TILE - 6, TILE - 6)
+      .stroke({ width: 2, color: PALETTE.flameMark });
+  }
+  for (const tile of fight.debris) {
+    const corner = tileCorner(tile);
+    hazards
+      .rect(corner.x + 2, corner.y + 2, TILE - 4, TILE - 4)
+      .stroke({ width: 3, color: PALETTE.debrisMark })
+      .moveTo(corner.x + 6, corner.y + 8)
+      .lineTo(corner.x + 18, corner.y + 20)
+      .lineTo(corner.x + 12, corner.y + 26)
+      .lineTo(corner.x + 30, corner.y + 34)
+      .moveTo(corner.x + 18, corner.y + 20)
+      .lineTo(corner.x + 32, corner.y + 10)
+      .stroke({ width: 3, color: PALETTE.debrisMark });
+  }
+  return hazards;
+}
+
+function drawRubble(rubble: readonly Point[]): Graphics {
+  const rocks = new Graphics();
+  for (const tile of rubble) {
+    const corner = tileCorner(tile);
+    rocks
+      .roundRect(corner.x + 3, corner.y + 8, TILE - 6, TILE - 11, 6)
+      .fill(PALETTE.rubble)
+      .stroke({ width: 2, color: PALETTE.rubbleEdge })
+      .roundRect(corner.x + 9, corner.y + 3, TILE - 20, TILE - 22, 5)
+      .fill(PALETTE.rubble)
+      .stroke({ width: 2, color: PALETTE.rubbleEdge });
+  }
+  return rocks;
+}
+
+function drawImp(imp: Imp): Container {
+  const center = tileCenter(imp.tile);
+  const body = new Graphics()
+    .poly([center.x - 9, center.y - 6, center.x - 5, center.y - 15, center.x - 2, center.y - 8])
+    .fill(PALETTE.imp)
+    .poly([center.x + 9, center.y - 6, center.x + 5, center.y - 15, center.x + 2, center.y - 8])
+    .fill(PALETTE.imp)
+    .circle(center.x, center.y, IMP_RADIUS)
+    .fill(PALETTE.imp)
+    .stroke({ width: 2, color: PALETTE.impEdge });
+  const width = TILE - 12;
+  const top = center.y + IMP_RADIUS + 3;
+  body
+    .rect(center.x - width / 2, top, width, 3)
+    .fill(PALETTE.healthBack)
+    .rect(center.x - width / 2, top, (width * imp.health) / imp.maxHealth, 3)
+    .fill(PALETTE.imp);
+  return new Container({ children: [body] });
 }
 
 function drawWalkable(walkable: ReadonlyMap<string, number>): Graphics {

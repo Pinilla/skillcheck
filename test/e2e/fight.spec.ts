@@ -38,6 +38,10 @@ test("a quick draw in the fight hurts the dragon", async ({ browser }) => {
   });
   await expect(ann.locator(".dragon-health span")).not.toHaveText("Dragon 1100 / 1100");
   await expect(ann.locator(".turn-line")).toHaveText("Your turn. 2 action points left.");
+  await expect(ann.locator("body")).toHaveAttribute("data-fight-turn", "mine");
+  const start = FIGHT_SETTINGS.startTiles[0] ?? { x: 0, y: 0 };
+  await clickTile(ann, { x: start.x - 2, y: start.y });
+  await expect(ann.locator(".turn-line")).toHaveText("Your turn. 0 action points left.");
 });
 
 test("ending a turn hands it to the next fighter", async ({ browser }) => {
@@ -70,6 +74,29 @@ test("a fighter who never fights loses to the dragon", async ({ browser }) => {
   await ann.getByRole("button", { name: "Back to the room" }).click();
   await expect(ann.locator("body")).toHaveAttribute("data-scene", "room-lobby");
 });
+
+test("the dragon marks its breath, burns whoever stays, then summons imps", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const ann = await soloFight(browser);
+  for (let turn = 0; turn < 3; turn++) {
+    await endMyTurn(ann);
+    if (turn === 1) {
+      await expect(ann.locator(".warning").first()).toHaveText(/^Fire next dragon turn/);
+    }
+  }
+  await expect(ann.locator("body")).toHaveAttribute("data-fight-turn", "mine", { timeout: 20_000 });
+  await expect(ann.locator(".fight-log")).toContainText("The dragon breathes fire!");
+  await expect(ann.locator(".party .statuses").first()).toHaveText(/Blind \(2\)/);
+  await expect(ann.locator(".warning")).toContainText(["2 imps on the board."]);
+});
+
+async function endMyTurn(page: Page) {
+  await expect(page.locator("body")).toHaveAttribute("data-fight-turn", "mine", {
+    timeout: 20_000,
+  });
+  await page.getByRole("button", { name: "End turn" }).click();
+  await expect(page.locator("body")).not.toHaveAttribute("data-fight-turn", "mine");
+}
 
 async function soloFight(browser: Browser): Promise<Page> {
   const ann = await newPage(browser);

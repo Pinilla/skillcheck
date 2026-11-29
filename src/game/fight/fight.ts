@@ -1,22 +1,20 @@
-import { abilityById, type Ability, type ClassId } from "../abilities.ts";
+import { REVIVE, abilityById, type Ability, type ClassId } from "../abilities.ts";
+import type { Effect } from "../effects.ts";
 import type { Point } from "../geometry.ts";
 import type { MinigameResult } from "../minigames/minigame.ts";
-import { judge, type Outcome } from "../outcome.ts";
-import {
-  distanceToDragon,
-  isUnderDragon,
-  sameTile,
-  tileDistance,
-  tileKey,
-  walkingCosts,
-} from "./board.ts";
+import { judge } from "../outcome.ts";
+import { applyEffect, DRAGON_TARGET_ID } from "./ability-effects.ts";
+import { distanceToDragon, tileDistance, tileKey, walkingCosts } from "./board.ts";
 import { runEnemyPhase } from "./dragon-turn.ts";
+import { isStandable } from "./occupancy.ts";
 import { ABILITY_RULES, FIGHT_SETTINGS, type AbilityRule } from "./rules.ts";
 import {
+  activeDebuffs,
   dragonCenter,
   fighterById,
   knockOut,
   livingFighters,
+  noDebuffs,
   recordChanges,
   type Fighter,
   type FightRefusal,
@@ -25,10 +23,18 @@ import {
   type Note,
 } from "./state.ts";
 
+export { DRAGON_TARGET_ID };
+
 export type FightMember = {
   id: string;
   name: string;
   classId: ClassId;
+};
+
+export type Enemy = {
+  id: string;
+  name: string;
+  tile: Point;
 };
 
 export function startFight(members: readonly FightMember[]): FightState {
@@ -46,7 +52,15 @@ export function startFight(members: readonly FightMember[]): FightState {
       health: dragon.health,
       maxHealth: dragon.health,
       weakening: 0,
+      flame: [],
+      staggered: false,
+      turnsTaken: 0,
+      enraged: false,
     },
+    imps: [],
+    nextImpNumber: 1,
+    rubble: [],
+    debris: [],
     outcome: undefined,
   };
 }
@@ -56,7 +70,7 @@ export function walkableTiles(state: FightState, playerId: string): Map<string, 
   if (walker === undefined || state.activeId !== playerId) {
     return new Map();
   }
-  return walkingCosts(walker.tile, state.actionPoints, (tile) => isBlocked(state, tile));
+  return walkingCosts(walker.tile, state.actionPoints, (tile) => !isStandable(state, tile));
 }
 
 export function moveFighter(
@@ -95,7 +109,6 @@ export function abilityRefusal(
   return (
     turnRefusal(state, playerId) ??
     spendingRefusal(state, user, ability) ??
-    notYetRefusal(rule) ??
     targetRefusal(state, user, rule, targetId)
   );
 }
@@ -111,17 +124,27 @@ export function abilityBlocker(
   if (user === undefined || ability === undefined || rule === undefined) {
     return "That isn't one of your abilities.";
   }
-  const general =
-    turnRefusal(state, playerId) ?? spendingRefusal(state, user, ability) ?? notYetRefusal(rule);
-  if (general !== undefined || !needsTarget(abilityId)) {
-    return general ?? targetRefusal(state, user, rule, undefined);
+  const general = turnRefusal(state, playerId) ?? spendingRefusal(state, user, ability);
+  if (general !== undefined) {
+    return general;
   }
-  return targetsInRange(state, playerId, abilityId).length > 0
-    ? undefined
-    : `Nobody to target within ${rule.range} tiles.`;
+  switch (rule.target) {
+    case "ally":
+    case "teammate":
+      return targetsInRange(state, playerId, abilityId).length > 0
+        ? undefined
+        : `Nobody to target within ${tilesText(rule.range)}.`;
+    case "enemy":
+      return enemiesInRange(state, playerId, abilityId).length > 0
+        ? undefined
+        : `Nothing to hit within ${tilesText(rule.range)}.`;
+    case "dragon":
+    case "nobody":
+      return targetRefusal(state, user, rule, undefined);
+  }
 }
 
-export function needsTarget(abilityId: string): boolean {
+export function needsAlly(abilityId: string): boolean {
   const target = ABILITY_RULES[abilityId]?.target;
   return target === "ally" || target === "teammate";
 }
@@ -137,8 +160,24 @@ export function targetsInRange(state: FightState, playerId: string, abilityId: s
   );
 }
 
+export function enemiesInRange(state: FightState, playerId: string, abilityId: string): Enemy[] {
+  const user = fighterById(state, playerId);
+  const rule = ABILITY_RULES[abilityId];
+  if (user === undefined || rule?.target !== "enemy") {
+    return [];
+  }
+  return allEnemies(state).filter(
+    (enemy) => targetRefusal(state, user, rule, enemy.id) === undefined,
+  );
+}
+
 export function boostOf(state: FightState, playerId: string): number {
   return fighterById(state, playerId)?.boost ?? 0;
+}
+
+export function debuffsOf(state: FightState, playerId: string): Effect[] {
+  const fighter = fighterById(state, playerId);
+  return fighter === undefined ? [] : activeDebuffs(fighter);
 }
 
 export function resolveAbility(
@@ -155,20 +194,70 @@ export function resolveAbility(
     if (ability === undefined || rule === undefined) {
       return;
     }
-    draft.actionPoints -= FIGHT_SETTINGS.abilityCost;
-    draft.abilityUsed = true;
-    user.boost = 0;
+    spendAbility(draft, user);
     const outcome = judge(result, ability.critThreshold);
-    const label = `${user.name}'s ${ability.name}${outcome.tier === "crit" ? " crits" : ""}`;
     if (outcome.tier === "failed") {
-      note(`${user.name}'s ${ability.name} fails.`, {
-        tone: "loss",
-        tile: user.tile,
-        popup: "Failed",
-      });
+      noteFailure(note, user, ability.name);
       return;
     }
-    applyEffect({ draft, note, user, rule, outcome, label, target: fighterById(draft, targetId) });
+    const label = `${user.name}'s ${ability.name}${outcome.tier === "crit" ? " crits" : ""}`;
+    applyEffect({ draft, note, user, rule, outcome, label, targetId });
+  });
+}
+
+export function reviveRefusal(
+  state: FightState,
+  reviverId: string,
+  downedId: string,
+): string | undefined {
+  const reviver = fighterById(state, reviverId);
+  const downed = fighterById(state, downedId);
+  if (reviver === undefined || downed === undefined || !downed.downed) {
+    return "Only a downed teammate can be revived.";
+  }
+  if (downed.revived) {
+    return `${downed.name} was already revived once this fight.`;
+  }
+  return (
+    turnRefusal(state, reviverId) ??
+    spendingRefusal(state, reviver, undefined) ??
+    (tileDistance(reviver.tile, downed.tile) <= FIGHT_SETTINGS.revive.range
+      ? undefined
+      : `Stand next to ${downed.name} to revive them.`)
+  );
+}
+
+export function downedTeammates(state: FightState, playerId: string): Fighter[] {
+  return state.fighters.filter((fighter) => fighter.downed && fighter.id !== playerId);
+}
+
+export function resolveRevive(
+  state: FightState,
+  reviverId: string,
+  downedId: string,
+  result: MinigameResult,
+): FightUpdate {
+  return recordChanges(state, (draft, note) => {
+    const reviver = requireFighter(draft, reviverId);
+    const downed = requireFighter(draft, downedId);
+    spendAbility(draft, reviver);
+    const outcome = judge(result, REVIVE.critThreshold);
+    if (outcome.tier === "failed") {
+      noteFailure(note, reviver, REVIVE.name);
+      return;
+    }
+    const fraction = FIGHT_SETTINGS.revive.baseHealthFraction * outcome.power;
+    downed.downed = false;
+    downed.revived = true;
+    downed.health = Math.max(
+      1,
+      Math.min(downed.maxHealth, Math.round(downed.maxHealth * fraction)),
+    );
+    note(`${reviver.name} brings ${downed.name} back with ${downed.health} health.`, {
+      tone: "gain",
+      tile: downed.tile,
+      popup: "Revived!",
+    });
   });
 }
 
@@ -188,6 +277,7 @@ export function dropFighter(state: FightState, playerId: string): FightUpdate {
     }
     const wasActive = draft.activeId === playerId;
     note(`${fighter.name} left the fight.`, { tone: "loss", tile: fighter.tile });
+    fighter.revived = true;
     knockOut(draft, fighter, note);
     if (wasActive && draft.outcome === undefined) {
       passTurn(draft, playerId, note);
@@ -206,14 +296,29 @@ function newFighter(member: FightMember, index: number): Fighter {
     taunting: 0,
     block: 0,
     boost: 0,
+    debuffs: noDebuffs(),
+    revived: false,
   };
 }
 
-function isBlocked(state: FightState, tile: Point): boolean {
-  return (
-    isUnderDragon(state.dragon.corner, tile) ||
-    state.fighters.some((fighter) => sameTile(fighter.tile, tile))
-  );
+function allEnemies(state: FightState): Enemy[] {
+  const dragon = { id: DRAGON_TARGET_ID, name: "The dragon", tile: dragonCenter(state.dragon) };
+  const imps = state.imps.map((imp) => ({
+    id: imp.id,
+    name: `Imp ${imp.id.slice("imp-".length)}`,
+    tile: imp.tile,
+  }));
+  return [dragon, ...imps];
+}
+
+function spendAbility(draft: FightState, user: Fighter) {
+  draft.actionPoints -= FIGHT_SETTINGS.abilityCost;
+  draft.abilityUsed = true;
+  user.boost = 0;
+}
+
+function noteFailure(note: Note, user: Fighter, actionName: string) {
+  note(`${user.name}'s ${actionName} fails.`, { tone: "loss", tile: user.tile, popup: "Failed" });
 }
 
 function turnRefusal(state: FightState, playerId: string): string | undefined {
@@ -223,8 +328,12 @@ function turnRefusal(state: FightState, playerId: string): string | undefined {
   return state.activeId === playerId ? undefined : "It isn't your turn.";
 }
 
-function spendingRefusal(state: FightState, user: Fighter, ability: Ability): string | undefined {
-  if (ability.classId !== user.classId) {
+function spendingRefusal(
+  state: FightState,
+  user: Fighter,
+  ability: Ability | undefined,
+): string | undefined {
+  if (ability !== undefined && ability.classId !== user.classId) {
     return "That isn't one of your abilities.";
   }
   if (state.abilityUsed) {
@@ -234,10 +343,6 @@ function spendingRefusal(state: FightState, user: Fighter, ability: Ability): st
     return `An ability needs ${FIGHT_SETTINGS.abilityCost} action points.`;
   }
   return undefined;
-}
-
-function notYetRefusal(rule: AbilityRule): string | undefined {
-  return rule.effect.kind === "not-yet" ? rule.effect.reason : undefined;
 }
 
 function targetRefusal(
@@ -250,13 +355,41 @@ function targetRefusal(
     case "nobody":
       return undefined;
     case "dragon":
-      return distanceToDragon(state.dragon.corner, user.tile) <= rule.range
-        ? undefined
-        : `The dragon is out of range. It must be within ${rule.range} tiles.`;
+      return dragonRangeRefusal(state, user, rule);
+    case "enemy":
+      return enemyRefusal(state, user, rule, targetId);
     case "ally":
     case "teammate":
       return allyRefusal(state, user, rule, targetId);
   }
+}
+
+function dragonRangeRefusal(
+  state: FightState,
+  user: Fighter,
+  rule: AbilityRule,
+): string | undefined {
+  return distanceToDragon(state.dragon.corner, user.tile) <= rule.range
+    ? undefined
+    : `The dragon is out of range. It must be within ${tilesText(rule.range)}.`;
+}
+
+function enemyRefusal(
+  state: FightState,
+  user: Fighter,
+  rule: AbilityRule,
+  targetId: string | undefined,
+): string | undefined {
+  if (targetId === undefined || targetId === DRAGON_TARGET_ID) {
+    return dragonRangeRefusal(state, user, rule);
+  }
+  const imp = state.imps.find((candidate) => candidate.id === targetId);
+  if (imp === undefined) {
+    return "That imp is gone.";
+  }
+  return tileDistance(user.tile, imp.tile) <= rule.range
+    ? undefined
+    : `That imp is out of range. It must be within ${tilesText(rule.range)}.`;
 }
 
 function allyRefusal(
@@ -271,130 +404,7 @@ function allyRefusal(
   }
   return tileDistance(user.tile, target.tile) <= rule.range
     ? undefined
-    : `${target.name} is out of range. They must be within ${rule.range} tiles.`;
-}
-
-type EffectContext = {
-  draft: FightState;
-  note: Note;
-  user: Fighter;
-  rule: AbilityRule;
-  outcome: Outcome;
-  label: string;
-  target: Fighter | undefined;
-};
-
-function applyEffect(context: EffectContext) {
-  const { draft, note, user, outcome, label, target } = context;
-  const effect = context.rule.effect;
-  switch (effect.kind) {
-    case "damage":
-      damageDragon(draft, note, label, Math.round(effect.base * outcome.power));
-      return;
-    case "heal":
-      heal(note, label, target, Math.round(effect.base * outcome.power));
-      return;
-    case "taunt":
-      user.taunting = outcome.tier === "crit" ? 2 : 1;
-      note(
-        `${label}. The dragon will go for ${user.name}${outcome.tier === "crit" ? " for two rounds" : ""}.`,
-        {
-          tone: "gain",
-          tile: dragonCenter(draft.dragon),
-          popup: "Taunted!",
-        },
-      );
-      return;
-    case "guard":
-      guard(
-        note,
-        label,
-        target,
-        Math.min(FIGHT_SETTINGS.maxBlock, effect.baseBlock * outcome.power),
-      );
-      return;
-    case "inspire":
-      inspire(draft, note, label, user, effect.radius, outcome.power);
-      return;
-    case "weaken":
-      draft.dragon.weakening = Math.min(
-        FIGHT_SETTINGS.maxWeakening,
-        effect.baseWeakening * outcome.power,
-      );
-      note(`${label}. The dragon's next attacks deal ${percent(draft.dragon.weakening)}% less.`, {
-        tone: "gain",
-        tile: dragonCenter(draft.dragon),
-        popup: "Weakened",
-      });
-      return;
-    case "not-yet":
-      return;
-  }
-}
-
-function damageDragon(draft: FightState, note: Note, label: string, amount: number) {
-  draft.dragon.health = Math.max(0, draft.dragon.health - amount);
-  note(`${label} for ${amount} damage.`, {
-    tone: "gain",
-    tile: dragonCenter(draft.dragon),
-    popup: `-${amount}`,
-  });
-  if (draft.dragon.health === 0) {
-    draft.outcome = "won";
-    draft.activeId = undefined;
-    note("The dragon falls. Victory!", { tone: "gain", tile: dragonCenter(draft.dragon) });
-  }
-}
-
-function heal(note: Note, label: string, target: Fighter | undefined, amount: number) {
-  if (target === undefined) {
-    return;
-  }
-  const healed = Math.min(target.maxHealth - target.health, amount);
-  target.health += healed;
-  note(`${label} heals ${target.name} for ${healed}.`, {
-    tone: "gain",
-    tile: target.tile,
-    popup: `+${healed}`,
-  });
-}
-
-function guard(note: Note, label: string, target: Fighter | undefined, block: number) {
-  if (target === undefined) {
-    return;
-  }
-  target.block = block;
-  note(`${label}. ${target.name} takes ${percent(block)}% less damage next dragon turn.`, {
-    tone: "gain",
-    tile: target.tile,
-    popup: "Guarded",
-  });
-}
-
-function inspire(
-  draft: FightState,
-  note: Note,
-  label: string,
-  user: Fighter,
-  radius: number,
-  power: number,
-) {
-  const listeners = livingFighters(draft).filter(
-    (fighter) => fighter !== user && tileDistance(fighter.tile, user.tile) <= radius,
-  );
-  for (const listener of listeners) {
-    listener.boost = power;
-  }
-  if (listeners.length === 0) {
-    note(`${label}, but nobody is close enough to hear it.`, { tile: user.tile });
-    return;
-  }
-  const names = listeners.map((listener) => listener.name).join(", ");
-  note(`${label}. ${names} will find their next minigame easier.`, {
-    tone: "gain",
-    tile: user.tile,
-    popup: "Inspired",
-  });
+    : `${target.name} is out of range. They must be within ${tilesText(rule.range)}.`;
 }
 
 function passTurn(draft: FightState, playerId: string, note: Note) {
@@ -434,6 +444,6 @@ function requireFighter(state: FightState, playerId: string): Fighter {
   return fighter;
 }
 
-function percent(fraction: number): number {
-  return Math.round(fraction * 100);
+function tilesText(count: number): string {
+  return count === 1 ? "1 tile" : `${count} tiles`;
 }

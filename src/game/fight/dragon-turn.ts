@@ -1,22 +1,24 @@
+import { ALL_EFFECTS } from "../effects.ts";
 import type { Point } from "../geometry.ts";
 import {
   ALL_FACINGS,
   biteReach,
   distanceToDragon,
   distanceToTiles,
-  dragonFits,
   facingToward,
-  isOnBoard,
   isUnderDragon,
   opposite,
   sameTile,
   step,
   tailZone,
 } from "./board.ts";
+import { breatheFire, dropDebris, markDebris, primeFlame } from "./hazards.ts";
+import { impsAct, summonImps } from "./imps.ts";
+import { isRoomForDragon, isStandable } from "./occupancy.ts";
 import { FIGHT_SETTINGS } from "./rules.ts";
 import {
   dragonCenter,
-  knockOut,
+  hurtFighter,
   livingFighters,
   type Fighter,
   type FightState,
@@ -27,14 +29,51 @@ const DRAGON = FIGHT_SETTINGS.dragon;
 
 export function runEnemyPhase(draft: FightState, note: Note) {
   draft.activeId = undefined;
+  draft.dragon.turnsTaken += 1;
   note("The dragon's turn.", { tile: dragonCenter(draft.dragon) });
-  whipTail(draft, note);
+  wearDebuffs(draft);
+  const steps = [
+    () => dropDebris(draft, note),
+    () => whipTail(draft, note),
+    () => attack(draft, note),
+    () => impsAct(draft, note),
+    () => prepareNextTurn(draft, note),
+  ];
+  for (const runStep of steps) {
+    if (draft.outcome !== undefined) {
+      return;
+    }
+    runStep();
+  }
+  wearOff(draft);
+}
+
+function attack(draft: FightState, note: Note) {
+  if (breatheFire(draft, note)) {
+    return;
+  }
   const target = biteTarget(draft);
-  if (target !== undefined && draft.outcome === undefined) {
+  if (target !== undefined) {
     approach(draft, target, note);
     bite(draft, target, note);
   }
-  wearOff(draft);
+}
+
+function prepareNextTurn(draft: FightState, note: Note) {
+  const turn = draft.dragon.turnsTaken;
+  if (isScheduled(turn, FIGHT_SETTINGS.imps.firstTurn, FIGHT_SETTINGS.imps.everyTurns)) {
+    summonImps(draft, note);
+  }
+  if (isScheduled(turn, FIGHT_SETTINGS.flame.firstTurn, FIGHT_SETTINGS.flame.everyTurns)) {
+    primeFlame(draft, note);
+  }
+  if (draft.dragon.enraged) {
+    markDebris(draft, note);
+  }
+}
+
+function isScheduled(turn: number, first: number, every: number): boolean {
+  return turn >= first && (turn - first) % every === 0;
 }
 
 function whipTail(draft: FightState, note: Note) {
@@ -44,7 +83,7 @@ function whipTail(draft: FightState, note: Note) {
   );
   for (const fighter of struck) {
     knockBack(draft, fighter);
-    hurt(draft, fighter, DRAGON.tailWhip, note, (amount) => {
+    hurtFighter(draft, fighter, DRAGON.tailWhip, note, (amount) => {
       return `Tail whip! ${fighter.name} takes ${amount} and is knocked back.`;
     });
   }
@@ -54,19 +93,11 @@ function knockBack(draft: FightState, fighter: Fighter) {
   const away = opposite(draft.dragon.facing);
   for (let pushed = 0; pushed < DRAGON.knockback; pushed++) {
     const next = step(fighter.tile, away);
-    if (!isFree(draft, next)) {
+    if (!isStandable(draft, next)) {
       return;
     }
     fighter.tile = next;
   }
-}
-
-function isFree(draft: FightState, tile: Point): boolean {
-  return (
-    isOnBoard(tile) &&
-    !isUnderDragon(draft.dragon.corner, tile) &&
-    !draft.fighters.some((fighter) => sameTile(fighter.tile, tile))
-  );
 }
 
 function biteTarget(draft: FightState): Fighter | undefined {
@@ -94,8 +125,11 @@ function approach(draft: FightState, target: Fighter, note: Note) {
     dragon.corner = better;
   }
   dragon.facing = facingToward(dragon.corner, target.tile, dragon.facing);
+  const crushed = draft.rubble.filter((rock) => isUnderDragon(dragon.corner, rock));
+  draft.rubble = draft.rubble.filter((rock) => !isUnderDragon(dragon.corner, rock));
   if (!sameTile(start.corner, dragon.corner)) {
-    note(`The dragon stomps toward ${target.name}.`, { tile: dragonCenter(dragon) });
+    const crushing = crushed.length > 0 ? ", crushing the rubble" : "";
+    note(`The dragon stomps toward ${target.name}${crushing}.`, { tile: dragonCenter(dragon) });
   } else if (start.facing !== dragon.facing) {
     note(`The dragon turns toward ${target.name}.`, { tile: dragonCenter(dragon) });
   }
@@ -120,12 +154,6 @@ function betterCorner(draft: FightState, target: Fighter): Point | undefined {
   return best.corner;
 }
 
-function isRoomForDragon(draft: FightState, corner: Point): boolean {
-  return (
-    dragonFits(corner) && !draft.fighters.some((fighter) => isUnderDragon(corner, fighter.tile))
-  );
-}
-
 function reachScore(draft: FightState, target: Fighter, corner: Point): number {
   const facing = facingToward(corner, target.tile, draft.dragon.facing);
   return distanceToTiles(biteReach(corner, facing), target.tile);
@@ -137,27 +165,16 @@ function bite(draft: FightState, target: Fighter, note: Note) {
     note("The dragon can't reach anyone to bite.", { tile: dragonCenter(draft.dragon) });
     return;
   }
-  hurt(
-    draft,
-    target,
-    DRAGON.bite,
-    note,
-    (amount) => `The dragon bites ${target.name} for ${amount}.`,
-  );
+  hurtFighter(draft, target, DRAGON.bite, note, (amount) => {
+    return `The dragon bites ${target.name} for ${amount}.`;
+  });
 }
 
-function hurt(
-  draft: FightState,
-  fighter: Fighter,
-  base: number,
-  note: Note,
-  describe: (amount: number) => string,
-) {
-  const amount = Math.round(base * (1 - draft.dragon.weakening) * (1 - fighter.block));
-  fighter.health = Math.max(0, fighter.health - amount);
-  note(describe(amount), { tone: "loss", tile: fighter.tile, popup: `-${amount}` });
-  if (fighter.health === 0) {
-    knockOut(draft, fighter, note);
+function wearDebuffs(draft: FightState) {
+  for (const fighter of draft.fighters) {
+    for (const effect of ALL_EFFECTS) {
+      fighter.debuffs[effect] = Math.max(0, fighter.debuffs[effect] - 1);
+    }
   }
 }
 

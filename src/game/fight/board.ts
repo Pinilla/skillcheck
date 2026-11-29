@@ -147,3 +147,30 @@ function tileBeyondSide(corner: Point, side: Facing, row: number, across: number
       return { x: corner.x + DRAGON_SIZE - 1 + row, y: corner.y + across };
   }
 }
+
+export function flameCone(corner: Point, facing: Facing, depth: number): Point[] {
+  const tiles: Point[] = [];
+  for (let row = 1; row <= depth; row++) {
+    const spread = row - 1;
+    for (let across = -spread; across < DRAGON_SIZE + spread; across++) {
+      tiles.push(tileBeyondSide(corner, facing, row, across));
+    }
+  }
+  return tiles.filter(isOnBoard);
+}
+
+export function tilesBetween(from: Point, to: Point): Point[] {
+  const steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y)) * 4;
+  const between: Point[] = [];
+  for (let index = 1; index < steps; index++) {
+    const tile = {
+      x: Math.round(from.x + ((to.x - from.x) * index) / steps),
+      y: Math.round(from.y + ((to.y - from.y) * index) / steps),
+    };
+    const isEnd = sameTile(tile, from) || sameTile(tile, to);
+    if (!isEnd && !between.some((seen) => sameTile(seen, tile))) {
+      between.push(tile);
+    }
+  }
+  return between;
+}

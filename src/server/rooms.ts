@@ -4,10 +4,13 @@ import type { Effect } from "../game/effects.ts";
 import {
   abilityRefusal,
   boostOf,
+  debuffsOf,
   dropFighter,
   endTurn,
   moveFighter,
   resolveAbility,
+  resolveRevive,
+  reviveRefusal,
   startFight,
 } from "../game/fight/fight.ts";
 import {
@@ -151,6 +154,9 @@ export function createRooms(options: RoomsOptions): Rooms {
         return;
       case "fight-ability":
         useAbilityInFight(connection, message.abilityId, message.targetId, message.seed);
+        return;
+      case "fight-revive":
+        reviveInFight(connection, message.downedId, message.seed);
         return;
       case "end-turn":
         endFightTurn(connection);
@@ -399,7 +405,7 @@ export function createRooms(options: RoomsOptions): Rooms {
       resolveFightUse(room, activity, result);
       return;
     }
-    startFollow(room, activity.turn, follow, leadTaps ?? []);
+    startFollow(room, activity, follow, leadTaps ?? []);
   }
 
   function resolveFightUse(room: Room, activity: Activity, result: MinigameResult) {
@@ -408,6 +414,10 @@ export function createRooms(options: RoomsOptions): Rooms {
       return;
     }
     const { playerId } = activity.turn;
+    if (use.abilityId === REVIVE.id && use.targetId !== undefined) {
+      updateFight(room, resolveRevive(room.fight, playerId, use.targetId, result));
+      return;
+    }
     updateFight(room, resolveAbility(room.fight, playerId, use.abilityId, use.targetId, result));
   }
 
@@ -474,10 +484,37 @@ export function createRooms(options: RoomsOptions): Rooms {
       {
         actionId: abilityId,
         seed: seed ?? randomSeed(),
-        effects: [],
+        effects: debuffsOf(fight, player.id),
         boost: boost > 0 ? boost : undefined,
       },
       { fightUse: { abilityId, targetId } },
+    );
+  }
+
+  function reviveInFight(connection: Connection, downedId: string, seed: number | undefined) {
+    const owner = fightTurnOwner(connection);
+    if (owner === undefined) {
+      return;
+    }
+    const { room, fight, player } = owner;
+    const downed = room.players.get(downedId);
+    const refusal =
+      reviveRefusal(fight, player.id, downedId) ??
+      (downed?.peer === undefined
+        ? "They're offline, so they can't tap their heartbeat."
+        : undefined);
+    if (refusal !== undefined) {
+      send(connection.peer, { type: "error", message: refusal });
+      return;
+    }
+    startTurn(
+      room,
+      downedId,
+      { actionId: REVIVE.id, seed: seed ?? randomSeed(), effects: [] },
+      {
+        follow: { reviverId: player.id, effects: debuffsOf(fight, player.id) },
+        fightUse: { abilityId: REVIVE.id, targetId: downedId },
+      },
     );
   }
 
@@ -523,7 +560,13 @@ export function createRooms(options: RoomsOptions): Rooms {
     }
   }
 
-  function startFollow(room: Room, lead: Turn, follow: PendingFollow, leadTaps: number[]) {
+  function startFollow(
+    room: Room,
+    leadActivity: Activity,
+    follow: PendingFollow,
+    leadTaps: number[],
+  ) {
+    const lead = leadActivity.turn;
     const reviver = room.players.get(follow.reviverId);
     if (reviver?.peer === undefined) {
       broadcastRoom(room);
@@ -535,7 +578,13 @@ export function createRooms(options: RoomsOptions): Rooms {
       play: { actionId: REVIVE.id, seed: lead.play.seed, effects: follow.effects, leadTaps },
       revive: lead.revive,
     };
-    room.activity = { turn, startMs: undefined, steps: [], follow: undefined, fightUse: undefined };
+    room.activity = {
+      turn,
+      startMs: undefined,
+      steps: [],
+      follow: undefined,
+      fightUse: leadActivity.fightUse,
+    };
     broadcast(room, { type: "turn", turn });
   }
 

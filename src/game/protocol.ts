@@ -50,6 +50,7 @@ export type ClientMessage =
   | { type: "start-fight" }
   | { type: "fight-move"; to: Point }
   | { type: "fight-ability"; abilityId: string; targetId?: string; seed?: number }
+  | { type: "fight-revive"; downedId: string; seed?: number }
   | { type: "end-turn" }
   | { type: "leave" };
 

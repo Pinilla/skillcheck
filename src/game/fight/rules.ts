@@ -2,7 +2,7 @@ import type { ClassId } from "../abilities.ts";
 import type { Point } from "../geometry.ts";
 import type { Facing } from "./board.ts";
 
-export type AbilityTarget = "dragon" | "ally" | "teammate" | "nobody";
+export type AbilityTarget = "dragon" | "enemy" | "ally" | "teammate" | "nobody";
 
 export type AbilityEffect =
   | { kind: "damage"; base: number }
@@ -11,7 +11,9 @@ export type AbilityEffect =
   | { kind: "guard"; baseBlock: number }
   | { kind: "inspire"; radius: number }
   | { kind: "weaken"; baseWeakening: number }
-  | { kind: "not-yet"; reason: string };
+  | { kind: "stagger" }
+  | { kind: "cure" }
+  | { kind: "cleanse"; baseRadius: number };
 
 export type AbilityRule = {
   target: AbilityTarget;
@@ -40,32 +42,55 @@ export const FIGHT_SETTINGS = {
     bite: 35,
     tailWhip: 20,
     knockback: 2,
+    phaseTwoAtFraction: 0.5,
+  },
+  flame: {
+    firstTurn: 2,
+    everyTurns: 3,
+    depth: 4,
+    damage: 30,
+    blindTurns: 2,
+  },
+  imps: {
+    firstTurn: 3,
+    everyTurns: 4,
+    perSummon: 2,
+    maxAlive: 4,
+    health: 30,
+    steps: 3,
+    scratch: 5,
+    confusedTurns: 2,
+    spawnTiles: [
+      { x: 0, y: 0 },
+      { x: 11, y: 0 },
+      { x: 0, y: 6 },
+      { x: 11, y: 6 },
+    ] satisfies Point[],
+  },
+  debris: {
+    damage: 25,
+    perTurn: 3,
+    maxRubble: 14,
+  },
+  revive: {
+    range: 1,
+    baseHealthFraction: 0.4,
   },
   maxBlock: 0.9,
   maxWeakening: 0.8,
 };
 
-const NOT_YET_DEBUFFS = "Nothing to cure until the dragon's flame and imps arrive.";
-
 export const ABILITY_RULES: Record<string, AbilityRule> = {
   taunt: { target: "dragon", range: 5, effect: { kind: "taunt" } },
   guard: { target: "teammate", range: 3, effect: { kind: "guard", baseBlock: 0.6 } },
-  smash: { target: "dragon", range: 1, effect: { kind: "damage", base: 60 } },
+  smash: { target: "enemy", range: 1, effect: { kind: "damage", base: 60 } },
   stitch: { target: "ally", range: 3, effect: { kind: "heal", base: 30 } },
   transplant: { target: "ally", range: 2, effect: { kind: "heal", base: 65 } },
-  extract: { target: "ally", range: 2, effect: { kind: "not-yet", reason: NOT_YET_DEBUFFS } },
-  "quick-draw": { target: "dragon", range: 8, effect: { kind: "damage", base: 45 } },
-  "fan-the-hammer": { target: "dragon", range: 5, effect: { kind: "damage", base: 65 } },
-  "called-shot": {
-    target: "dragon",
-    range: 10,
-    effect: { kind: "not-yet", reason: "The dragon has no flame breath to stop yet." },
-  },
+  extract: { target: "ally", range: 2, effect: { kind: "cure" } },
+  "quick-draw": { target: "enemy", range: 8, effect: { kind: "damage", base: 45 } },
+  "fan-the-hammer": { target: "enemy", range: 5, effect: { kind: "damage", base: 65 } },
+  "called-shot": { target: "dragon", range: 10, effect: { kind: "stagger" } },
   anthem: { target: "nobody", range: 0, effect: { kind: "inspire", radius: 4 } },
   dirge: { target: "dragon", range: 6, effect: { kind: "weaken", baseWeakening: 0.4 } },
-  "cleansing-chord": {
-    target: "nobody",
-    range: 0,
-    effect: { kind: "not-yet", reason: NOT_YET_DEBUFFS },
-  },
+  "cleansing-chord": { target: "nobody", range: 0, effect: { kind: "cleanse", baseRadius: 4 } },
 };

@@ -23,6 +23,8 @@ export function parseClientMessage(text: string): ClientMessage | undefined {
       return fightMoveMessage(fields);
     case "fight-ability":
       return fightAbilityMessage(fields);
+    case "fight-revive":
+      return fightReviveMessage(fields);
     case "hello":
       return helloMessage(fields);
     case "join":
@@ -144,6 +146,13 @@ function fightAbilityMessage(fields: Fields): ClientMessage | undefined {
     targetId: typeof fields.targetId === "string" ? fields.targetId : undefined,
     seed: seedIn(fields.seed),
   };
+}
+
+function fightReviveMessage(fields: Fields): ClientMessage | undefined {
+  if (typeof fields.downedId !== "string") {
+    return undefined;
+  }
+  return { type: "fight-revive", downedId: fields.downedId, seed: seedIn(fields.seed) };
 }
 
 function isStep(value: unknown): value is MinigameStep {

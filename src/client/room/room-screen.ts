@@ -122,7 +122,7 @@ export function openRoom(
         return;
       case "error":
         notice = message.message;
-        fightScreen.refused();
+        fightScreen.stopWaiting();
         refreshHome();
         return;
     }
@@ -377,6 +377,7 @@ export function openRoom(
 
   function abandonStage(reason: string) {
     stopStage();
+    fightScreen.stopWaiting();
     pendingTurn = undefined;
     notice = reason;
     if (stage.kind !== "missing") {
