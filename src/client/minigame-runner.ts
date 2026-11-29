@@ -1,6 +1,7 @@
 import type { Application, Ticker } from "pixi.js";
 import type { MinigameResult, PointerInput } from "../game/minigames/minigame.ts";
 import { fitArena, viewToArena } from "./arena-layout.ts";
+import { mountArena } from "./arena-mount.ts";
 import type { MinigameSession } from "./minigame-session.ts";
 
 export type RunningMinigame = { stop(): void };
@@ -15,12 +16,6 @@ export function runMinigame(
 ): RunningMinigame {
   const canvas = app.canvas;
   let finishTimer: ReturnType<typeof setTimeout> | undefined;
-
-  function fitToScreen() {
-    const fit = fitArena(app.screen.width, app.screen.height);
-    session.view.position.set(fit.x, fit.y);
-    session.view.scale.set(fit.scale);
-  }
 
   function toInput(kind: PointerInput["kind"], event: PointerEvent): PointerInput {
     const bounds = canvas.getBoundingClientRect();
@@ -66,19 +61,15 @@ export function runMinigame(
   function stop() {
     clearTimeout(finishTimer);
     app.ticker.remove(onTick);
-    app.renderer.off("resize", fitToScreen);
     canvas.removeEventListener("pointermove", onPointerMove);
     canvas.removeEventListener("pointerdown", onPointerDown);
     document.removeEventListener("keydown", onKeyDown);
     session.dispose();
-    app.stage.removeChild(session.view);
-    session.view.destroy({ children: true });
+    arena.unmount();
     delete document.body.dataset.phase;
   }
 
-  app.stage.addChild(session.view);
-  fitToScreen();
-  app.renderer.on("resize", fitToScreen);
+  const arena = mountArena(app, session.view);
   canvas.addEventListener("pointermove", onPointerMove);
   canvas.addEventListener("pointerdown", onPointerDown);
   document.addEventListener("keydown", onKeyDown);

@@ -140,6 +140,104 @@
       .result .summary {
         color: var(--text);
       }
+      .result .heading {
+        color: var(--accent);
+        font-size: 20px;
+        margin-bottom: 12px;
+      }
+      .title-actions {
+        display: flex;
+        gap: 12px;
+      }
+      .title-actions .button.secondary {
+        margin-top: 0;
+      }
+      .button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+        outline: none;
+      }
+      .button.small {
+        padding: 4px 10px;
+        margin-left: 8px;
+        font-size: 12px;
+      }
+      .button.revive {
+        margin: 0 8px 8px 0;
+      }
+      .share code {
+        color: var(--text);
+        user-select: all;
+      }
+      .notice {
+        color: var(--accent) !important;
+      }
+      .players {
+        list-style: none;
+        padding: 0;
+        margin: 0 0 8px;
+      }
+      .players li {
+        padding: 6px 10px;
+        margin-bottom: 4px;
+        border: 2px solid var(--panel-edge);
+        border-radius: 6px;
+        color: var(--muted);
+      }
+      .players strong {
+        color: var(--text);
+      }
+      .players .offline {
+        opacity: 0.5;
+      }
+      .field {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 8px 0 16px;
+      }
+      .field input {
+        font: inherit;
+        flex: 1;
+        padding: 8px 10px;
+        color: var(--text);
+        background: var(--background);
+        border: 2px solid var(--panel-edge);
+        border-radius: 6px;
+      }
+      .class-choices {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+      .message {
+        text-align: center;
+      }
+      .message .actions {
+        display: flex;
+        gap: 12px;
+        justify-content: center;
+      }
+      .message .button.secondary {
+        margin-top: 0;
+      }
+      #ui > .turn-banner {
+        position: fixed;
+        left: 50%;
+        bottom: 6px;
+        transform: translateX(-50%);
+        padding: 4px 14px;
+        border-radius: 6px;
+        background: rgba(27, 20, 36, 0.85);
+        color: var(--text);
+        font-size: 14px;
+        white-space: nowrap;
+        pointer-events: none;
+      }
+      body[data-scene="watching"] canvas {
+        cursor: default;
+      }
       .result .actions {
         display: flex;
         gap: 12px;

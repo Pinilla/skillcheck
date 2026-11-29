@@ -1,5 +1,6 @@
 import type { CalledShotSettings } from "./minigames/called-shot.ts";
 import type { FanTheHammerSettings } from "./minigames/fan-the-hammer.ts";
+import type { HeartbeatSettings } from "./minigames/heartbeat.ts";
 import type { OperationSettings } from "./minigames/operation.ts";
 import type { QuickDrawSettings } from "./minigames/quick-draw.ts";
 import type { RhythmSettings } from "./minigames/rhythm.ts";
@@ -17,18 +18,20 @@ export type AbilityMinigame =
   | { kind: "typing-line"; settings: TypingLineSettings }
   | { kind: "typing-defense"; settings: TypingDefenseSettings }
   | { kind: "typing-burst"; settings: TypingBurstSettings }
-  | { kind: "rhythm"; settings: RhythmSettings };
+  | { kind: "rhythm"; settings: RhythmSettings }
+  | { kind: "heartbeat"; settings: HeartbeatSettings };
 
-export type Ability = {
+export type Action = {
   id: string;
   name: string;
-  classId: ClassId;
   description: string;
   instructions: string;
   critThreshold: number;
   describeOutcome(percent: number): string;
   minigame: AbilityMinigame;
 };
+
+export type Ability = Action & { classId: ClassId };
 
 export const CLASS_NAMES: Record<ClassId, string> = {
   troll: "Troll",
@@ -290,6 +293,32 @@ export const ABILITIES: readonly Ability[] = [
   },
 ];
 
+export const REVIVE: Action = {
+  id: "revive",
+  name: "Revive",
+  description:
+    "Bring a downed teammate back. They tap their heartbeat, then you tap along to their taps.",
+  instructions:
+    "Press Space or click on every beat. The reviver is scored against the real heartbeat.",
+  critThreshold: 0.85,
+  describeOutcome: (percent) => `Revive brings them back with ${percent}% of the base health.`,
+  minigame: {
+    kind: "heartbeat",
+    settings: {
+      minBeatsPerMinute: 84,
+      maxBeatsPerMinute: 120,
+      leadInMs: 1500,
+      countInBeats: 4,
+      tapBeats: 12,
+      listenBeats: 4,
+    },
+  },
+};
+
 export function abilityById(id: string): Ability | undefined {
   return ABILITIES.find((ability) => ability.id === id);
+}
+
+export function actionById(id: string): Action | undefined {
+  return id === REVIVE.id ? REVIVE : abilityById(id);
 }

@@ -128,6 +128,8 @@ Any living player can revive a downed teammate by standing next to them, so the 
 
 The revive is a two-player relayed rhythm. The downed player sees a tempo on their screen and taps along to it. The reviver never sees the original. They get the downed player's taps instead and have to match that tempo. The game records the downed player's taps and plays them back to the reviver with exact timing, so network lag can't distort the pattern. The score compares the reviver's taps with the original tempo, so mistakes from both players add up and both have to play well.
 
+As built in milestone 4: the downed player hears four count-in beats, then taps twelve beats with Space or a click. The reviver hears those twelve taps played back as heartbeats. They listen to the first four and tap along with the last eight, and only those eight are scored against the real heartbeat.
+
 ### Ideas for later
 
 - Split information, in the spirit of Keep Talking and Nobody Explodes. One player sees what the other needs to know and has to tell them over voice chat. The first version was a defibrillator revive, where the downed player watches a heart monitor and shouts "now!" to a reviver who can't see it.
@@ -212,3 +214,4 @@ Each milestone ends with something the owner can play. Claude stops after every 
 - Melee movement. The ideas under "Melee movement" in part 1 apply to a future melee damage class.
 - Letting the party choose who goes next in the player phase, so players can set up combos. The owner is thinking about it.
 - Whether the dragon scales with party size, and whether two players may pick the same class.
+- Revive. The reviver taps along while the downed player's taps keep playing. The other version would play all the taps first, then have the reviver repeat the tempo with no guide. Default: tap along.

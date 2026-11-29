@@ -1,16 +1,29 @@
 import { Application } from "pixi.js";
 import { PALETTE } from "./palette.ts";
+import { roomCodeInAddress } from "./page-options.ts";
 import { openPractice } from "./practice/practice.ts";
+import { openRoom } from "./room/room-screen.ts";
 import { showTitleScreen } from "./title-screen.ts";
 
 const app = await startApplication();
 const ui = uiLayer();
-showTitle();
+const linkedRoom = roomCodeInAddress();
+if (linkedRoom === undefined) {
+  showTitle();
+} else {
+  openRoom(app, ui, linkedRoom, showTitle);
+}
 
 function showTitle() {
-  const title = showTitleScreen(app, ui, () => {
-    title.close();
-    openPractice(app, ui, showTitle);
+  const title = showTitleScreen(app, ui, {
+    onCreateRoom: () => {
+      title.close();
+      openRoom(app, ui, undefined, showTitle);
+    },
+    onPractice: () => {
+      title.close();
+      openPractice(app, ui, showTitle);
+    },
   });
 }
 
