@@ -1,14 +1,20 @@
-import type { Ability } from "../../game/abilities.ts";
+import type { Action } from "../../game/abilities.ts";
 import { toEfficiency, type MinigameResult } from "../../game/minigames/minigame.ts";
 import type { Outcome, Tier } from "../../game/outcome.ts";
 import { button, element } from "../dom.ts";
 
+export type ResultAction = {
+  label: string;
+  onClick(): void;
+};
+
 export type ResultPanelOptions = {
-  ability: Ability;
+  action: Action;
   result: MinigameResult;
   outcome: Outcome;
-  onAgain(): void;
-  onBack(): void;
+  heading?: string;
+  primary: ResultAction;
+  secondary?: ResultAction;
 };
 
 const TIER_LABELS: Record<Tier, string> = {
@@ -19,8 +25,9 @@ const TIER_LABELS: Record<Tier, string> = {
 };
 
 export function renderResultPanel(ui: HTMLElement, options: ResultPanelOptions) {
-  const again = button("Again", options.onAgain);
+  const primary = button(options.primary.label, options.primary.onClick);
   const panel = element("section", { className: "panel result" }, [
+    ...headingFor(options),
     element("p", {
       className: `tier tier-${options.outcome.tier}`,
       text: TIER_LABELS[options.outcome.tier],
@@ -28,23 +35,31 @@ export function renderResultPanel(ui: HTMLElement, options: ResultPanelOptions) 
     element("p", { className: "summary", text: options.result.summary }),
     element("p", { className: "effect", text: effectText(options) }),
     element("p", { className: "score", text: scoreText(options) }),
-    element("div", { className: "actions" }, [
-      again,
-      button("Back to practice", options.onBack, "button secondary"),
-    ]),
+    element("div", { className: "actions" }, [primary, ...secondaryButton(options)]),
   ]);
   ui.replaceChildren(panel);
-  again.focus();
+  primary.focus();
 }
 
-function effectText({ ability, outcome }: ResultPanelOptions): string {
-  if (outcome.tier === "failed") {
-    return `${ability.name} does nothing.`;
+function headingFor({ heading }: ResultPanelOptions): HTMLElement[] {
+  return heading === undefined ? [] : [element("h1", { className: "heading", text: heading })];
+}
+
+function secondaryButton({ secondary }: ResultPanelOptions): HTMLButtonElement[] {
+  if (secondary === undefined) {
+    return [];
   }
-  return ability.describeOutcome(Math.round(outcome.power * 100));
+  return [button(secondary.label, secondary.onClick, "button secondary")];
 }
 
-function scoreText({ ability, result }: ResultPanelOptions): string {
+function effectText({ action, outcome }: ResultPanelOptions): string {
+  if (outcome.tier === "failed") {
+    return `${action.name} does nothing.`;
+  }
+  return action.describeOutcome(Math.round(outcome.power * 100));
+}
+
+function scoreText({ action, result }: ResultPanelOptions): string {
   const efficiency = toEfficiency(result.score);
-  return `Efficiency ${efficiency}. A crit needs ${toEfficiency(ability.critThreshold)}.`;
+  return `Efficiency ${efficiency}. A crit needs ${toEfficiency(action.critThreshold)}.`;
 }

@@ -5,12 +5,17 @@ import { createSkillCheckBar } from "./skill-check-bar.ts";
 
 export type TitleScreen = { close(): void };
 
+export type TitleChoices = {
+  onCreateRoom(): void;
+  onPractice(): void;
+};
+
 const FONT_FAMILY = "monospace";
 
 export function showTitleScreen(
   app: Application,
   ui: HTMLElement,
-  onPractice: () => void,
+  choices: TitleChoices,
 ): TitleScreen {
   const screen = new Container();
   const bar = createSkillCheckBar();
@@ -27,7 +32,10 @@ export function showTitleScreen(
   app.renderer.on("resize", center);
   app.ticker.add(animate);
   ui.replaceChildren(
-    element("div", { className: "title-actions" }, [button("Practice", onPractice)]),
+    element("div", { className: "title-actions" }, [
+      button("Create a room", choices.onCreateRoom),
+      button("Practice", choices.onPractice, "button secondary"),
+    ]),
   );
   showScene("title");
 
@@ -53,7 +61,7 @@ function createTitle(): Text {
 
 function createSubtitle(): Text {
   const subtitle = new Text({
-    text: "Practice the minigames while the rest of the game is built.",
+    text: "Make a room and send the link to your friends, or practice alone.",
     style: { fontFamily: FONT_FAMILY, fontSize: 16, fill: PALETTE.subtitle },
   });
   subtitle.anchor.set(0.5);

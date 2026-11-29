@@ -14,6 +14,13 @@ export type KeyInput = {
 
 export type MinigameInput = PointerInput | KeyInput;
 
+export type AdvanceStep = {
+  kind: "advance";
+  atMs: number;
+};
+
+export type MinigameStep = MinigameInput | AdvanceStep;
+
 export type MinigameResult = {
   failed: boolean;
   score: number;

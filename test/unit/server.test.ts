@@ -16,7 +16,11 @@ describe("server", () => {
     clientDir = await mkdtemp(join(tmpdir(), "skillcheck-client-"));
     await writeFile(join(clientDir, "index.html"), "<title>Skill Check</title>");
     await writeFile(join(clientDir, "main-ABCD1234.js"), "console.log(1);");
-    server = createSkillCheckServer(clientDir);
+    server = createSkillCheckServer({
+      clientDir,
+      idleRoomLifetimeMs: 60_000,
+      pingIntervalMs: 60_000,
+    });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
@@ -59,6 +63,27 @@ describe("server", () => {
   test("a malformed path is a 404", async () => {
     const response = await fetch(`${baseUrl}/%E0%A4%A`);
     assert.equal(response.status, 404);
+  });
+
+  test("a room can be created over the game's WebSocket", async () => {
+    const socket = new WebSocket(`${baseUrl.replace("http", "ws")}/ws`);
+    const reply = new Promise<unknown>((resolve) => {
+      socket.addEventListener("message", (event) => resolve(JSON.parse(String(event.data))));
+    });
+    socket.addEventListener("open", () => socket.send(JSON.stringify({ type: "create-room" })));
+    const message = (await reply) as { type: string; room: { code: string } };
+    socket.close();
+    assert.equal(message.type, "room");
+    assert.match(message.room.code, /^[A-Z2-9]{4}$/);
+  });
+
+  test("a WebSocket on any other path is refused", async () => {
+    const socket = new WebSocket(`${baseUrl.replace("http", "ws")}/elsewhere`);
+    const outcome = await new Promise<string>((resolve) => {
+      socket.addEventListener("open", () => resolve("open"));
+      socket.addEventListener("error", () => resolve("error"));
+    });
+    assert.equal(outcome, "error");
   });
 
   test("a POST is refused", async () => {

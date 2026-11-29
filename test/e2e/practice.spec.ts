@@ -88,6 +88,13 @@ test("sitting out the anthem misses every note", async ({ page }) => {
   await expectResult(page, "FAILED", "Missed every note.", 15_000);
 });
 
+test("sitting out both halves of a practice revive leaves the teammate down", async ({ page }) => {
+  test.setTimeout(60_000);
+  await openPracticeMenu(page);
+  await pickAbility(page, "Revive");
+  await expectResult(page, "FAILED", "The heartbeat never caught.", 40_000);
+});
+
 test("tracing the stitch path without touching a wall finishes it", async ({ page }) => {
   await openPracticeMenu(page);
   await pickAbility(page, "Stitch");

@@ -19,11 +19,13 @@
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
-    "pixi.js": "^8.23.0"
+    "pixi.js": "^8.23.0",
+    "ws": "8.23.0"
   },
   "devDependencies": {
     "@playwright/test": "1.65.0",
     "@types/node": "^26.6.11",
+    "@types/ws": "^8.18.2",
     "esbuild": "^0.28.2",
     "oxlint": "^1.95.0",
     "prettier": "^3.10.1",
