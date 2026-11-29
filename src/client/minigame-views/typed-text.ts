@@ -4,6 +4,7 @@ import { PALETTE } from "../palette.ts";
 export type TypedText = {
   view: Container;
   show(parts: TypedTextParts): void;
+  width(): number;
 };
 
 export type TypedTextParts = {
@@ -17,11 +18,14 @@ export type TypedTextParts = {
 const FONT_FAMILY = "monospace";
 export const TYPO_FLASH_MS = 220;
 
-export function createTypedText(fontSize: number): TypedText {
+export function createTypedText(
+  fontSize: number,
+  restColor: number = PALETTE.untypedText,
+): TypedText {
   const view = new Container();
   const typed = letters(fontSize, PALETTE.typedText);
   const next = letters(fontSize, PALETTE.nextLetter);
-  const rest = letters(fontSize, PALETTE.untypedText);
+  const rest = letters(fontSize, restColor);
   view.addChild(typed, next, rest);
   return {
     view,
@@ -33,9 +37,13 @@ export function createTypedText(fontSize: number): TypedText {
       rest.alpha = parts.restAlpha;
       next.x = typed.width;
       rest.x = typed.width + next.width;
-      view.pivot.x = (typed.width + next.width + rest.width) / 2;
     },
+    width: () => typed.width + next.width + rest.width,
   };
+}
+
+export function centerTypedText(text: TypedText) {
+  text.view.pivot.x = text.width() / 2;
 }
 
 export function isTypoFlashing(msSinceLastTypo: number | undefined): boolean {

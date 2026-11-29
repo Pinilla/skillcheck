@@ -4,7 +4,7 @@ import type { Effects } from "../../game/effects.ts";
 import type { TypingLineLayout, TypingLineState } from "../../game/minigames/typing-line.ts";
 import { drawArenaPanel } from "./arena-shapes.ts";
 import { createHud } from "./hud.ts";
-import { createTypedText, isTypoFlashing } from "./typed-text.ts";
+import { centerTypedText, createTypedText, isTypoFlashing } from "./typed-text.ts";
 
 export type TypingLineView = {
   view: Container;
@@ -39,6 +39,7 @@ export function createTypingLineView(layout: TypingLineLayout, effects: Effects)
         restAlpha: aheadCount > 1 ? FADED_ALPHA : 1,
         typoFlash: isTypoFlashing(state.msSinceLastTypo),
       });
+      centerTypedText(line);
     },
   };
 }

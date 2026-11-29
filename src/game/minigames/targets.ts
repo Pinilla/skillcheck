@@ -3,12 +3,14 @@ import type { Effects } from "../effects.ts";
 import { distanceBetween, type Point } from "../geometry.ts";
 import type { Random } from "../random.ts";
 
-const TARGET_AREA = { left: 80, right: 880, top: 120, bottom: 480 };
+export type TargetArea = { left: number; right: number; top: number; bottom: number };
 
-export function randomTargetPosition(random: Random): Point {
+export const WHOLE_RANGE: TargetArea = { left: 80, right: 880, top: 120, bottom: 480 };
+
+export function randomTargetPosition(random: Random, area: TargetArea): Point {
   return {
-    x: random.between(TARGET_AREA.left, TARGET_AREA.right),
-    y: random.between(TARGET_AREA.top, TARGET_AREA.bottom),
+    x: random.between(area.left, area.right),
+    y: random.between(area.top, area.bottom),
   };
 }
 

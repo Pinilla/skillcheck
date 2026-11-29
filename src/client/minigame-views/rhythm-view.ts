@@ -22,7 +22,7 @@ const APPROACH_MS = 1300;
 const LANE_WIDTH = 90;
 const NOTE_HEIGHT = 18;
 const PRESS_GLOW_MS = 120;
-const BLIND_HIDE_FROM_Y = HIT_LINE_Y * 0.55;
+const SUDDEN_APPEARS_AT_Y = HIT_LINE_Y * 0.55;
 const TRACK_TOP = 40;
 const TRACK_BOTTOM = HIT_LINE_Y + 70;
 
@@ -39,13 +39,20 @@ export function createRhythmView(layout: RhythmLayout, effects: Effects): Rhythm
     view,
     render(state) {
       hud.showTimeLeft(1 - state.msSinceStart / layout.endMs);
-      hud.showLeftText(swapped ? "Confused: the keys are swapped" : "Keys D F J K");
+      hud.showLeftText(rhythmHint(swapped, blind));
       hud.showEfficiency(state.efficiency);
       hud.showCenterText(isBeforeFirstNote(layout, state) ? "Get ready..." : "");
       drawPressGlow(glow, state);
       drawNotes(notes, layout, state, chordTimes, blind);
     },
   };
+}
+
+function rhythmHint(swapped: boolean, blind: boolean): string {
+  if (swapped) {
+    return "Confused: the keys are swapped";
+  }
+  return blind ? "Blind: notes appear late" : "Keys D F J K";
 }
 
 function isBeforeFirstNote(layout: RhythmLayout, state: RhythmState): boolean {
@@ -102,7 +109,8 @@ function drawNotes(
       return;
     }
     const position = laneNotePosition(note, state.msSinceStart, APPROACH_MS);
-    if (position.y < TRACK_TOP || (blind && position.y > BLIND_HIDE_FROM_Y)) {
+    const pastTheLine = position.y > HIT_LINE_Y + NOTE_HEIGHT;
+    if (position.y < TRACK_TOP || pastTheLine || (blind && position.y < SUDDEN_APPEARS_AT_Y)) {
       return;
     }
     const color = chordTimes.has(note.atMs) ? PALETTE.noteChord : PALETTE.note;

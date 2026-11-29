@@ -8,7 +8,7 @@ import {
 import { PALETTE } from "../palette.ts";
 import { drawArenaPanel } from "./arena-shapes.ts";
 import { createHud } from "./hud.ts";
-import { createTypedText, isTypoFlashing, type TypedText } from "./typed-text.ts";
+import { centerTypedText, createTypedText, isTypoFlashing, type TypedText } from "./typed-text.ts";
 
 export type TypingDefenseView = {
   view: Container;
@@ -68,6 +68,7 @@ function showWord(
     restAlpha: 1,
     typoFlash: locked && isTypoFlashing(state.msSinceLastTypo),
   });
+  centerTypedText(word);
 }
 
 function drawAlly(): Container {

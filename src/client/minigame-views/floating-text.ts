@@ -23,7 +23,7 @@ const RISE = 40;
 const STAGGER_MS = 260;
 const STACK_GAP = 44;
 const DEFAULT_POSITION: Point = { x: ARENA.width / 2, y: ARENA.height / 2 };
-const EDGE_MARGIN = 110;
+const EDGE_MARGIN = 16;
 const FONT_FAMILY = "monospace";
 
 const TONE_COLORS: Record<ScoringTone, number> = {
@@ -40,7 +40,7 @@ export function createFloatingText(): FloatingText {
 
   function spawn(text: Text, at: Point, bornMs: number, stackIndex: number) {
     text.anchor.set(0.5);
-    text.position.set(clampX(at.x), at.y - stackIndex * STACK_GAP);
+    text.position.set(keepInsideArena(at.x, text.width), at.y - stackIndex * STACK_GAP);
     text.visible = false;
     view.addChild(text);
     floaters.push({ text, bornMs, startY: text.y });
@@ -104,6 +104,7 @@ function outlinedText(text: string, fontSize: number, fill: number): Text {
   });
 }
 
-function clampX(x: number): number {
-  return Math.min(ARENA.width - EDGE_MARGIN, Math.max(EDGE_MARGIN, x));
+function keepInsideArena(x: number, textWidth: number): number {
+  const halfWidth = textWidth / 2 + EDGE_MARGIN;
+  return Math.min(ARENA.width - halfWidth, Math.max(halfWidth, x));
 }

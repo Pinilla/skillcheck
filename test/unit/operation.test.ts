@@ -16,6 +16,7 @@ import {
 const SEED = 42;
 const STITCH = operationSettings("stitch");
 const TRANSPLANT = operationSettings("transplant");
+const EXTRACT = operationSettings("extract");
 const STITCH_LAYOUT = operationLayout(STITCH, SEED);
 
 function operationSettings(abilityId: string): OperationSettings {
@@ -60,6 +61,14 @@ function traceRestOfPath(
 
 function texts(game: Minigame<OperationState>): string[] {
   return game.state().events.map((event) => event.text);
+}
+
+function sideStep(from: Point, toward: Point, distance: number): Point {
+  const length = distanceBetween(from, toward);
+  return {
+    x: from.x - ((toward.y - from.y) / length) * distance,
+    y: from.y + ((toward.x - from.x) / length) * distance,
+  };
 }
 
 function midpoint(a: Point, b: Point): Point {
@@ -170,6 +179,61 @@ describe("operation efficiency", () => {
     press(game, start, 0);
     traceRestOfPath(game, path, 1, 0, 50);
     assert.deepEqual(texts(game), ["Efficiency 100"]);
+  });
+});
+
+describe("extract, the round trip", () => {
+  test("the route goes out along the path and back along it reversed", () => {
+    const layout = operationLayout(EXTRACT, SEED);
+    assert.equal(layout.legs.length, 2);
+    assert.deepEqual(layout.legs[1], [...layout.path].reverse());
+  });
+
+  test("par time covers both legs", () => {
+    const layout = operationLayout(EXTRACT, SEED);
+    assert.equal(layout.parTimeMs, Math.round(((layout.length * 2) / EXTRACT.parSpeed) * 1000));
+  });
+
+  test("reaching the purple blob picks it up and starts the way back", () => {
+    const { game, path, start } = startOperation(EXTRACT);
+    press(game, start, 0);
+    traceRestOfPath(game, path, 1, 0, 20);
+    assert.equal(game.result(), undefined);
+    assert.equal(game.state().carrying, true);
+    assert.deepEqual(game.state().goal, start);
+    assert.deepEqual(texts(game), ["Got it! Bring it back"]);
+  });
+
+  test("carrying the blob back to the green pad finishes the extract", () => {
+    const { game, path, start } = startOperation(EXTRACT);
+    press(game, start, 0);
+    traceRestOfPath(game, path, 1, 0, 20);
+    traceRestOfPath(game, [...path].reverse(), 1, 500, 20);
+    assert.equal(game.result()?.failed, false);
+    assert.equal(game.state().touches, 0);
+  });
+
+  test("the blob's bulk only narrows the corridor on the way back", () => {
+    const { game, path, start } = startOperation(EXTRACT);
+    const nearWall = sideStep(at(path, 1), at(path, 2), EXTRACT.corridorWidth / 2 - 4);
+    press(game, start, 0);
+    move(game, at(path, 1), 10);
+    move(game, nearWall, 20);
+    move(game, at(path, 1), 30);
+    assert.equal(game.state().touches, 0);
+    traceRestOfPath(game, path, 2, 40, 20);
+    traceRestOfPath(game, [...path].reverse(), 1, 500, 20);
+    assert.equal(game.state().touches, 0);
+  });
+
+  test("brushing the wall with the blob counts as a touch", () => {
+    const { game, path, start } = startOperation(EXTRACT);
+    const reversed = [...path].reverse();
+    press(game, start, 0);
+    traceRestOfPath(game, path, 1, 0, 20);
+    move(game, at(reversed, 1), 500);
+    move(game, sideStep(at(reversed, 1), at(reversed, 2), EXTRACT.corridorWidth / 2 - 4), 510);
+    assert.equal(game.state().touches, 1);
   });
 });
 

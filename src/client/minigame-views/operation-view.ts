@@ -23,7 +23,7 @@ export function createOperationView(layout: OperationLayout, effects: Effects): 
   const marker = new Graphics();
   const touchFlash = traceArenaOutline(new Graphics()).fill(PALETTE.touchFlash);
   const darkness = new Graphics();
-  const goal = drawPad(layout, lastPoint(layout.path), PALETTE.endPad);
+  const goal = new Graphics();
   const blind = effects.has("blind");
   const startPad = drawPad(layout, firstPoint(layout.path), PALETTE.startPad);
   touchFlash.alpha = 0;
@@ -43,6 +43,7 @@ export function createOperationView(layout: OperationLayout, effects: Effects): 
       hud.showEfficiency(state.efficiency);
       hud.showCenterText(instructionText(state));
       touchFlash.alpha = state.touching ? 0.25 : 0;
+      drawGoal(goal, state);
       drawResumeMarker(marker, state);
       drawNeedle(needle, state);
       if (blind) {
@@ -56,10 +57,35 @@ function instructionText(state: OperationState): string {
   if (state.phase === "waiting") {
     return "Click the green pad";
   }
-  if (state.phase === "operating" && !state.onTrack) {
+  if (state.phase !== "operating") {
+    return "";
+  }
+  if (!state.onTrack) {
     return "Back to the marker";
   }
-  return "";
+  if (state.carrying) {
+    return "Bring it back to the green pad";
+  }
+  return state.layout.route === "there-and-back" ? "Grab the purple blob" : "";
+}
+
+function drawGoal(goal: Graphics, state: OperationState) {
+  const { layout } = state;
+  goal.clear();
+  if (state.carrying) {
+    goal
+      .circle(state.goal.x, state.goal.y, layout.padRadius + 6)
+      .stroke({ width: 5, color: PALETTE.endPad });
+    return;
+  }
+  if (layout.route === "there-and-back") {
+    goal
+      .circle(state.goal.x, state.goal.y, layout.carryRadius * 1.4)
+      .fill(PALETTE.carriedBlob)
+      .stroke({ width: 3, color: PALETTE.background });
+    return;
+  }
+  goal.circle(state.goal.x, state.goal.y, layout.padRadius).fill(PALETTE.endPad);
 }
 
 function drawResumeMarker(marker: Graphics, state: OperationState) {
@@ -114,7 +140,7 @@ function drawNeedle(needle: Graphics, state: OperationState) {
     return;
   }
   const { x, y } = state.needle;
-  if (state.layout.carryRadius > 0) {
+  if (state.carrying) {
     needle
       .circle(x, y, state.layout.carryRadius)
       .fill({ color: PALETTE.carriedBlob, alpha: 0.85 })
@@ -140,8 +166,4 @@ function touchesText(state: OperationState): string {
 
 function firstPoint(points: readonly Point[]): Point {
   return points[0] ?? { x: 0, y: 0 };
-}
-
-function lastPoint(points: readonly Point[]): Point {
-  return points[points.length - 1] ?? { x: 0, y: 0 };
 }

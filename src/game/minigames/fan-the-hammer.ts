@@ -11,7 +11,14 @@ import {
   type MinigameResult,
   type ScoringEvent,
 } from "./minigame.ts";
-import { aimPoint, randomTargetPosition, ringHit, ringText, ringTone } from "./targets.ts";
+import {
+  WHOLE_RANGE,
+  aimPoint,
+  randomTargetPosition,
+  ringHit,
+  ringText,
+  ringTone,
+} from "./targets.ts";
 
 export type FanTheHammerSettings = {
   targets: number;
@@ -54,7 +61,7 @@ export function fanTheHammerLayout(
   const targets: FanTarget[] = [];
   for (let index = 0; index < settings.targets; index++) {
     targets.push({
-      position: randomTargetPosition(random),
+      position: randomTargetPosition(random, WHOLE_RANGE),
       appearAfterMs: settings.leadInMs + index * settings.spawnIntervalMs,
     });
   }

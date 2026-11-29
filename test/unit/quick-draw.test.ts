@@ -4,6 +4,7 @@ import { abilityById } from "../../src/game/abilities.ts";
 import { mirroredHorizontally } from "../../src/game/arena.ts";
 import { NO_EFFECTS, type Effects } from "../../src/game/effects.ts";
 import {
+  DRAW_AREA,
   createQuickDraw,
   quickDrawLayout,
   type QuickDrawSettings,
@@ -36,6 +37,14 @@ function startQuickDraw(effects: Effects = NO_EFFECTS) {
 describe("quick draw", () => {
   test("the same seed always gives the same delay and target", () => {
     assert.deepEqual(quickDrawLayout(SETTINGS, 5), quickDrawLayout(SETTINGS, 5));
+  });
+
+  test("the target always appears inside the central draw area", () => {
+    for (let seed = 0; seed < 50; seed++) {
+      const { target } = quickDrawLayout(SETTINGS, seed);
+      assert.ok(target.x >= DRAW_AREA.left && target.x <= DRAW_AREA.right);
+      assert.ok(target.y >= DRAW_AREA.top && target.y <= DRAW_AREA.bottom);
+    }
   });
 
   test("the signal comes within the ability's delay range", () => {
