@@ -1,5 +1,7 @@
 import type { ClassId } from "./abilities.ts";
 import type { Effect } from "./effects.ts";
+import type { FightEvent, FightState } from "./fight/state.ts";
+import type { Point } from "./geometry.ts";
 import type { MinigameResult, MinigameStep } from "./minigames/minigame.ts";
 
 export type PlayerSummary = {
@@ -20,6 +22,7 @@ export type MinigamePlay = {
   seed: number;
   effects: Effect[];
   leadTaps?: number[];
+  boost?: number;
 };
 
 export type ReviveRoles = {
@@ -32,6 +35,7 @@ export type Turn = {
   playerId: string;
   play: MinigamePlay;
   revive?: ReviveRoles;
+  targetId?: string;
 };
 
 export type ClientMessage =
@@ -43,6 +47,10 @@ export type ClientMessage =
   | { type: "begin"; turnId: number; startMs: number }
   | { type: "steps"; turnId: number; steps: MinigameStep[] }
   | { type: "finish"; turnId: number; result: MinigameResult; leadTaps?: number[] }
+  | { type: "start-fight" }
+  | { type: "fight-move"; to: Point }
+  | { type: "fight-ability"; abilityId: string; targetId?: string; seed?: number }
+  | { type: "end-turn" }
   | { type: "leave" };
 
 export type ServerMessage =
@@ -54,6 +62,7 @@ export type ServerMessage =
   | { type: "steps"; turnId: number; steps: MinigameStep[] }
   | { type: "finish"; turnId: number; result: MinigameResult; final: boolean }
   | { type: "cancelled"; turnId: number; reason: string }
+  | { type: "fight"; fight: FightState; events: FightEvent[] }
   | { type: "error"; message: string };
 
 export const MAX_PLAYERS = 4;

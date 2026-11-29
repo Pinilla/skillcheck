@@ -10,6 +10,7 @@ import { createMinigameSession, type MinigameSession } from "../minigame-session
 import { addressWithRoom, fixedSeed, shareLink } from "../page-options.ts";
 import { renderResultPanel } from "../practice/result-panel.ts";
 import { recordSteps } from "../recording-session.ts";
+import { createFightScreen } from "../fight/fight-screen.ts";
 import { watchClock, watchMinigame, type WatchedMinigame } from "../watch-runner.ts";
 import { openConnection } from "./connection.ts";
 import {
@@ -44,6 +45,7 @@ type Stage =
     }
   | { kind: "between" }
   | { kind: "result" }
+  | { kind: "fight" }
   | { kind: "missing" };
 
 const LOST_CONNECTION = "Lost the connection. Reconnecting...";
@@ -62,6 +64,14 @@ export function openRoom(
   let stage: Stage = { kind: "home" };
   let pendingTurn: Turn | undefined;
   const effects = new Set<Effect>();
+  const fightScreen = createFightScreen(app, ui, {
+    myId: () => myId,
+    send: (message) => connection.send(message),
+    onBackToRoom: () => {
+      fightScreen.hide();
+      backHome();
+    },
+  });
 
   const connection = openConnection({
     onOpen: greet,
@@ -106,8 +116,13 @@ export function openRoom(
       case "cancelled":
         cancelTurn(message.turnId, message.reason);
         return;
+      case "fight":
+        fightScreen.receive(message.fight, message.events);
+        refreshHome();
+        return;
       case "error":
         notice = message.message;
+        fightScreen.refused();
         refreshHome();
         return;
     }
@@ -141,6 +156,9 @@ export function openRoom(
       renderMessagePanel(ui, { title: "Skill Check", text: "Connecting...", actions: [] });
     } else if (me === undefined) {
       showJoinForm(room);
+    } else if (fightScreen.wantsScreen()) {
+      stage = { kind: "fight" };
+      fightScreen.show();
     } else {
       showLobby(room, me);
     }
@@ -190,6 +208,7 @@ export function openRoom(
           seed: fixedSeed(),
         });
       },
+      onStartFight: () => connection.send({ type: "start-fight" }),
       onLeave: leave,
     });
   }
@@ -227,6 +246,9 @@ export function openRoom(
     const action = actionById(turn.play.actionId);
     if (action === undefined) {
       return;
+    }
+    if (stage.kind === "fight") {
+      fightScreen.hide();
     }
     if (turn.playerId === myId) {
       playTurn(turn, action);
@@ -319,6 +341,10 @@ export function openRoom(
       renderMessagePanel(ui, { title: "Revive", text: handOffText(turn), actions: [] });
       return;
     }
+    if (fightScreen.wantsScreen()) {
+      backHome();
+      return;
+    }
     showTurnResult(turn, action, result);
   }
 
@@ -364,6 +390,9 @@ export function openRoom(
     }
     if (stage.kind === "watching") {
       stage.watched?.stop();
+    }
+    if (stage.kind === "fight") {
+      fightScreen.hide();
     }
   }
 

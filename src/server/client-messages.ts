@@ -16,7 +16,13 @@ export function parseClientMessage(text: string): ClientMessage | undefined {
   switch (fields.type) {
     case "create-room":
     case "leave":
+    case "start-fight":
+    case "end-turn":
       return { type: fields.type };
+    case "fight-move":
+      return fightMoveMessage(fields);
+    case "fight-ability":
+      return fightAbilityMessage(fields);
     case "hello":
       return helloMessage(fields);
     case "join":
@@ -117,6 +123,26 @@ function finishMessage(fields: Fields): ClientMessage | undefined {
       summary: fields.result.summary,
     },
     leadTaps: leadTapsIn(fields.leadTaps),
+  };
+}
+
+function fightMoveMessage(fields: Fields): ClientMessage | undefined {
+  const to = fields.to;
+  if (!isObject(to) || !Number.isInteger(to.x) || !Number.isInteger(to.y)) {
+    return undefined;
+  }
+  return { type: "fight-move", to: { x: Number(to.x), y: Number(to.y) } };
+}
+
+function fightAbilityMessage(fields: Fields): ClientMessage | undefined {
+  if (typeof fields.abilityId !== "string") {
+    return undefined;
+  }
+  return {
+    type: "fight-ability",
+    abilityId: fields.abilityId,
+    targetId: typeof fields.targetId === "string" ? fields.targetId : undefined,
+    seed: seedIn(fields.seed),
   };
 }
 
