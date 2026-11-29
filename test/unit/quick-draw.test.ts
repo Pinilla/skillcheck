@@ -21,6 +21,10 @@ function quickDrawSettings(): QuickDrawSettings {
   return minigame.settings;
 }
 
+function texts(game: ReturnType<typeof startQuickDraw>): string[] {
+  return game.state().events.map((event) => event.text);
+}
+
 function offTarget(radiusFraction: number) {
   return { x: LAYOUT.target.x + SETTINGS.targetRadius * radiusFraction, y: LAYOUT.target.y };
 }
@@ -107,6 +111,42 @@ describe("quick draw", () => {
     const game = startQuickDraw();
     game.advanceTo(DRAW_AT_MS + SETTINGS.worstReactionMs + 1);
     assert.equal(game.result()?.summary, "Too slow. The target got away.");
+  });
+
+  test("a bullseye logs the speed, the ring and the efficiency", () => {
+    const game = startQuickDraw();
+    game.input({
+      kind: "press",
+      atMs: DRAW_AT_MS + SETTINGS.bestReactionMs,
+      position: LAYOUT.target,
+    });
+    assert.deepEqual(texts(game), ["Speed 100", "Bullseye ×1", "Efficiency 100"]);
+  });
+
+  test("a middle ring hit logs its multiplier and the reduced efficiency", () => {
+    const game = startQuickDraw();
+    game.input({
+      kind: "press",
+      atMs: DRAW_AT_MS + SETTINGS.bestReactionMs,
+      position: offTarget(0.5),
+    });
+    assert.deepEqual(texts(game), ["Speed 100", "Middle ring ×0.85", "Efficiency 85"]);
+    assert.equal(game.state().efficiency, 85);
+  });
+
+  test("a misfire is logged as a loss", () => {
+    const game = startQuickDraw();
+    game.input({ kind: "press", atMs: DRAW_AT_MS - 1, position: LAYOUT.target });
+    assert.deepEqual(texts(game), ["Misfire!"]);
+    assert.equal(game.state().events[0]?.tone, "loss");
+  });
+
+  test("efficiency drains through the reaction window after the signal", () => {
+    const game = startQuickDraw();
+    game.advanceTo(DRAW_AT_MS - 1);
+    assert.equal(game.state().efficiency, 100);
+    game.advanceTo(DRAW_AT_MS + (SETTINGS.bestReactionMs + SETTINGS.worstReactionMs) / 2);
+    assert.equal(game.state().efficiency, 50);
   });
 
   test("confused mirrors the aim left to right", () => {

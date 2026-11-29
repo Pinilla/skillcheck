@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { failure, success } from "../../src/game/minigames/minigame.ts";
+import { failure, success, toEfficiency } from "../../src/game/minigames/minigame.ts";
 import { judge } from "../../src/game/outcome.ts";
 import { createRandom } from "../../src/game/random.ts";
 
@@ -19,6 +19,14 @@ describe("judging a minigame result", () => {
 
   test("a score at the crit threshold is a crit worth one and a half times the power", () => {
     assert.deepEqual(judge(success(1, ""), 0.9), { tier: "crit", power: 1.5 });
+  });
+});
+
+describe("efficiency", () => {
+  test("a score becomes a whole number from 0 to 100", () => {
+    assert.equal(toEfficiency(0.876), 88);
+    assert.equal(toEfficiency(1.2), 100);
+    assert.equal(toEfficiency(-0.1), 0);
   });
 });
 

@@ -128,6 +128,7 @@ async function expectResult(page: Page, tier: string | RegExp, summary: string |
   await expect(page.locator("body")).toHaveAttribute("data-scene", "result");
   await expect(page.locator(".tier")).toHaveText(tier);
   await expect(page.locator(".summary")).toHaveText(summary);
+  await expect(page.locator(".score")).toHaveText(/^Efficiency \d{1,3}\. A crit needs \d{2}\.$/);
 }
 
 async function clickAt(page: Page, arenaPoint: Point | undefined) {

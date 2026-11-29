@@ -3,11 +3,14 @@ import type { Effects } from "../effects.ts";
 import { clampToUnit, distanceBetween, type Point } from "../geometry.ts";
 import { createRandom } from "../random.ts";
 import {
+  createScoringLog,
   failure,
   success,
+  toEfficiency,
   type Minigame,
   type MinigameInput,
   type MinigameResult,
+  type ScoringEvent,
 } from "./minigame.ts";
 
 export type QuickDrawSettings = {
@@ -33,6 +36,8 @@ export type QuickDrawState = {
   shot: Point | undefined;
   msSinceDraw: number;
   reactionWindowMs: number;
+  efficiency: number;
+  events: readonly ScoringEvent[];
 };
 
 export type TargetRing = {
@@ -75,6 +80,7 @@ export function createQuickDraw(
   let latestMs = startMs;
   let finishedAtMs: number | undefined;
   let result: MinigameResult | undefined;
+  const scoring = createScoringLog();
 
   function input(event: MinigameInput) {
     if (result !== undefined) {
@@ -90,24 +96,53 @@ export function createQuickDraw(
   function shoot(at: Point, atMs: number) {
     shot = at;
     finishedAtMs = atMs;
-    result = judgeShot(at, atMs - drawAtMs);
+    result = judgeShot(at, atMs);
   }
 
-  function judgeShot(at: Point, reactionMs: number): MinigameResult {
+  function judgeShot(at: Point, atMs: number): MinigameResult {
+    const reactionMs = atMs - drawAtMs;
     if (reactionMs < 0) {
+      scoring.add(atMs, "Misfire!", "loss", at);
       return failure("Drew before the signal.");
     }
     if (reactionMs > settings.worstReactionMs) {
-      return tooSlow();
+      return tooSlow(atMs);
     }
     const ring = ringAt(distanceBetween(at, layout.target) / layout.targetRadius);
     if (ring === undefined) {
+      scoring.add(atMs, "Missed!", "loss", at);
       return failure("Missed the target.");
     }
-    return success(
-      scoreForReaction(reactionMs) * ring.multiplier,
-      `${ring.name} in ${Math.round(reactionMs)} ms.`,
+    return scoreHit(at, atMs, reactionMs, ring);
+  }
+
+  function scoreHit(at: Point, atMs: number, reactionMs: number, ring: TargetRing) {
+    const speed = scoreForReaction(reactionMs);
+    const score = speed * ring.multiplier;
+    scoring.add(atMs, `Speed ${toEfficiency(speed)}`, "gain", at);
+    scoring.add(
+      atMs,
+      `${ring.name} ×${ring.multiplier}`,
+      ring.multiplier === 1 ? "gain" : "neutral",
+      at,
     );
+    scoring.add(atMs, `Efficiency ${toEfficiency(score)}`, "gain", layout.target);
+    return success(score, `${ring.name} in ${Math.round(reactionMs)} ms.`);
+  }
+
+  function tooSlow(atMs: number): MinigameResult {
+    scoring.add(atMs, "Too slow!", "loss");
+    return failure("Too slow. The target got away.");
+  }
+
+  function efficiency(): number {
+    if (result !== undefined) {
+      return toEfficiency(result.score);
+    }
+    if (latestMs < drawAtMs) {
+      return 100;
+    }
+    return toEfficiency(scoreForReaction(latestMs - drawAtMs));
   }
 
   function scoreForReaction(reactionMs: number): number {
@@ -130,7 +165,7 @@ export function createQuickDraw(
       latestMs = Math.max(latestMs, nowMs);
       if (result === undefined && nowMs - drawAtMs > settings.worstReactionMs) {
         finishedAtMs = drawAtMs + settings.worstReactionMs;
-        result = tooSlow();
+        result = tooSlow(nowMs);
       }
     },
     state: () => ({
@@ -140,6 +175,8 @@ export function createQuickDraw(
       shot,
       msSinceDraw: Math.max(0, (finishedAtMs ?? latestMs) - drawAtMs),
       reactionWindowMs: settings.worstReactionMs,
+      efficiency: efficiency(),
+      events: scoring.events(),
     }),
     result: () => result,
   };
@@ -147,8 +184,4 @@ export function createQuickDraw(
 
 function ringAt(distanceFraction: number): TargetRing | undefined {
   return TARGET_RINGS.find((ring) => distanceFraction <= ring.radiusFraction);
-}
-
-function tooSlow(): MinigameResult {
-  return failure("Too slow. The target got away.");
 }

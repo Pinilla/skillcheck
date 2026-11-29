@@ -1,5 +1,5 @@
 import type { Ability } from "../../game/abilities.ts";
-import type { MinigameResult } from "../../game/minigames/minigame.ts";
+import { toEfficiency, type MinigameResult } from "../../game/minigames/minigame.ts";
 import type { Outcome, Tier } from "../../game/outcome.ts";
 import { button, element } from "../dom.ts";
 
@@ -49,5 +49,6 @@ function effectText({ ability, outcome }: ResultPanelOptions): string {
 }
 
 function scoreText({ ability, result }: ResultPanelOptions): string {
-  return `Score ${result.score.toFixed(2)}. A crit needs ${ability.critThreshold.toFixed(2)}.`;
+  const efficiency = toEfficiency(result.score);
+  return `Efficiency ${efficiency}. A crit needs ${toEfficiency(ability.critThreshold)}.`;
 }

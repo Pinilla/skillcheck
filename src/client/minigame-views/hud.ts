@@ -7,6 +7,7 @@ export type Hud = {
   showTimeLeft(fraction: number): void;
   showLeftText(text: string): void;
   showCenterText(text: string): void;
+  showEfficiency(efficiency: number): void;
 };
 
 const BAR = { x: 24, y: 16, width: ARENA.width - 48, height: 10 };
@@ -18,10 +19,13 @@ export function createHud(): Hud {
   const bar = new Graphics();
   const leftText = hudText(16);
   const centerText = hudText(40);
+  const efficiencyText = hudText(22);
   leftText.position.set(BAR.x, BAR.y + 20);
   centerText.anchor.set(0.5, 0);
   centerText.position.set(ARENA.width / 2, BAR.y + 40);
-  view.addChild(bar, leftText, centerText);
+  efficiencyText.anchor.set(1, 0);
+  efficiencyText.position.set(BAR.x + BAR.width, BAR.y + 18);
+  view.addChild(bar, leftText, centerText, efficiencyText);
   return {
     view,
     showTimeLeft(fraction) {
@@ -32,6 +36,9 @@ export function createHud(): Hud {
     },
     showCenterText(text) {
       replaceText(centerText, text);
+    },
+    showEfficiency(efficiency) {
+      replaceText(efficiencyText, `Efficiency ${efficiency}`);
     },
   };
 }

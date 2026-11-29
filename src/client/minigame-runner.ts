@@ -5,7 +5,7 @@ import type { MinigameSession } from "./minigame-session.ts";
 
 export type RunningMinigame = { stop(): void };
 
-const PAUSE_AFTER_FINISH_MS = 700;
+const PAUSE_AFTER_FINISH_MS = 1800;
 const PRIMARY_BUTTON = 0;
 
 export function runMinigame(
@@ -42,8 +42,9 @@ export function runMinigame(
   }
 
   function onTick(_ticker: Ticker) {
-    session.advanceTo(performance.now());
-    session.render();
+    const nowMs = performance.now();
+    session.advanceTo(nowMs);
+    session.render(nowMs);
     document.body.dataset.phase = session.phase();
     const result = session.result();
     if (result !== undefined && finishTimer === undefined) {

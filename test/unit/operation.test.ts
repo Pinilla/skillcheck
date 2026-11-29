@@ -56,6 +56,10 @@ function traceRestOfPath(
   }
 }
 
+function texts(game: Minigame<OperationState>): string[] {
+  return game.state().events.map((event) => event.text);
+}
+
 function midpoint(a: Point, b: Point): Point {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
@@ -88,6 +92,52 @@ describe("operation layout", () => {
     for (const point of path) {
       assert.ok(point.y > 0 && point.y < ARENA.height);
     }
+  });
+});
+
+describe("operation efficiency", () => {
+  test("efficiency stays at 100 until par time and then drains", () => {
+    const { game, start } = startOperation(STITCH);
+    press(game, start, 0);
+    game.advanceTo(STITCH.parTimeMs - 1);
+    assert.equal(game.state().efficiency, 100);
+    game.advanceTo((STITCH.parTimeMs + STITCH.timeLimitMs) / 2);
+    assert.equal(game.state().efficiency, 70);
+  });
+
+  test("passing par time is logged once", () => {
+    const { game, start } = startOperation(STITCH);
+    press(game, start, 0);
+    game.advanceTo(STITCH.parTimeMs + 1);
+    game.advanceTo(STITCH.parTimeMs + 500);
+    assert.deepEqual(texts(game), ["Past par time"]);
+  });
+
+  test("a wall touch is logged as a loss where it happened and costs efficiency", () => {
+    const { game, path, start } = startOperation(STITCH);
+    press(game, start, 0);
+    move(game, at(path, 1), 10);
+    wanderOffPath(game, at(path, 1), 20);
+    const [touch] = game.state().events;
+    assert.equal(touch?.text, "-15 Wall touch");
+    assert.equal(touch?.tone, "loss");
+    assert.ok(touch?.at !== undefined && touch.at.y > at(path, 1).y);
+    assert.equal(game.state().efficiency, 85);
+  });
+
+  test("a touch beyond the allowance is logged as the failure", () => {
+    const { game, start } = startOperation(TRANSPLANT);
+    press(game, start, 0);
+    wanderOffPath(game, start, 10);
+    assert.deepEqual(texts(game), ["Wall touch! Failed"]);
+    assert.equal(game.state().efficiency, 0);
+  });
+
+  test("finishing logs the final efficiency", () => {
+    const { game, path, start } = startOperation(STITCH);
+    press(game, start, 0);
+    traceRestOfPath(game, path, 1, 0, 50);
+    assert.deepEqual(texts(game), ["Efficiency 100"]);
   });
 });
 

@@ -1,4 +1,4 @@
-import type { Point } from "../geometry.ts";
+import { clampToUnit, type Point } from "../geometry.ts";
 
 export type MinigameInput = {
   kind: "move" | "press";
@@ -12,12 +12,46 @@ export type MinigameResult = {
   summary: string;
 };
 
-export type Minigame<State> = {
+export type ScoringTone = "gain" | "loss" | "neutral";
+
+export type ScoringEvent = {
+  atMs: number;
+  text: string;
+  tone: ScoringTone;
+  at: Point | undefined;
+};
+
+export type MinigameState = {
+  phase: string;
+  efficiency: number;
+  events: readonly ScoringEvent[];
+};
+
+export type Minigame<State extends MinigameState> = {
   input(event: MinigameInput): void;
   advanceTo(nowMs: number): void;
   state(): State;
   result(): MinigameResult | undefined;
 };
+
+export type ScoringLog = {
+  add(atMs: number, text: string, tone: ScoringTone, at?: Point): void;
+  events(): readonly ScoringEvent[];
+};
+
+export function createScoringLog(): ScoringLog {
+  const events: ScoringEvent[] = [];
+  return {
+    add(atMs, text, tone, at) {
+      events.push({ atMs, text, tone, at });
+    },
+    events: () => events,
+  };
+}
+
+export function toEfficiency(score: number): number {
+  return Math.round(clampToUnit(score) * 100);
+}
 
 export function failure(summary: string): MinigameResult {
   return { failed: true, score: 0, summary };

@@ -11,12 +11,15 @@ import {
 } from "../geometry.ts";
 import { createRandom } from "../random.ts";
 import {
+  createScoringLog,
   failure,
   secondsText,
   success,
+  toEfficiency,
   type Minigame,
   type MinigameInput,
   type MinigameResult,
+  type ScoringEvent,
 } from "./minigame.ts";
 
 export type OperationSettings = {
@@ -49,6 +52,8 @@ export type OperationState = {
   progress: number;
   elapsedMs: number;
   timeLimitMs: number;
+  efficiency: number;
+  events: readonly ScoringEvent[];
 };
 
 const PATH_START_X = 110;
@@ -92,6 +97,8 @@ export function createOperation(
   let latestMs = 0;
   let finishedAtMs: number | undefined;
   let result: MinigameResult | undefined;
+  let parAnnounced = false;
+  const scoring = createScoringLog();
 
   function input(event: MinigameInput) {
     if (result !== undefined) {
@@ -107,10 +114,23 @@ export function createOperation(
       return;
     }
     if (hasRunOutOfTime(event.atMs)) {
-      finishWith(failure("Ran out of time."));
+      runOutOfTime(event.atMs);
       return;
     }
+    announceParIfPassed(event.atMs);
     moveNeedleTo(position, event.atMs);
+  }
+
+  function announceParIfPassed(nowMs: number) {
+    if (!parAnnounced && phase === "operating" && nowMs - startedAtMs > settings.parTimeMs) {
+      parAnnounced = true;
+      scoring.add(nowMs, "Past par time", "neutral");
+    }
+  }
+
+  function runOutOfTime(nowMs: number) {
+    scoring.add(nowMs, "Out of time!", "loss");
+    finishWith(failure("Ran out of time."));
   }
 
   function startOperating(atMs: number) {
@@ -138,7 +158,7 @@ export function createOperation(
       isInPad(point, endPad());
     if (!inside) {
       onTrack = false;
-      touchWall();
+      touchWall(point, atMs);
       return;
     }
     touching = false;
@@ -148,19 +168,29 @@ export function createOperation(
     }
     progressLength = Math.max(progressLength, projection.alongLength);
     if (isInPad(point, endPad()) && hasCoveredPath()) {
-      finishWith(scoreForFinishing(atMs - startedAtMs));
+      finishTrace(atMs);
     }
   }
 
-  function touchWall() {
+  function finishTrace(atMs: number) {
+    const elapsed = atMs - startedAtMs;
+    const score = scoreAt(elapsed);
+    scoring.add(atMs, `Efficiency ${toEfficiency(score)}`, "gain", endPad());
+    finishWith(success(score, `Finished in ${secondsText(elapsed)} with ${touchesText()}.`));
+  }
+
+  function touchWall(at: Point, atMs: number) {
     if (touching) {
       return;
     }
     touching = true;
     touches += 1;
     if (touches > settings.allowedTouches) {
+      scoring.add(atMs, "Wall touch! Failed", "loss", at);
       finishWith(failure(tooManyTouchesText()));
+      return;
     }
+    scoring.add(atMs, `-${toEfficiency(settings.touchPenalty)} Wall touch`, "loss", at);
   }
 
   function tooManyTouchesText(): string {
@@ -174,16 +204,22 @@ export function createOperation(
     return progressLength >= layout.length - layout.padRadius - progressSlack;
   }
 
-  function scoreForFinishing(elapsedMs: number): MinigameResult {
+  function scoreAt(elapsedMs: number): number {
     const speed = clampToUnit(
       (settings.timeLimitMs - elapsedMs) / (settings.timeLimitMs - settings.parTimeMs),
     );
-    const score = clampToUnit(
+    return clampToUnit(
       BASE_SCORE_FOR_FINISHING +
         (1 - BASE_SCORE_FOR_FINISHING) * speed -
         settings.touchPenalty * touches,
     );
-    return success(score, `Finished in ${secondsText(elapsedMs)} with ${touchesText()}.`);
+  }
+
+  function efficiency(): number {
+    if (result !== undefined) {
+      return toEfficiency(result.score);
+    }
+    return toEfficiency(scoreAt(elapsedMs()));
   }
 
   function touchesText(): string {
@@ -227,9 +263,14 @@ export function createOperation(
     input,
     advanceTo(nowMs) {
       latestMs = Math.max(latestMs, nowMs);
-      if (result === undefined && hasRunOutOfTime(nowMs)) {
-        finishWith(failure("Ran out of time."));
+      if (result !== undefined) {
+        return;
       }
+      if (hasRunOutOfTime(nowMs)) {
+        runOutOfTime(nowMs);
+        return;
+      }
+      announceParIfPassed(nowMs);
     },
     state: () => ({
       phase,
@@ -243,6 +284,8 @@ export function createOperation(
       progress: clampToUnit(progressLength / layout.length),
       elapsedMs: elapsedMs(),
       timeLimitMs: settings.timeLimitMs,
+      efficiency: efficiency(),
+      events: scoring.events(),
     }),
     result: () => result,
   };
