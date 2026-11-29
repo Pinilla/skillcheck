@@ -41,11 +41,7 @@ function effectText({ ability, outcome }: ResultPanelOptions): string {
   if (outcome.tier === "failed") {
     return `${ability.name} does nothing.`;
   }
-  const percent = Math.round(outcome.power * 100);
-  if (ability.purpose === "heal") {
-    return `${ability.name} heals for ${percent}% of its base amount.`;
-  }
-  return `${ability.name} hits for ${percent}% of its base damage.`;
+  return ability.describeOutcome(Math.round(outcome.power * 100));
 }
 
 function scoreText({ ability, result }: ResultPanelOptions): string {

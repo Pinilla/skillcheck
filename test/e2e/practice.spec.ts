@@ -1,9 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { abilityById } from "../../src/game/abilities.ts";
+import { ABILITIES, abilityById, type AbilityMinigame } from "../../src/game/abilities.ts";
 import { mirroredThroughCenter } from "../../src/game/arena.ts";
+import { NO_EFFECTS } from "../../src/game/effects.ts";
 import type { Point } from "../../src/game/geometry.ts";
-import { operationLayout, type OperationSettings } from "../../src/game/minigames/operation.ts";
-import { quickDrawLayout, type QuickDrawSettings } from "../../src/game/minigames/quick-draw.ts";
+import { operationLayout } from "../../src/game/minigames/operation.ts";
+import { quickDrawLayout } from "../../src/game/minigames/quick-draw.ts";
+import { typingBurstLayout } from "../../src/game/minigames/typing-burst.ts";
+import { typingLineLayout } from "../../src/game/minigames/typing-line.ts";
 import { arenaToView, fitArena } from "../../src/client/arena-layout.ts";
 
 const SEED = 4242;
@@ -29,9 +32,56 @@ test.afterEach(async ({ page }) => {
 
 test("the title screen leads to a practice menu with every ability", async ({ page }) => {
   await openPracticeMenu(page);
-  for (const name of ["Stitch", "Transplant", "Quick draw"]) {
-    await expect(page.getByRole("button", { name: new RegExp(`^${name}`) })).toBeVisible();
+  for (const ability of ABILITIES) {
+    await expect(abilityButton(page, ability.name)).toBeVisible();
   }
+});
+
+test("every ability starts without errors and escape returns to the menu", async ({ page }) => {
+  await openPracticeMenu(page);
+  for (const ability of ABILITIES) {
+    await pickAbility(page, ability.name);
+    await page.waitForTimeout(300);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("body")).toHaveAttribute("data-scene", "practice-menu");
+  }
+});
+
+test("typing the taunt lands it", async ({ page }) => {
+  await openPracticeMenu(page);
+  await pickAbility(page, "Taunt");
+  const taunt = minigameOf("taunt", "typing-line");
+  const insult = typingLineLayout(taunt.settings, SEED, NO_EFFECTS).text;
+  await page.keyboard.type(insult);
+  await expectResult(page, LANDED, /^Typed it in .* with no typos\.$/);
+});
+
+test("typing words during smash scores them", async ({ page }) => {
+  await openPracticeMenu(page);
+  await pickAbility(page, "Smash");
+  const layout = typingBurstLayout(minigameOf("smash", "typing-burst").settings, SEED, NO_EFFECTS);
+  await expect(page.locator("body")).toHaveAttribute("data-phase", "smashing", { timeout: 5000 });
+  await page.keyboard.type(layout.words.slice(0, 3).join(""));
+  await expectResult(page, LANDED, /^Smashed \d+ letters with 0 typos\.$/, 10_000);
+});
+
+test("carrying the extract along the path finishes it", async ({ page }) => {
+  await openPracticeMenu(page);
+  await pickAbility(page, "Extract");
+  await traceOperationPath(page, operationPath("extract"));
+  await expectResult(page, LANDED, /no wall touches/);
+});
+
+test("letting every fan-the-hammer target get away fails", async ({ page }) => {
+  await openPracticeMenu(page);
+  await pickAbility(page, "Fan the hammer");
+  await expectResult(page, "FAILED", "Hit nothing.", 10_000);
+});
+
+test("sitting out the anthem misses every note", async ({ page }) => {
+  await openPracticeMenu(page);
+  await pickAbility(page, "Anthem");
+  await expectResult(page, "FAILED", "Missed every note.", 15_000);
 });
 
 test("tracing the stitch path without touching a wall finishes it", async ({ page }) => {
@@ -105,7 +155,7 @@ async function openPracticeMenu(page: Page) {
 }
 
 async function pickAbility(page: Page, name: string) {
-  await page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+  await abilityButton(page, name).click();
   await expect(page.locator("body")).toHaveAttribute("data-scene", "minigame");
   await expect(page.locator("body")).toHaveAttribute("data-phase", /.+/);
 }
@@ -118,14 +168,19 @@ async function traceOperationPath(page: Page, path: readonly Point[]) {
 }
 
 async function shootTargetOnSignal(page: Page) {
-  const target = quickDrawLayout(quickDrawSettings(), SEED).target;
+  const target = quickDrawLayout(minigameOf("quick-draw", "quick-draw").settings, SEED).target;
   await moveTo(page, { x: target.x, y: 100 }, 1);
   await expect(page.locator("body")).toHaveAttribute("data-phase", "draw", { timeout: 6000 });
   await clickAt(page, target);
 }
 
-async function expectResult(page: Page, tier: string | RegExp, summary: string | RegExp) {
-  await expect(page.locator("body")).toHaveAttribute("data-scene", "result");
+async function expectResult(
+  page: Page,
+  tier: string | RegExp,
+  summary: string | RegExp,
+  timeout = 5000,
+) {
+  await expect(page.locator("body")).toHaveAttribute("data-scene", "result", { timeout });
   await expect(page.locator(".tier")).toHaveText(tier);
   await expect(page.locator(".summary")).toHaveText(summary);
   await expect(page.locator(".score")).toHaveText(/^Efficiency \d{1,3}\. A crit needs \d{2}\.$/);
@@ -146,21 +201,27 @@ async function moveTo(page: Page, arenaPoint: Point | undefined, steps: number) 
 }
 
 function operationPath(abilityId: string): Point[] {
-  return operationLayout(operationSettings(abilityId), SEED).path;
+  return operationLayout(minigameOf(abilityId, "operation").settings, SEED).path;
 }
 
-function operationSettings(abilityId: string): OperationSettings {
+function minigameOf<Kind extends AbilityMinigame["kind"]>(
+  abilityId: string,
+  kind: Kind,
+): Extract<AbilityMinigame, { kind: Kind }> {
   const minigame = abilityById(abilityId)?.minigame;
-  if (minigame?.kind !== "operation") {
-    throw new Error(`${abilityId} is not an operation`);
+  if (minigame === undefined || !isKind(minigame, kind)) {
+    throw new Error(`${abilityId} is not a ${kind} minigame`);
   }
-  return minigame.settings;
+  return minigame;
 }
 
-function quickDrawSettings(): QuickDrawSettings {
-  const minigame = abilityById("quick-draw")?.minigame;
-  if (minigame?.kind !== "quick-draw") {
-    throw new Error("quick-draw is missing");
-  }
-  return minigame.settings;
+function isKind<Kind extends AbilityMinigame["kind"]>(
+  minigame: AbilityMinigame,
+  kind: Kind,
+): minigame is Extract<AbilityMinigame, { kind: Kind }> {
+  return minigame.kind === kind;
+}
+
+function abilityButton(page: Page, name: string) {
+  return page.getByRole("button", { name: new RegExp(`^${name}`) });
 }

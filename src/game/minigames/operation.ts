@@ -14,6 +14,7 @@ import {
   createScoringLog,
   failure,
   secondsText,
+  speedScore,
   success,
   toEfficiency,
   type Minigame,
@@ -25,6 +26,7 @@ import {
 export type OperationSettings = PathShape & {
   allowedTouches: number;
   touchPenalty: number;
+  carryRadius: number;
   parSpeed: number;
   timeLimitFactor: number;
 };
@@ -32,6 +34,7 @@ export type OperationSettings = PathShape & {
 export type OperationLayout = {
   path: Point[];
   corridorWidth: number;
+  carryRadius: number;
   padRadius: number;
   length: number;
   parTimeMs: number;
@@ -68,6 +71,7 @@ export function operationLayout(settings: OperationSettings, seed: number): Oper
   return {
     path,
     corridorWidth: settings.corridorWidth,
+    carryRadius: settings.carryRadius,
     padRadius: Math.max(20, settings.corridorWidth / 2 + 6),
     length,
     parTimeMs,
@@ -100,7 +104,7 @@ export function createOperation(
   const scoring = createScoringLog();
 
   function input(event: MinigameInput) {
-    if (result !== undefined) {
+    if (result !== undefined || event.kind === "key") {
       return;
     }
     latestMs = Math.max(latestMs, event.atMs);
@@ -152,7 +156,7 @@ export function createOperation(
   function visit(point: Point, atMs: number) {
     const projection = projectOntoPolyline(layout.path, point);
     const inside =
-      projection.distance <= layout.corridorWidth / 2 ||
+      projection.distance <= layout.corridorWidth / 2 - layout.carryRadius ||
       isInPad(point, startPad()) ||
       isInPad(point, endPad());
     if (!inside) {
@@ -204,9 +208,7 @@ export function createOperation(
   }
 
   function scoreAt(elapsedMs: number): number {
-    const speed = clampToUnit(
-      (layout.timeLimitMs - elapsedMs) / (layout.timeLimitMs - layout.parTimeMs),
-    );
+    const speed = speedScore(elapsedMs, layout.parTimeMs, layout.timeLimitMs);
     return clampToUnit(
       BASE_SCORE_FOR_FINISHING +
         (1 - BASE_SCORE_FOR_FINISHING) * speed -

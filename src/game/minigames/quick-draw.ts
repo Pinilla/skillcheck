@@ -1,10 +1,10 @@
-import { mirroredHorizontally } from "../arena.ts";
 import type { Effects } from "../effects.ts";
-import { clampToUnit, distanceBetween, type Point } from "../geometry.ts";
+import type { Point } from "../geometry.ts";
 import { createRandom } from "../random.ts";
 import {
   createScoringLog,
   failure,
+  speedScore,
   success,
   toEfficiency,
   type Minigame,
@@ -12,6 +12,14 @@ import {
   type MinigameResult,
   type ScoringEvent,
 } from "./minigame.ts";
+import {
+  aimPoint,
+  randomTargetPosition,
+  ringHit,
+  ringText,
+  ringTone,
+  type TargetRing,
+} from "./targets.ts";
 
 export type QuickDrawSettings = {
   targetRadius: number;
@@ -40,28 +48,11 @@ export type QuickDrawState = {
   events: readonly ScoringEvent[];
 };
 
-export type TargetRing = {
-  name: string;
-  radiusFraction: number;
-  multiplier: number;
-};
-
-export const TARGET_RINGS: readonly TargetRing[] = [
-  { name: "Bullseye", radiusFraction: 1 / 3, multiplier: 1 },
-  { name: "Middle ring", radiusFraction: 2 / 3, multiplier: 0.85 },
-  { name: "Outer ring", radiusFraction: 1, multiplier: 0.7 },
-];
-
-const TARGET_AREA = { left: 80, right: 880, top: 120, bottom: 480 };
-
 export function quickDrawLayout(settings: QuickDrawSettings, seed: number): QuickDrawLayout {
   const random = createRandom(seed);
   return {
     drawDelayMs: random.between(settings.minDelayMs, settings.maxDelayMs),
-    target: {
-      x: random.between(TARGET_AREA.left, TARGET_AREA.right),
-      y: random.between(TARGET_AREA.top, TARGET_AREA.bottom),
-    },
+    target: randomTargetPosition(random),
     targetRadius: settings.targetRadius,
   };
 }
@@ -73,7 +64,6 @@ export function createQuickDraw(
   startMs: number,
 ): Minigame<QuickDrawState> {
   const layout = quickDrawLayout(settings, seed);
-  const confused = effects.has("confused");
   const drawAtMs = startMs + layout.drawDelayMs;
   let crosshair: Point | undefined;
   let shot: Point | undefined;
@@ -83,11 +73,11 @@ export function createQuickDraw(
   const scoring = createScoringLog();
 
   function input(event: MinigameInput) {
-    if (result !== undefined) {
+    if (result !== undefined || event.kind === "key") {
       return;
     }
     latestMs = Math.max(latestMs, event.atMs);
-    crosshair = confused ? mirroredHorizontally(event.position) : event.position;
+    crosshair = aimPoint(event.position, effects);
     if (event.kind === "press") {
       shoot(crosshair, event.atMs);
     }
@@ -108,7 +98,7 @@ export function createQuickDraw(
     if (reactionMs > settings.worstReactionMs) {
       return tooSlow(atMs);
     }
-    const ring = ringAt(distanceBetween(at, layout.target) / layout.targetRadius);
+    const ring = ringHit(at, layout.target, layout.targetRadius);
     if (ring === undefined) {
       scoring.add(atMs, "Missed!", "loss", at);
       return failure("Missed the target.");
@@ -117,15 +107,10 @@ export function createQuickDraw(
   }
 
   function scoreHit(at: Point, atMs: number, reactionMs: number, ring: TargetRing) {
-    const speed = scoreForReaction(reactionMs);
+    const speed = reactionScore(reactionMs);
     const score = speed * ring.multiplier;
     scoring.add(atMs, `Speed ${toEfficiency(speed)}`, "gain", at);
-    scoring.add(
-      atMs,
-      `${ring.name} ×${ring.multiplier}`,
-      ring.multiplier === 1 ? "gain" : "neutral",
-      at,
-    );
+    scoring.add(atMs, ringText(ring), ringTone(ring), at);
     scoring.add(atMs, `Efficiency ${toEfficiency(score)}`, "gain", layout.target);
     return success(score, `${ring.name} in ${Math.round(reactionMs)} ms.`);
   }
@@ -135,6 +120,10 @@ export function createQuickDraw(
     return failure("Too slow. The target got away.");
   }
 
+  function reactionScore(reactionMs: number): number {
+    return speedScore(reactionMs, settings.bestReactionMs, settings.worstReactionMs);
+  }
+
   function efficiency(): number {
     if (result !== undefined) {
       return toEfficiency(result.score);
@@ -142,14 +131,7 @@ export function createQuickDraw(
     if (latestMs < drawAtMs) {
       return 100;
     }
-    return toEfficiency(scoreForReaction(latestMs - drawAtMs));
-  }
-
-  function scoreForReaction(reactionMs: number): number {
-    return clampToUnit(
-      (settings.worstReactionMs - reactionMs) /
-        (settings.worstReactionMs - settings.bestReactionMs),
-    );
+    return toEfficiency(reactionScore(latestMs - drawAtMs));
   }
 
   function phase(): QuickDrawPhase {
@@ -180,8 +162,4 @@ export function createQuickDraw(
     }),
     result: () => result,
   };
-}
-
-function ringAt(distanceFraction: number): TargetRing | undefined {
-  return TARGET_RINGS.find((ring) => distanceFraction <= ring.radiusFraction);
 }
