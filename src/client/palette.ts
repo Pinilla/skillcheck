@@ -25,6 +25,7 @@ export const PALETTE = {
   carriedBlob: 0xa25bd6,
   typedText: 0x7ddc8a,
   untypedText: 0xf4e3c1,
+  currentWord: 0xffffff,
   nextLetter: 0xf2c14e,
   typoFlash: 0xff6b62,
   ally: 0x7fc8f8,

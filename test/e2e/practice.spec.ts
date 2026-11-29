@@ -65,10 +65,14 @@ test("typing words during smash scores them", async ({ page }) => {
   await expectResult(page, LANDED, /^Smashed \d+ letters with 0 typos\.$/, 10_000);
 });
 
-test("carrying the extract along the path finishes it", async ({ page }) => {
+test("fetching the extract and carrying it back finishes it", async ({ page }) => {
   await openPracticeMenu(page);
   await pickAbility(page, "Extract");
-  await traceOperationPath(page, operationPath("extract"));
+  const path = operationPath("extract");
+  await traceOperationPath(page, path);
+  for (const point of [...path].reverse().slice(1)) {
+    await moveTo(page, point, 1);
+  }
   await expectResult(page, LANDED, /no wall touches/);
 });
 

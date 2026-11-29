@@ -23,7 +23,10 @@ import {
   type ScoringEvent,
 } from "./minigame.ts";
 
+export type OperationRoute = "one-way" | "there-and-back";
+
 export type OperationSettings = PathShape & {
+  route: OperationRoute;
   allowedTouches: number;
   touchPenalty: number;
   carryRadius: number;
@@ -33,6 +36,8 @@ export type OperationSettings = PathShape & {
 
 export type OperationLayout = {
   path: Point[];
+  route: OperationRoute;
+  legs: Point[][];
   corridorWidth: number;
   carryRadius: number;
   padRadius: number;
@@ -50,6 +55,8 @@ export type OperationState = {
   touching: boolean;
   onTrack: boolean;
   resumePoint: Point;
+  carrying: boolean;
+  goal: Point;
   touches: number;
   allowedTouches: number;
   progress: number;
@@ -66,10 +73,13 @@ const BASE_SCORE_FOR_FINISHING = 0.4;
 
 export function operationLayout(settings: OperationSettings, seed: number): OperationLayout {
   const path = generateOperationPath(settings, seed);
+  const legs = settings.route === "there-and-back" ? [path, [...path].reverse()] : [path];
   const length = polylineLength(path);
-  const parTimeMs = Math.round((length / settings.parSpeed) * 1000);
+  const parTimeMs = Math.round(((length * legs.length) / settings.parSpeed) * 1000);
   return {
     path,
+    route: settings.route,
+    legs,
     corridorWidth: settings.corridorWidth,
     carryRadius: settings.carryRadius,
     padRadius: Math.max(20, settings.corridorWidth / 2 + 6),
@@ -96,6 +106,7 @@ export function createOperation(
   let onTrack = true;
   let touches = 0;
   let progressLength = 0;
+  let legIndex = 0;
   let startedAtMs = 0;
   let latestMs = 0;
   let finishedAtMs: number | undefined;
@@ -111,7 +122,7 @@ export function createOperation(
     const position = confused ? mirroredThroughCenter(event.position) : event.position;
     if (phase === "waiting") {
       needle = position;
-      if (event.kind === "press" && isInPad(position, startPad())) {
+      if (event.kind === "press" && isInPad(position, firstPoint(layout.path))) {
         startOperating(event.atMs);
       }
       return;
@@ -154,11 +165,12 @@ export function createOperation(
   }
 
   function visit(point: Point, atMs: number) {
-    const projection = projectOntoPolyline(layout.path, point);
+    const projection = projectOntoPolyline(currentLeg(), point);
+    const clearance = layout.corridorWidth / 2 - (isCarrying() ? layout.carryRadius : 0);
     const inside =
-      projection.distance <= layout.corridorWidth / 2 - layout.carryRadius ||
-      isInPad(point, startPad()) ||
-      isInPad(point, endPad());
+      projection.distance <= clearance ||
+      isInPad(point, firstPoint(layout.path)) ||
+      isInPad(point, lastPoint(layout.path));
     if (!inside) {
       onTrack = false;
       touchWall(point, atMs);
@@ -170,16 +182,42 @@ export function createOperation(
       return;
     }
     progressLength = Math.max(progressLength, projection.alongLength);
-    if (isInPad(point, endPad()) && hasCoveredPath()) {
-      finishTrace(atMs);
+    if (isInPad(point, legEnd()) && hasCoveredLeg()) {
+      completeLeg(atMs);
     }
+  }
+
+  function completeLeg(atMs: number) {
+    if (legIndex === layout.legs.length - 1) {
+      finishTrace(atMs);
+      return;
+    }
+    scoring.add(atMs, "Got it! Bring it back", "gain", legEnd());
+    legIndex += 1;
+    progressLength = 0;
   }
 
   function finishTrace(atMs: number) {
     const elapsed = atMs - startedAtMs;
     const score = scoreAt(elapsed);
-    scoring.add(atMs, `Efficiency ${toEfficiency(score)}`, "gain", endPad());
+    scoring.add(atMs, `Efficiency ${toEfficiency(score)}`, "gain", legEnd());
     finishWith(success(score, `Finished in ${secondsText(elapsed)} with ${touchesText()}.`));
+  }
+
+  function isCarrying(): boolean {
+    return layout.route === "there-and-back" && legIndex > 0;
+  }
+
+  function currentLeg(): readonly Point[] {
+    const leg = layout.legs[legIndex];
+    if (leg === undefined) {
+      throw new Error(`operation has no leg ${legIndex}`);
+    }
+    return leg;
+  }
+
+  function legEnd(): Point {
+    return lastPoint(currentLeg());
   }
 
   function touchWall(at: Point, atMs: number) {
@@ -203,7 +241,7 @@ export function createOperation(
     return `Touched the wall ${touches} times. Only ${settings.allowedTouches} are allowed.`;
   }
 
-  function hasCoveredPath(): boolean {
+  function hasCoveredLeg(): boolean {
     return progressLength >= layout.length - layout.padRadius - progressSlack;
   }
 
@@ -240,14 +278,6 @@ export function createOperation(
     finishedAtMs = latestMs;
   }
 
-  function startPad(): Point {
-    return firstPoint(layout.path);
-  }
-
-  function endPad(): Point {
-    return lastPoint(layout.path);
-  }
-
   function isInPad(point: Point, pad: Point): boolean {
     return distanceBetween(point, pad) <= layout.padRadius;
   }
@@ -279,10 +309,12 @@ export function createOperation(
       needle,
       touching,
       onTrack: phase !== "operating" || onTrack,
-      resumePoint: pointAlongPolyline(layout.path, progressLength),
+      resumePoint: pointAlongPolyline(currentLeg(), progressLength),
+      carrying: isCarrying(),
+      goal: legEnd(),
       touches,
       allowedTouches: settings.allowedTouches,
-      progress: clampToUnit(progressLength / layout.length),
+      progress: clampToUnit((legIndex + progressLength / layout.length) / layout.legs.length),
       elapsedMs: elapsedMs(),
       timeLimitMs: layout.timeLimitMs,
       efficiency: efficiency(),

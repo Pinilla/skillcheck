@@ -18,6 +18,7 @@ import {
   ringHit,
   ringText,
   ringTone,
+  type TargetArea,
   type TargetRing,
 } from "./targets.ts";
 
@@ -48,11 +49,13 @@ export type QuickDrawState = {
   events: readonly ScoringEvent[];
 };
 
+export const DRAW_AREA: TargetArea = { left: 300, right: 660, top: 180, bottom: 400 };
+
 export function quickDrawLayout(settings: QuickDrawSettings, seed: number): QuickDrawLayout {
   const random = createRandom(seed);
   return {
     drawDelayMs: random.between(settings.minDelayMs, settings.maxDelayMs),
-    target: randomTargetPosition(random),
+    target: randomTargetPosition(random, DRAW_AREA),
     targetRadius: settings.targetRadius,
   };
 }
