@@ -9,6 +9,7 @@ import { arenaToView, fitArena } from "../../src/client/arena-layout.ts";
 const SEED = 4242;
 const VIEWPORT = { width: 1280, height: 720 };
 const LANDED = /^(CRIT!|GOOD|WEAK)$/;
+const BULLSEYE = /^Bullseye in \d+ ms\.$/;
 const pageErrors = new WeakMap<Page, string[]>();
 
 test.beforeEach(async ({ page }) => {
@@ -68,7 +69,7 @@ test("hitting the target right after the signal lands the shot", async ({ page }
   await openPracticeMenu(page);
   await pickAbility(page, "Quick draw");
   await shootTargetOnSignal(page);
-  await expectResult(page, LANDED, /^Hit in \d+ ms\.$/);
+  await expectResult(page, LANDED, BULLSEYE);
 });
 
 test("with blind on, the target can still be hit from memory", async ({ page }) => {
@@ -76,7 +77,7 @@ test("with blind on, the target can still be hit from memory", async ({ page }) 
   await page.getByLabel(/Blind/).check();
   await pickAbility(page, "Quick draw");
   await shootTargetOnSignal(page);
-  await expectResult(page, LANDED, /^Hit in \d+ ms\.$/);
+  await expectResult(page, LANDED, BULLSEYE);
 });
 
 test("escape leaves a minigame for the practice menu", async ({ page }) => {

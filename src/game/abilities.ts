@@ -38,11 +38,11 @@ export const ABILITIES: readonly Ability[] = [
     minigame: {
       kind: "operation",
       settings: {
-        corridorWidth: 64,
+        corridorWidth: 56,
         bends: 4,
         allowedTouches: 3,
         touchPenalty: 0.15,
-        parTimeMs: 3000,
+        parTimeMs: 2600,
         timeLimitMs: 8000,
       },
     },
@@ -73,13 +73,14 @@ export const ABILITIES: readonly Ability[] = [
     name: "Quick draw",
     classId: "gunslinger",
     purpose: "damage",
-    description: "One shot. The faster you hit the target after the signal, the harder it lands.",
+    description:
+      "One shot. Speed after the signal sets the damage, and the ring you hit multiplies it.",
     instructions: "Wait for DRAW, then click the target. Shooting early is a misfire.",
     critThreshold: 0.85,
     minigame: {
       kind: "quick-draw",
       settings: {
-        targetRadius: 30,
+        targetRadius: 36,
         minDelayMs: 1200,
         maxDelayMs: 3500,
         bestReactionMs: 450,

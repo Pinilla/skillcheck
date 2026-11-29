@@ -16,6 +16,7 @@ export const PALETTE = {
   startPad: 0x5fb96b,
   endPad: 0xf2c14e,
   touchFlash: 0xe5534b,
+  marker: 0x7fc8f8,
   darkness: 0x05030a,
   sky: 0xe9a46b,
   ground: 0x8a5a3b,

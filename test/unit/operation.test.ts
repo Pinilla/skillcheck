@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { abilityById } from "../../src/game/abilities.ts";
 import { ARENA, mirroredThroughCenter } from "../../src/game/arena.ts";
 import { NO_EFFECTS, type Effects } from "../../src/game/effects.ts";
-import type { Point } from "../../src/game/geometry.ts";
+import { distanceBetween, type Point } from "../../src/game/geometry.ts";
 import type { Minigame } from "../../src/game/minigames/minigame.ts";
 import {
   createOperation,
@@ -54,6 +54,15 @@ function traceRestOfPath(
     atMs += msPerPoint;
     move(game, at(path, index), atMs);
   }
+}
+
+function midpoint(a: Point, b: Point): Point {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
+function towards(from: Point, to: Point, length: number): Point {
+  const fraction = length / distanceBetween(from, to);
+  return { x: from.x + (to.x - from.x) * fraction, y: from.y + (to.y - from.y) * fraction };
 }
 
 function wanderOffPath(game: Minigame<OperationState>, from: Point, atMs: number) {
@@ -116,6 +125,57 @@ describe("operation", () => {
     traceRestOfPath(game, path, 2, 100, 50);
     assert.equal(game.state().touches, 1);
     assert.equal(game.result()?.score, 1 - STITCH.touchPenalty);
+  });
+
+  test("re-entering further along leaves the needle off track at the marker", () => {
+    const { game, path, start } = startOperation(STITCH);
+    press(game, start, 0);
+    const leftAt = midpoint(at(path, 0), at(path, 1));
+    move(game, leftAt, 10);
+    move(game, { x: leftAt.x, y: leftAt.y + 150 }, 20);
+    move(game, { x: at(path, 2).x, y: at(path, 2).y + 150 }, 30);
+    move(game, at(path, 2), 40);
+    const state = game.state();
+    assert.equal(state.touches, 1);
+    assert.equal(state.onTrack, false);
+    assert.ok(distanceBetween(state.resumePoint, leftAt) < 1);
+  });
+
+  test("the gold pad does not finish while the needle is off track", () => {
+    const { game, path, start } = startOperation(STITCH);
+    press(game, start, 0);
+    const leftAt = midpoint(at(path, 0), at(path, 1));
+    move(game, leftAt, 10);
+    move(game, { x: leftAt.x, y: leftAt.y + 150 }, 20);
+    move(game, { x: at(path, 2).x, y: at(path, 2).y + 150 }, 30);
+    traceRestOfPath(game, path, 2, 40, 10);
+    assert.equal(game.result(), undefined);
+  });
+
+  test("going back to the marker after a touch lets the trace finish", () => {
+    const { game, path, start } = startOperation(STITCH);
+    press(game, start, 0);
+    const leftAt = midpoint(at(path, 0), at(path, 1));
+    move(game, leftAt, 10);
+    move(game, { x: leftAt.x, y: leftAt.y + 150 }, 20);
+    move(game, { x: at(path, 2).x, y: at(path, 2).y + 150 }, 30);
+    move(game, at(path, 2), 40);
+    move(game, at(path, 1), 50);
+    move(game, leftAt, 60);
+    assert.equal(game.state().onTrack, true);
+    traceRestOfPath(game, path, 1, 60, 10);
+    assert.equal(game.result()?.failed, false);
+    assert.equal(game.state().touches, 1);
+  });
+
+  test("swinging wide at a corner and coming back a little further along stays on track", () => {
+    const { game, path, start } = startOperation(STITCH);
+    press(game, start, 0);
+    move(game, at(path, 1), 10);
+    move(game, { x: at(path, 1).x, y: at(path, 1).y - 100 }, 20);
+    move(game, towards(at(path, 1), at(path, 2), STITCH.corridorWidth * 1.2), 30);
+    assert.equal(game.state().touches, 1);
+    assert.equal(game.state().onTrack, true);
   });
 
   test("staying outside the wall counts as one touch", () => {
