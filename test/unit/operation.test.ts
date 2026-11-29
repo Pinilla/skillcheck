@@ -4,6 +4,7 @@ import { abilityById } from "../../src/game/abilities.ts";
 import { ARENA, mirroredThroughCenter } from "../../src/game/arena.ts";
 import { NO_EFFECTS, type Effects } from "../../src/game/effects.ts";
 import { distanceBetween, type Point } from "../../src/game/geometry.ts";
+import { corridorClearance, narrowestFold } from "../../src/game/minigames/operation-path.ts";
 import type { Minigame } from "../../src/game/minigames/minigame.ts";
 import {
   createOperation,
@@ -15,6 +16,7 @@ import {
 const SEED = 42;
 const STITCH = operationSettings("stitch");
 const TRANSPLANT = operationSettings("transplant");
+const STITCH_LAYOUT = operationLayout(STITCH, SEED);
 
 function operationSettings(abilityId: string): OperationSettings {
   const minigame = abilityById(abilityId)?.minigame;
@@ -70,7 +72,7 @@ function towards(from: Point, to: Point, length: number): Point {
 }
 
 function wanderOffPath(game: Minigame<OperationState>, from: Point, atMs: number) {
-  move(game, { x: from.x, y: from.y + 150 }, atMs);
+  move(game, { x: from.x, y: from.y - 170 }, atMs);
   move(game, from, atMs + 10);
 }
 
@@ -83,15 +85,45 @@ describe("operation layout", () => {
     assert.notDeepEqual(operationLayout(STITCH, 7).path, operationLayout(STITCH, 8).path);
   });
 
-  test("the path runs left to right inside the arena", () => {
+  test("the path snakes back and forth, one lane after another", () => {
     const path = operationLayout(TRANSPLANT, SEED).path;
-    assert.equal(path.length, TRANSPLANT.bends + 2);
+    const pointsPerLane = TRANSPLANT.wigglesPerLane + 2;
+    assert.equal(path.length, TRANSPLANT.lanes * pointsPerLane);
     for (let index = 1; index < path.length; index++) {
-      assert.ok(at(path, index).x > at(path, index - 1).x);
+      const lane = Math.floor(index / pointsPerLane);
+      const sameLane = Math.floor((index - 1) / pointsPerLane) === lane;
+      if (sameLane) {
+        const heading = at(path, index).x - at(path, index - 1).x;
+        assert.ok(lane % 2 === 0 ? heading > 0 : heading < 0);
+      }
     }
-    for (const point of path) {
-      assert.ok(point.y > 0 && point.y < ARENA.height);
+  });
+
+  test("the path stays inside the arena", () => {
+    for (const settings of [STITCH, TRANSPLANT]) {
+      for (const point of operationLayout(settings, SEED).path) {
+        assert.ok(point.x > 0 && point.x < ARENA.width);
+        assert.ok(point.y > 0 && point.y < ARENA.height);
+      }
     }
+  });
+
+  test("no two stretches of corridor come closer than two walls and a gap", () => {
+    for (const settings of [STITCH, TRANSPLANT]) {
+      for (let seed = 0; seed < 100; seed++) {
+        const path = operationLayout(settings, seed).path;
+        assert.ok(
+          narrowestFold(path, settings.corridorWidth) >= corridorClearance(settings.corridorWidth),
+          `seed ${seed}`,
+        );
+      }
+    }
+  });
+
+  test("par time is the path length at the ability's par speed", () => {
+    const layout = operationLayout(STITCH, SEED);
+    assert.equal(layout.parTimeMs, Math.round((layout.length / STITCH.parSpeed) * 1000));
+    assert.equal(layout.timeLimitMs, Math.round(layout.parTimeMs * STITCH.timeLimitFactor));
   });
 });
 
@@ -99,17 +131,17 @@ describe("operation efficiency", () => {
   test("efficiency stays at 100 until par time and then drains", () => {
     const { game, start } = startOperation(STITCH);
     press(game, start, 0);
-    game.advanceTo(STITCH.parTimeMs - 1);
+    game.advanceTo(STITCH_LAYOUT.parTimeMs - 1);
     assert.equal(game.state().efficiency, 100);
-    game.advanceTo((STITCH.parTimeMs + STITCH.timeLimitMs) / 2);
+    game.advanceTo((STITCH_LAYOUT.parTimeMs + STITCH_LAYOUT.timeLimitMs) / 2);
     assert.equal(game.state().efficiency, 70);
   });
 
   test("passing par time is logged once", () => {
     const { game, start } = startOperation(STITCH);
     press(game, start, 0);
-    game.advanceTo(STITCH.parTimeMs + 1);
-    game.advanceTo(STITCH.parTimeMs + 500);
+    game.advanceTo(STITCH_LAYOUT.parTimeMs + 1);
+    game.advanceTo(STITCH_LAYOUT.parTimeMs + 500);
     assert.deepEqual(texts(game), ["Past par time"]);
   });
 
@@ -121,7 +153,7 @@ describe("operation efficiency", () => {
     const [touch] = game.state().events;
     assert.equal(touch?.text, "-15 Wall touch");
     assert.equal(touch?.tone, "loss");
-    assert.ok(touch?.at !== undefined && touch.at.y > at(path, 1).y);
+    assert.ok(touch?.at !== undefined && touch.at.y < at(path, 1).y);
     assert.equal(game.state().efficiency, 85);
   });
 
@@ -152,17 +184,19 @@ describe("operation", () => {
     const { game, path, start } = startOperation(STITCH);
     press(game, start, 1000);
     traceRestOfPath(game, path, 1, 1000, 100);
+    const seconds = ((path.length - 1) / 10).toFixed(2);
     assert.deepEqual(game.result(), {
       failed: false,
       score: 1,
-      summary: "Finished in 0.50 s with no wall touches.",
+      summary: `Finished in ${seconds} s with no wall touches.`,
     });
   });
 
   test("a slower trace scores less than a fast one", () => {
     const { game, path, start } = startOperation(STITCH);
     press(game, start, 0);
-    traceRestOfPath(game, path, 1, 0, 1100);
+    const halfwayBetweenParAndLimit = (STITCH_LAYOUT.parTimeMs + STITCH_LAYOUT.timeLimitMs) / 2;
+    traceRestOfPath(game, path, 1, 0, halfwayBetweenParAndLimit / (path.length - 1));
     const score = game.result()?.score ?? 1;
     assert.ok(score < 1 && score > 0.4, `score was ${score}`);
   });
@@ -182,8 +216,8 @@ describe("operation", () => {
     press(game, start, 0);
     const leftAt = midpoint(at(path, 0), at(path, 1));
     move(game, leftAt, 10);
-    move(game, { x: leftAt.x, y: leftAt.y + 150 }, 20);
-    move(game, { x: at(path, 2).x, y: at(path, 2).y + 150 }, 30);
+    move(game, { x: leftAt.x, y: leftAt.y - 170 }, 20);
+    move(game, { x: at(path, 2).x, y: at(path, 2).y - 170 }, 30);
     move(game, at(path, 2), 40);
     const state = game.state();
     assert.equal(state.touches, 1);
@@ -196,8 +230,8 @@ describe("operation", () => {
     press(game, start, 0);
     const leftAt = midpoint(at(path, 0), at(path, 1));
     move(game, leftAt, 10);
-    move(game, { x: leftAt.x, y: leftAt.y + 150 }, 20);
-    move(game, { x: at(path, 2).x, y: at(path, 2).y + 150 }, 30);
+    move(game, { x: leftAt.x, y: leftAt.y - 170 }, 20);
+    move(game, { x: at(path, 2).x, y: at(path, 2).y - 170 }, 30);
     traceRestOfPath(game, path, 2, 40, 10);
     assert.equal(game.result(), undefined);
   });
@@ -207,8 +241,8 @@ describe("operation", () => {
     press(game, start, 0);
     const leftAt = midpoint(at(path, 0), at(path, 1));
     move(game, leftAt, 10);
-    move(game, { x: leftAt.x, y: leftAt.y + 150 }, 20);
-    move(game, { x: at(path, 2).x, y: at(path, 2).y + 150 }, 30);
+    move(game, { x: leftAt.x, y: leftAt.y - 170 }, 20);
+    move(game, { x: at(path, 2).x, y: at(path, 2).y - 170 }, 30);
     move(game, at(path, 2), 40);
     move(game, at(path, 1), 50);
     move(game, leftAt, 60);
@@ -231,7 +265,7 @@ describe("operation", () => {
   test("staying outside the wall counts as one touch", () => {
     const { game, path, start } = startOperation(STITCH);
     press(game, start, 0);
-    const outside = { x: at(path, 1).x, y: at(path, 1).y + 150 };
+    const outside = { x: at(path, 1).x, y: at(path, 1).y - 170 };
     move(game, outside, 10);
     move(game, { x: outside.x + 5, y: outside.y }, 20);
     move(game, { x: outside.x + 10, y: outside.y }, 30);
@@ -269,14 +303,14 @@ describe("operation", () => {
   test("running out of time fails", () => {
     const { game, start } = startOperation(STITCH);
     press(game, start, 0);
-    game.advanceTo(STITCH.timeLimitMs + 1);
+    game.advanceTo(STITCH_LAYOUT.timeLimitMs + 1);
     assert.equal(game.result()?.summary, "Ran out of time.");
-    assert.equal(game.state().elapsedMs, STITCH.timeLimitMs);
+    assert.equal(game.state().elapsedMs, STITCH_LAYOUT.timeLimitMs);
   });
 
   test("while waiting for the first click there is no time limit", () => {
     const { game } = startOperation(STITCH);
-    game.advanceTo(STITCH.timeLimitMs * 10);
+    game.advanceTo(STITCH_LAYOUT.timeLimitMs * 10);
     assert.equal(game.result(), undefined);
   });
 

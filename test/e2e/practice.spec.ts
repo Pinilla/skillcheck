@@ -7,7 +7,7 @@ import { quickDrawLayout, type QuickDrawSettings } from "../../src/game/minigame
 import { arenaToView, fitArena } from "../../src/client/arena-layout.ts";
 
 const SEED = 4242;
-const VIEWPORT = { width: 1280, height: 720 };
+const VIEWPORT = { width: 960, height: 540 };
 const LANDED = /^(CRIT!|GOOD|WEAK)$/;
 const BULLSEYE = /^Bullseye in \d+ ms\.$/;
 const pageErrors = new WeakMap<Page, string[]>();
@@ -113,7 +113,7 @@ async function pickAbility(page: Page, name: string) {
 async function traceOperationPath(page: Page, path: readonly Point[]) {
   await clickAt(page, path[0]);
   for (const point of path.slice(1)) {
-    await moveTo(page, point, 2);
+    await moveTo(page, point, 1);
   }
 }
 

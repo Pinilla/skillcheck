@@ -9,7 +9,7 @@ import {
   stepsBetween,
   type Point,
 } from "../geometry.ts";
-import { createRandom } from "../random.ts";
+import { generateOperationPath, type PathShape } from "./operation-path.ts";
 import {
   createScoringLog,
   failure,
@@ -22,13 +22,11 @@ import {
   type ScoringEvent,
 } from "./minigame.ts";
 
-export type OperationSettings = {
-  corridorWidth: number;
-  bends: number;
+export type OperationSettings = PathShape & {
   allowedTouches: number;
   touchPenalty: number;
-  parTimeMs: number;
-  timeLimitMs: number;
+  parSpeed: number;
+  timeLimitFactor: number;
 };
 
 export type OperationLayout = {
@@ -36,6 +34,8 @@ export type OperationLayout = {
   corridorWidth: number;
   padRadius: number;
   length: number;
+  parTimeMs: number;
+  timeLimitMs: number;
 };
 
 export type OperationPhase = "waiting" | "operating" | "finished";
@@ -56,23 +56,22 @@ export type OperationState = {
   events: readonly ScoringEvent[];
 };
 
-const PATH_START_X = 110;
-const PATH_END_X = 850;
-const PATH_TOP = 130;
-const PATH_BOTTOM = 450;
-const MAX_RISE = 170;
 const SAMPLE_STEP = 4;
 const MINIMUM_PROGRESS_SLACK = 40;
 const PROGRESS_SLACK_IN_CORRIDOR_WIDTHS = 1.5;
 const BASE_SCORE_FOR_FINISHING = 0.4;
 
 export function operationLayout(settings: OperationSettings, seed: number): OperationLayout {
-  const path = generatePath(settings.bends, seed);
+  const path = generateOperationPath(settings, seed);
+  const length = polylineLength(path);
+  const parTimeMs = Math.round((length / settings.parSpeed) * 1000);
   return {
     path,
     corridorWidth: settings.corridorWidth,
-    padRadius: Math.max(24, settings.corridorWidth / 2 + 6),
-    length: polylineLength(path),
+    padRadius: Math.max(20, settings.corridorWidth / 2 + 6),
+    length,
+    parTimeMs,
+    timeLimitMs: Math.round(parTimeMs * settings.timeLimitFactor),
   };
 }
 
@@ -122,7 +121,7 @@ export function createOperation(
   }
 
   function announceParIfPassed(nowMs: number) {
-    if (!parAnnounced && phase === "operating" && nowMs - startedAtMs > settings.parTimeMs) {
+    if (!parAnnounced && phase === "operating" && nowMs - startedAtMs > layout.parTimeMs) {
       parAnnounced = true;
       scoring.add(nowMs, "Past par time", "neutral");
     }
@@ -206,7 +205,7 @@ export function createOperation(
 
   function scoreAt(elapsedMs: number): number {
     const speed = clampToUnit(
-      (settings.timeLimitMs - elapsedMs) / (settings.timeLimitMs - settings.parTimeMs),
+      (layout.timeLimitMs - elapsedMs) / (layout.timeLimitMs - layout.parTimeMs),
     );
     return clampToUnit(
       BASE_SCORE_FOR_FINISHING +
@@ -230,7 +229,7 @@ export function createOperation(
   }
 
   function hasRunOutOfTime(nowMs: number): boolean {
-    return phase === "operating" && nowMs - startedAtMs > settings.timeLimitMs;
+    return phase === "operating" && nowMs - startedAtMs > layout.timeLimitMs;
   }
 
   function finishWith(finalResult: MinigameResult) {
@@ -256,7 +255,7 @@ export function createOperation(
       return 0;
     }
     const endMs = finishedAtMs ?? latestMs;
-    return Math.min(settings.timeLimitMs, Math.max(0, endMs - startedAtMs));
+    return Math.min(layout.timeLimitMs, Math.max(0, endMs - startedAtMs));
   }
 
   return {
@@ -283,25 +282,12 @@ export function createOperation(
       allowedTouches: settings.allowedTouches,
       progress: clampToUnit(progressLength / layout.length),
       elapsedMs: elapsedMs(),
-      timeLimitMs: settings.timeLimitMs,
+      timeLimitMs: layout.timeLimitMs,
       efficiency: efficiency(),
       events: scoring.events(),
     }),
     result: () => result,
   };
-}
-
-function generatePath(bends: number, seed: number): Point[] {
-  const random = createRandom(seed);
-  const pointCount = bends + 2;
-  const points: Point[] = [];
-  let y = random.between(PATH_TOP + 50, PATH_BOTTOM - 50);
-  for (let index = 0; index < pointCount; index++) {
-    const x = PATH_START_X + ((PATH_END_X - PATH_START_X) * index) / (pointCount - 1);
-    points.push({ x, y });
-    y = Math.min(PATH_BOTTOM, Math.max(PATH_TOP, y + random.between(-MAX_RISE, MAX_RISE)));
-  }
-  return points;
 }
 
 function firstPoint(points: readonly Point[]): Point {
