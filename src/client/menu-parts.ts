@@ -5,7 +5,7 @@ import { button, element } from "./dom.ts";
 export type EffectToggleHandler = (effect: Effect, on: boolean) => void;
 
 const EFFECT_LABELS: Record<Effect, string> = {
-  confused: "Confused: your mouse is mirrored",
+  confused: "Confused: your mouse is flipped upside down",
   blind: "Blind: you can barely see",
 };
 

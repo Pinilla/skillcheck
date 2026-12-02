@@ -37,11 +37,13 @@ test("a quick draw in the fight hurts the dragon", async ({ browser }) => {
     timeout: 5000,
   });
   await expect(ann.locator(".dragon-health span")).not.toHaveText("Dragon 1100 / 1100");
-  await expect(ann.locator(".turn-line")).toHaveText("Your turn. 2 action points left.");
   await expect(ann.locator("body")).toHaveAttribute("data-fight-turn", "mine");
+  const pointsLeft = Number(/(\d) action points/.exec(await turnLine(ann))?.[1]);
+  expect([2, 3]).toContain(pointsLeft);
   const start = FIGHT_SETTINGS.startTiles[0] ?? { x: 0, y: 0 };
-  await clickTile(ann, { x: start.x - 2, y: start.y });
-  await expect(ann.locator(".turn-line")).toHaveText("Your turn. 0 action points left.");
+  await clickTile(ann, { x: start.x - pointsLeft, y: start.y });
+  await expect(ann.locator(".fight-panel h1")).toHaveText("Round 2", { timeout: 20_000 });
+  await expect(ann.locator(".turn-line")).toHaveText("Your turn. 4 action points left.");
 });
 
 test("ending a turn hands it to the next fighter", async ({ browser }) => {
@@ -71,6 +73,13 @@ test("a fighter who never fights loses to the dragon", async ({ browser }) => {
   }
   await expect(ann.locator("body")).toHaveAttribute("data-fight-outcome", "lost");
   await expect(ann.locator(".fight-panel h1")).toHaveText("Defeat");
+  await expect(ann.locator(".fight-stats h1")).toHaveText(/^Defeat after \d+ rounds$/);
+  await expect(ann.locator(".award-card")).toHaveCount(1);
+  await expect(ann.locator(".stats-table tbody tr").first()).toContainText("Damage to the dragon");
+  await ann.getByRole("button", { name: "Show the board" }).click();
+  await expect(ann.locator(".fight-stats")).toHaveCount(0);
+  await ann.getByRole("button", { name: "Show the stats" }).click();
+  await expect(ann.locator(".fight-stats")).toHaveCount(1);
   await ann.getByRole("button", { name: "Back to the room" }).click();
   await expect(ann.locator("body")).toHaveAttribute("data-scene", "room-lobby");
 });
@@ -96,6 +105,10 @@ async function endMyTurn(page: Page) {
   });
   await page.getByRole("button", { name: "End turn" }).click();
   await expect(page.locator("body")).not.toHaveAttribute("data-fight-turn", "mine");
+}
+
+async function turnLine(page: Page): Promise<string> {
+  return (await page.locator(".turn-line").textContent()) ?? "";
 }
 
 async function soloFight(browser: Browser): Promise<Page> {

@@ -11,7 +11,7 @@ import {
   type MinigameResult,
   type ScoringEvent,
 } from "./minigame.ts";
-import { isTypedCharacter, sameLetter, scrambledWord, shuffled } from "./typing.ts";
+import { isStraySpace, isTypedCharacter, sameLetter, scrambledWord, shuffled } from "./typing.ts";
 import { GUARD_WORDS } from "./word-lists.ts";
 
 export type TypingDefenseSettings = {
@@ -115,6 +115,9 @@ export function createTypingDefense(
   }
 
   function typeKey(key: string, atMs: number) {
+    if (isStraySpace(key, nextLetterOfLockedWord())) {
+      return;
+    }
     lockedIndex ??= wordStartingWith(key, atMs);
     if (
       lockedIndex === undefined ||
@@ -128,6 +131,12 @@ export function createTypingDefense(
     if (typed[index] === wordAt(index).text.length) {
       block(index, atMs);
     }
+  }
+
+  function nextLetterOfLockedWord(): string | undefined {
+    return lockedIndex === undefined
+      ? undefined
+      : wordAt(lockedIndex).text[typed[lockedIndex] ?? 0];
   }
 
   function wordStartingWith(key: string, atMs: number): number | undefined {

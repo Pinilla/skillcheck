@@ -7,6 +7,7 @@ import {
   tailZone,
   type Facing,
 } from "../../game/fight/board.ts";
+import { flameCover, flameExposure, type FlameExposure } from "../../game/fight/hazards.ts";
 import type { DragonState, Fighter, FightState, Imp } from "../../game/fight/state.ts";
 import type { Point } from "../../game/geometry.ts";
 import type { ScoringEvent, ScoringTone } from "../../game/minigames/minigame.ts";
@@ -31,6 +32,7 @@ export const BOARD_EXTENT = BOARD_ORIGIN.x * 2 + BOARD_SIZE * TILE;
 
 const ZONE_ALPHA = 0.28;
 const FLAME_ALPHA = 0.55;
+const COVER_ALPHA = 0.6;
 const IMP_RADIUS = 10;
 const WALKABLE_ALPHA = 0.4;
 const FIGHTER_RADIUS = 14;
@@ -62,7 +64,9 @@ export function createFightBoard(): FightBoard {
         drawRubble(fight.rubble),
         drawDragon(fight.dragon),
         ...fight.imps.map(drawImp),
-        ...fight.fighters.map((fighter) => drawFighter(fighter, fighter.id === fight.activeId)),
+        ...fight.fighters.map((fighter) =>
+          drawFighter(fighter, fighter.id === fight.activeId, flameExposure(fight, fighter)),
+        ),
       );
     },
     tileAt(point) {
@@ -115,12 +119,20 @@ function drawZones(dragon: DragonState): Graphics {
 }
 
 function drawHazards(fight: FightState): Graphics {
-  const hazards = fillTiles(new Graphics(), fight.dragon.flame, PALETTE.flameMark, FLAME_ALPHA);
-  for (const tile of fight.dragon.flame) {
+  const { burning, covered } = flameCover(fight);
+  const hazards = fillTiles(new Graphics(), burning, PALETTE.flameMark, FLAME_ALPHA);
+  for (const tile of burning) {
     const corner = tileCorner(tile);
     hazards
       .rect(corner.x + 3, corner.y + 3, TILE - 6, TILE - 6)
       .stroke({ width: 2, color: PALETTE.flameMark });
+  }
+  fillTiles(hazards, covered, PALETTE.coverShadow, COVER_ALPHA);
+  for (const tile of covered) {
+    const corner = tileCorner(tile);
+    hazards
+      .rect(corner.x + 3, corner.y + 3, TILE - 6, TILE - 6)
+      .stroke({ width: 2, color: PALETTE.coverEdge, alpha: 0.7 });
   }
   for (const tile of fight.debris) {
     const corner = tileCorner(tile);
@@ -238,7 +250,7 @@ function facingVector(facing: Facing): Point {
   }
 }
 
-function drawFighter(fighter: Fighter, active: boolean): Container {
+function drawFighter(fighter: Fighter, active: boolean, flame: FlameExposure): Container {
   const center = tileCenter(fighter.tile);
   const token = new Graphics();
   if (active) {
@@ -246,15 +258,55 @@ function drawFighter(fighter: Fighter, active: boolean): Container {
       .circle(center.x, center.y, FIGHTER_RADIUS + 5)
       .stroke({ width: 3, color: PALETTE.activeRing });
   }
+  if (fighter.shield > 0) {
+    token
+      .circle(center.x, center.y, FIGHTER_RADIUS + 2)
+      .stroke({ width: 3, color: PALETTE.shieldRing });
+  }
   token
     .circle(center.x, center.y, FIGHTER_RADIUS)
     .fill(fighter.downed ? PALETTE.downed : CLASS_COLORS[fighter.classId])
     .stroke({ width: 2, color: PALETTE.background });
+  if (fighter.mending !== undefined) {
+    drawMendCross(token, { x: center.x + FIGHTER_RADIUS - 1, y: center.y - FIGHTER_RADIUS + 1 });
+  }
+  if (flame !== "clear") {
+    drawFlameBadge(
+      token,
+      { x: center.x - FIGHTER_RADIUS + 1, y: center.y - FIGHTER_RADIUS + 1 },
+      flame,
+    );
+  }
   const letter = label(fighter.downed ? "X" : fighter.name.slice(0, 1).toUpperCase(), 16);
   letter.position.set(center.x, center.y);
   return new Container({ children: [token, letter, healthBar(fighter, center)] });
 }
 
+function drawMendCross(graphics: Graphics, at: Point) {
+  graphics
+    .circle(at.x, at.y, 6)
+    .fill(PALETTE.background)
+    .rect(at.x - 1.5, at.y - 4, 3, 8)
+    .rect(at.x - 4, at.y - 1.5, 8, 3)
+    .fill(PALETTE.mendCross);
+}
+
+function drawFlameBadge(graphics: Graphics, at: Point, flame: FlameExposure) {
+  const color = flame === "burning" ? PALETTE.flameMark : PALETTE.coverEdge;
+  graphics.circle(at.x, at.y, 6).fill(PALETTE.background).stroke({ width: 2, color });
+  if (flame === "burning") {
+    graphics
+      .rect(at.x - 1, at.y - 4, 2, 5)
+      .rect(at.x - 1, at.y + 2, 2, 2)
+      .fill(color);
+    return;
+  }
+  graphics
+    .moveTo(at.x - 3, at.y)
+    .lineTo(at.x - 1, at.y + 3)
+    .lineTo(at.x + 3, at.y - 3)
+    .stroke({ width: 2, color });
+}
 function healthBar(fighter: Fighter, center: Point): Graphics {
   const width = TILE - 8;
   const left = center.x - width / 2;

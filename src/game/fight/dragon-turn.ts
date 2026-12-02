@@ -18,6 +18,7 @@ import { isRoomForDragon, isStandable } from "./occupancy.ts";
 import { FIGHT_SETTINGS } from "./rules.ts";
 import {
   dragonCenter,
+  dropProtection,
   hurtFighter,
   livingFighters,
   type Fighter,
@@ -83,7 +84,7 @@ function whipTail(draft: FightState, note: Note) {
   );
   for (const fighter of struck) {
     knockBack(draft, fighter);
-    hurtFighter(draft, fighter, DRAGON.tailWhip, note, (amount) => {
+    hurtFighter(draft, fighter, { base: DRAGON.tailWhip, source: "tail" }, note, (amount) => {
       return `Tail whip! ${fighter.name} takes ${amount} and is knocked back.`;
     });
   }
@@ -165,7 +166,7 @@ function bite(draft: FightState, target: Fighter, note: Note) {
     note("The dragon can't reach anyone to bite.", { tile: dragonCenter(draft.dragon) });
     return;
   }
-  hurtFighter(draft, target, DRAGON.bite, note, (amount) => {
+  hurtFighter(draft, target, { base: DRAGON.bite, source: "bite" }, note, (amount) => {
     return `The dragon bites ${target.name} for ${amount}.`;
   });
 }
@@ -180,8 +181,9 @@ function wearDebuffs(draft: FightState) {
 
 function wearOff(draft: FightState) {
   draft.dragon.weakening = 0;
+  draft.dragon.weakenedBy = undefined;
   for (const fighter of draft.fighters) {
-    fighter.block = 0;
+    dropProtection(fighter);
     fighter.taunting = Math.max(0, fighter.taunting - 1);
   }
 }

@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { abilityById } from "../../src/game/abilities.ts";
-import { mirroredHorizontally } from "../../src/game/arena.ts";
+import { mirroredVertically } from "../../src/game/arena.ts";
 import { NO_EFFECTS, type Effects } from "../../src/game/effects.ts";
 import {
   DRAW_AREA,
@@ -158,12 +158,12 @@ describe("quick draw", () => {
     assert.equal(game.state().efficiency, 50);
   });
 
-  test("confused mirrors the aim left to right", () => {
+  test("confused flips the aim top to bottom", () => {
     const game = startQuickDraw(new Set(["confused"]));
     game.input({
       kind: "press",
       atMs: DRAW_AT_MS + 600,
-      position: mirroredHorizontally(LAYOUT.target),
+      position: mirroredVertically(LAYOUT.target),
     });
     assert.equal(game.result()?.failed, false);
   });

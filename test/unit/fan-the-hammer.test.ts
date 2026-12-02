@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { abilityById } from "../../src/game/abilities.ts";
-import { mirroredHorizontally } from "../../src/game/arena.ts";
+import { mirroredVertically } from "../../src/game/arena.ts";
 import { NO_EFFECTS, type Effects } from "../../src/game/effects.ts";
 import type { Point } from "../../src/game/geometry.ts";
 import {
@@ -94,9 +94,9 @@ describe("fan the hammer", () => {
     assert.equal(game.result()?.summary, "Hit nothing.");
   });
 
-  test("with confused on, the aim is mirrored left to right", () => {
+  test("with confused on, the aim is flipped top to bottom", () => {
     const game = startFan(new Set(["confused"]));
-    shootAt(game, mirroredHorizontally(targetPosition(0)), whileShowing(0));
+    shootAt(game, mirroredVertically(targetPosition(0)), whileShowing(0));
     assert.equal(game.state().statuses[0], "hit");
   });
 });

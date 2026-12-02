@@ -20,6 +20,7 @@ import {
   walkableTiles,
   type FightMember,
 } from "../../src/game/fight/fight.ts";
+import { flameCover } from "../../src/game/fight/hazards.ts";
 import { ABILITY_RULES, FIGHT_SETTINGS } from "../../src/game/fight/rules.ts";
 import {
   fighterById,
@@ -577,5 +578,177 @@ describe("revives", () => {
       draft.actionPoints = 4;
     });
     assert.equal(reviveRefusal(downedAgain, "s", "g"), "Gus was already revived once this fight.");
+  });
+});
+
+describe("running out of action points", () => {
+  test("walking with the last action point ends the turn", () => {
+    const fight = startFight([TROLL, GUNSLINGER]);
+    const after = updated(moveFighter(fight, "t", { x: 3, y: 6 })).state;
+    assert.equal(after.activeId, "g");
+  });
+
+  test("an ability that spends the last action points ends the turn", () => {
+    const fight = withChanges(startFight([GUNSLINGER, BARD]), (draft) => {
+      draft.actionPoints = FIGHT_SETTINGS.abilityCost;
+    });
+    const after = resolveAbility(fight, "g", "quick-draw", undefined, SOLID);
+    assert.equal(after.state.activeId, "b");
+    assert.ok(after.events.some((event) => event.text === "Gus is out of action points."));
+  });
+
+  test("a turn with a point left stays open", () => {
+    const fight = startFight([TROLL, GUNSLINGER]);
+    const after = updated(moveFighter(fight, "t", { x: 3, y: 7 })).state;
+    assert.equal(after.activeId, "t");
+    assert.equal(after.actionPoints, 1);
+  });
+});
+
+describe("crits", () => {
+  test("a crit gives back an action point", () => {
+    const fight = startFight([GUNSLINGER]);
+    const after = resolveAbility(fight, "g", "quick-draw", undefined, PERFECT).state;
+    const expected =
+      FIGHT_SETTINGS.actionPoints - FIGHT_SETTINGS.abilityCost + FIGHT_SETTINGS.critRefund;
+    assert.equal(after.actionPoints, expected);
+  });
+
+  test("a crit with the last action points keeps the turn going", () => {
+    const fight = withChanges(startFight([GUNSLINGER, BARD]), (draft) => {
+      draft.actionPoints = FIGHT_SETTINGS.abilityCost;
+    });
+    const after = resolveAbility(fight, "g", "quick-draw", undefined, PERFECT).state;
+    assert.equal(after.activeId, "g");
+    assert.equal(after.actionPoints, FIGHT_SETTINGS.critRefund);
+  });
+});
+
+describe("stitch", () => {
+  test("stitch heals the target at the start of their next turn", () => {
+    const fight = withChanges(startFight([SURGEON, GUNSLINGER]), (draft) => {
+      fighter(draft, "g").health = 50;
+    });
+    const stitched = resolveAbility(fight, "s", "stitch", "g", SOLID).state;
+    assert.equal(fighter(stitched, "g").health, 50);
+    const gusTurn = updated(endTurn(stitched, "s")).state;
+    assert.equal(fighter(gusTurn, "g").health, 50 + Math.round(15 * 0.8));
+    assert.equal(fighter(gusTurn, "g").mending?.turnsLeft, 2);
+  });
+
+  test("the last tick of stitch clears it", () => {
+    const fight = withChanges(startFight([SURGEON, GUNSLINGER]), (draft) => {
+      fighter(draft, "g").health = 50;
+      fighter(draft, "g").mending = { perTurn: 10, turnsLeft: 1, from: "s" };
+    });
+    const gusTurn = updated(endTurn(fight, "s")).state;
+    assert.equal(fighter(gusTurn, "g").health, 60);
+    assert.equal(fighter(gusTurn, "g").mending, undefined);
+    assert.equal(gusTurn.stats.s?.healing, 10);
+  });
+});
+
+describe("transplant shield", () => {
+  test("healing past full health becomes a shield", () => {
+    const fight = withChanges(startFight([SURGEON, GUNSLINGER]), (draft) => {
+      fighter(draft, "g").health = 90;
+    });
+    const after = resolveAbility(fight, "s", "transplant", "g", SOLID).state;
+    assert.equal(fighter(after, "g").health, 100);
+    assert.equal(fighter(after, "g").shield, Math.round(65 * 0.8) - 10);
+  });
+
+  test("a shield soaks up damage before health", () => {
+    const fight = withChanges(placed(startFight([GUNSLINGER]), { g: { x: 5, y: 4 } }), (draft) => {
+      fighter(draft, "g").shield = 20;
+      fighter(draft, "g").shieldFrom = "s";
+    });
+    const after = endEveryTurn(fight).state;
+    assert.equal(fighter(after, "g").health, 100 - (FIGHT_SETTINGS.dragon.bite - 20));
+  });
+
+  test("a shield fades when the dragon's turn ends", () => {
+    const fight = withChanges(placed(startFight([GUNSLINGER]), { g: { x: 0, y: 11 } }), (draft) => {
+      fighter(draft, "g").shield = 20;
+    });
+    const after = endEveryTurn(fight).state;
+    assert.equal(fighter(after, "g").shield, 0);
+  });
+});
+
+describe("flame cover", () => {
+  test("tiles behind rubble are covered, the rest of the cone burns", () => {
+    const primed = primedFlame(placed(startFight([GUNSLINGER]), { g: { x: 0, y: 11 } }));
+    const behind = { x: 5, y: primed.dragon.corner.y + 6 };
+    const open = { x: 5, y: primed.dragon.corner.y + 3 };
+    const withRubble = withChanges(primed, (draft) => {
+      draft.dragon.flame = [behind, open];
+      draft.rubble = [{ x: 5, y: draft.dragon.corner.y + 4 }];
+    });
+    assert.deepEqual(flameCover(withRubble), { burning: [open], covered: [behind] });
+  });
+});
+
+describe("fight stats", () => {
+  test("damage to the dragon is credited to the attacker for that round", () => {
+    const fight = startFight([GUNSLINGER]);
+    const after = resolveAbility(fight, "g", "quick-draw", undefined, SOLID).state;
+    assert.equal(after.stats.g?.damageToDragon, 36);
+    assert.deepEqual(after.stats.g?.damageByRound, [36]);
+  });
+
+  test("damage taken is counted by its source", () => {
+    const fight = placed(startFight([GUNSLINGER]), { g: { x: 5, y: 4 } });
+    const after = endEveryTurn(fight).state;
+    assert.equal(after.stats.g?.damageTaken.bite, FIGHT_SETTINGS.dragon.bite);
+  });
+
+  test("a guard credits the troll with the damage it prevented", () => {
+    const fight = placed(startFight([TROLL, GUNSLINGER]), {
+      t: { x: 3, y: 6 },
+      g: { x: 5, y: 4 },
+    });
+    const guarded = resolveAbility(fight, "t", "guard", "g", SOLID).state;
+    const after = endEveryTurn(guarded).state;
+    const bite = FIGHT_SETTINGS.dragon.bite;
+    assert.equal(after.stats.t?.damagePrevented, bite - Math.round(bite * (1 - 0.6 * 0.8)));
+  });
+
+  test("minigames count crits, fails and the longest crit streak", () => {
+    const fight = startFight([GUNSLINGER]);
+    const results = [PERFECT, PERFECT, FAILED, PERFECT];
+    const after = results.reduce(
+      (state, result) =>
+        resolveAbility(
+          withChanges(state, (draft) => {
+            draft.abilityUsed = false;
+            draft.actionPoints = 4;
+          }),
+          "g",
+          "quick-draw",
+          undefined,
+          result,
+        ).state,
+      fight,
+    );
+    assert.equal(after.stats.g?.minigamesPlayed, 4);
+    assert.equal(after.stats.g?.crits, 3);
+    assert.equal(after.stats.g?.fails, 1);
+    assert.equal(after.stats.g?.bestCritStreak, 2);
+  });
+
+  test("a choke is credited to whoever staggered the dragon", () => {
+    const primed = primedFlame(placed(startFight([GUNSLINGER]), { g: { x: 0, y: 11 } }));
+    const shot = resolveAbility(primed, "g", "called-shot", undefined, SOLID).state;
+    const after = dragonTurn(shot).state;
+    assert.equal(after.stats.g?.chokes, 1);
+  });
+
+  test("phase two records the round it started", () => {
+    const fight = withChanges(startFight([GUNSLINGER]), (draft) => {
+      draft.dragon.health = Math.round(draft.dragon.maxHealth / 2) + 10;
+    });
+    const after = resolveAbility(fight, "g", "quick-draw", undefined, SOLID).state;
+    assert.equal(after.enragedAtRound, 1);
   });
 });

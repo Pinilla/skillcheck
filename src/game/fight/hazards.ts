@@ -2,8 +2,16 @@ import { flameCone, isUnderDragon, sameTile, tilesBetween } from "./board.ts";
 import { damageImp } from "./imps.ts";
 import { impAt, isRubble } from "./occupancy.ts";
 import { FIGHT_SETTINGS } from "./rules.ts";
-import { dragonCenter, hurtFighter, livingFighters, type FightState, type Note } from "./state.ts";
+import {
+  dragonCenter,
+  hurtFighter,
+  livingFighters,
+  type Fighter,
+  type FightState,
+  type Note,
+} from "./state.ts";
 import type { Point } from "../geometry.ts";
+import { statsOf } from "./stats.ts";
 
 const FLAME = FIGHT_SETTINGS.flame;
 const DEBRIS = FIGHT_SETTINGS.debris;
@@ -27,6 +35,10 @@ export function breatheFire(draft: FightState, note: Note): boolean {
   dragon.flame = [];
   if (dragon.staggered) {
     dragon.staggered = false;
+    if (dragon.staggeredBy !== undefined) {
+      statsOf(draft, dragon.staggeredBy).chokes += 1;
+    }
+    dragon.staggeredBy = undefined;
     note("Still staggered, the dragon chokes on its flame.", {
       tone: "gain",
       tile: dragonCenter(dragon),
@@ -40,8 +52,29 @@ export function breatheFire(draft: FightState, note: Note): boolean {
   return true;
 }
 
-export function isShieldedFromFlame(draft: FightState, tile: Point): boolean {
-  return tilesBetween(dragonCenter(draft.dragon), tile).some((between) => isRubble(draft, between));
+export function isShieldedFromFlame(state: FightState, tile: Point): boolean {
+  return tilesBetween(dragonCenter(state.dragon), tile).some((between) => isRubble(state, between));
+}
+
+export type FlameExposure = "burning" | "covered" | "clear";
+
+export function flameExposure(state: FightState, fighter: Fighter): FlameExposure {
+  if (fighter.downed) {
+    return "clear";
+  }
+  const { burning, covered } = flameCover(state);
+  if (burning.some((tile) => sameTile(tile, fighter.tile))) {
+    return "burning";
+  }
+  return covered.some((tile) => sameTile(tile, fighter.tile)) ? "covered" : "clear";
+}
+
+export function flameCover(state: FightState): { burning: Point[]; covered: Point[] } {
+  const flame = state.dragon.flame;
+  return {
+    burning: flame.filter((tile) => !isShieldedFromFlame(state, tile)),
+    covered: flame.filter((tile) => isShieldedFromFlame(state, tile)),
+  };
 }
 
 export function dropDebris(draft: FightState, note: Note) {
@@ -86,7 +119,7 @@ function burnFighters(draft: FightState, flame: readonly Point[], note: Note) {
       return;
     }
     fighter.debuffs.blind = FLAME.blindTurns;
-    hurtFighter(draft, fighter, FLAME.damage, note, (amount) => {
+    hurtFighter(draft, fighter, { base: FLAME.damage, source: "flame" }, note, (amount) => {
       return `The flame burns ${fighter.name} for ${amount}, and the smoke blinds them.`;
     });
   }
@@ -107,7 +140,7 @@ function crashOnto(draft: FightState, tile: Point, note: Note) {
     hurtFighter(
       draft,
       fighter,
-      DEBRIS.damage,
+      { base: DEBRIS.damage, source: "debris" },
       note,
       (amount) => `Debris hits ${fighter.name} for ${amount}.`,
     );

@@ -1,4 +1,4 @@
-import { mirroredThroughCenter } from "../arena.ts";
+import { aimPoint } from "../arena.ts";
 import type { Effects } from "../effects.ts";
 import {
   clampToUnit,
@@ -95,7 +95,6 @@ export function createOperation(
   effects: Effects,
 ): Minigame<OperationState> {
   const layout = operationLayout(settings, seed);
-  const confused = effects.has("confused");
   const progressSlack = Math.max(
     MINIMUM_PROGRESS_SLACK,
     settings.corridorWidth * PROGRESS_SLACK_IN_CORRIDOR_WIDTHS,
@@ -119,7 +118,7 @@ export function createOperation(
       return;
     }
     latestMs = Math.max(latestMs, event.atMs);
-    const position = confused ? mirroredThroughCenter(event.position) : event.position;
+    const position = aimPoint(event.position, effects);
     if (phase === "waiting") {
       needle = position;
       if (event.kind === "press" && isInPad(position, firstPoint(layout.path))) {

@@ -56,9 +56,9 @@ export const ABILITIES: readonly Ability[] = [
     minigame: {
       kind: "typing-line",
       settings: {
-        parCharactersPerSecond: 5,
-        timeLimitFactor: 1.8,
-        typoPenalty: 0.04,
+        parCharactersPerSecond: 9,
+        timeLimitFactor: 1.5,
+        typoPenalty: 0.05,
         readingMs: 2000,
       },
     },
@@ -74,11 +74,11 @@ export const ABILITIES: readonly Ability[] = [
     minigame: {
       kind: "typing-defense",
       settings: {
-        words: 8,
+        words: 12,
         leadInMs: 800,
-        spawnIntervalMs: 700,
-        travelMs: 3200,
-        typoPenalty: 0.02,
+        spawnIntervalMs: 450,
+        travelMs: 2200,
+        typoPenalty: 0.05,
       },
     },
   },
@@ -95,8 +95,8 @@ export const ABILITIES: readonly Ability[] = [
       settings: {
         readyMs: 1200,
         durationMs: 5000,
-        targetCharactersPerSecond: 4.5,
-        typoPenalty: 0.02,
+        targetCharactersPerSecond: 9,
+        typoPenalty: 0.05,
       },
     },
   },
@@ -104,7 +104,8 @@ export const ABILITIES: readonly Ability[] = [
     id: "stitch",
     name: "Stitch",
     classId: "surgeon",
-    description: "A small heal. The path forgives three wall touches.",
+    description:
+      "Heals a little at the start of each of the target's next 3 turns. The path forgives three wall touches.",
     instructions:
       "Click the green pad, then guide the needle to the gold pad without touching the walls.",
     critThreshold: 0.9,
@@ -127,7 +128,8 @@ export const ABILITIES: readonly Ability[] = [
     id: "transplant",
     name: "Transplant",
     classId: "surgeon",
-    description: "A big heal. The path is narrow and the first wall touch fails it.",
+    description:
+      "A big heal. Any healing past full health becomes a shield for the dragon's next turn. The first wall touch fails it.",
     instructions:
       "Click the green pad, then guide the needle to the gold pad. One touch and it's over.",
     critThreshold: 0.9,
@@ -142,8 +144,8 @@ export const ABILITIES: readonly Ability[] = [
         carryRadius: 0,
         allowedTouches: 0,
         touchPenalty: 0,
-        parSpeed: 330,
-        timeLimitFactor: 1.7,
+        parSpeed: 300,
+        timeLimitFactor: 2.1,
       },
     },
   },

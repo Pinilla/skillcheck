@@ -1,6 +1,7 @@
 import { ABILITIES, CLASS_NAMES, type Ability } from "../../game/abilities.ts";
 import { ALL_EFFECTS, type Effect } from "../../game/effects.ts";
 import { abilityBlocker, downedTeammates, reviveRefusal } from "../../game/fight/fight.ts";
+import { flameExposure } from "../../game/fight/hazards.ts";
 import { FIGHT_SETTINGS } from "../../game/fight/rules.ts";
 import { fighterById, type Fighter, type FightState } from "../../game/fight/state.ts";
 import { button, element } from "../dom.ts";
@@ -27,6 +28,8 @@ export type FightPanelOptions = {
   onRevive(downed: Fighter): void;
   onEndTurn(): void;
   onBackToRoom(): void;
+  statsShown: boolean;
+  onShowStats(): void;
 };
 
 const LOG_LINES = 8;
@@ -36,23 +39,25 @@ const DEBUFF_NAMES: Record<Effect, string> = {
   confused: "Confused",
 };
 
-export function renderFightPanel(ui: HTMLElement, options: FightPanelOptions) {
-  ui.replaceChildren(
-    element("aside", { className: "fight-panel" }, [
-      element("h1", { text: headline(options.fight) }),
-      element("p", { className: "turn-line", text: turnLine(options) }),
-      dragonHealth(options.fight),
-      ...warnings(options.fight),
-      element("ul", { className: "party" }, options.fight.fighters.map(fighterRow)),
-      ...controls(options),
-      element("h2", { text: "What happened" }),
-      element(
-        "ol",
-        { className: "fight-log" },
-        options.log.slice(0, LOG_LINES).map((line) => element("li", { text: line })),
-      ),
-    ]),
-  );
+export function fightPanel(options: FightPanelOptions): HTMLElement {
+  return element("aside", { className: "fight-panel" }, [
+    element("h1", { text: headline(options.fight) }),
+    element("p", { className: "turn-line", text: turnLine(options) }),
+    dragonHealth(options.fight),
+    ...warnings(options.fight),
+    element(
+      "ul",
+      { className: "party" },
+      options.fight.fighters.map((fighter) => fighterRow(options.fight, fighter)),
+    ),
+    ...controls(options),
+    element("h2", { text: "What happened" }),
+    element(
+      "ol",
+      { className: "fight-log" },
+      options.log.slice(0, LOG_LINES).map((line) => element("li", { text: line })),
+    ),
+  ]);
 }
 
 function headline(fight: FightState): string {
@@ -93,7 +98,7 @@ function warnings(fight: FightState): HTMLElement[] {
     fight.dragon.flame.length > 0
       ? fight.dragon.staggered
         ? "The dragon drew breath, but it's staggered and will choke."
-        : "Fire next dragon turn on the orange tiles. Get out, or behind rubble."
+        : "Fire next dragon turn on the orange tiles. Get out, or into the dark shadow behind rubble."
       : "",
     fight.debris.length > 0 ? "Debris falls next dragon turn on the cracked tiles." : "",
     fight.imps.length > 0
@@ -105,15 +110,30 @@ function warnings(fight: FightState): HTMLElement[] {
     .map((line) => element("p", { className: "warning", text: line }));
 }
 
-function fighterRow(fighter: Fighter): HTMLElement {
+function fighterRow(fight: FightState, fighter: Fighter): HTMLElement {
   return element("li", { className: fighter.downed ? "fighter downed" : "fighter" }, [
     element("strong", { text: fighter.name }),
     document.createTextNode(
       ` ${CLASS_NAMES[fighter.classId]} ${fighter.health}/${fighter.maxHealth}`,
     ),
     meter(fighter.health / fighter.maxHealth, "meter"),
+    ...flameStatus(fight, fighter),
     element("span", { className: "statuses", text: statuses(fighter) }),
   ]);
+}
+
+function flameStatus(fight: FightState, fighter: Fighter): HTMLElement[] {
+  if (fight.outcome !== undefined || fight.dragon.staggered) {
+    return [];
+  }
+  switch (flameExposure(fight, fighter)) {
+    case "burning":
+      return [element("span", { className: "flame-status burning", text: "In the fire!" })];
+    case "covered":
+      return [element("span", { className: "flame-status covered", text: "Behind cover" })];
+    case "clear":
+      return [];
+  }
 }
 
 function statuses(fighter: Fighter): string {
@@ -126,6 +146,10 @@ function statuses(fighter: Fighter): string {
     ),
     fighter.taunting > 0 ? "Taunting" : "",
     fighter.block > 0 ? `Guarded ${Math.round(fighter.block * 100)}%` : "",
+    fighter.shield > 0 ? `Shield ${fighter.shield}` : "",
+    fighter.mending !== undefined
+      ? `Stitched +${fighter.mending.perTurn} (${fighter.mending.turnsLeft})`
+      : "",
     fighter.boost > 0 ? "Inspired" : "",
   ];
   return shown.filter((status) => status !== "").join(", ");
@@ -140,7 +164,10 @@ function meter(fraction: number, className: string): HTMLElement {
 function controls(options: FightPanelOptions): HTMLElement[] {
   const { fight } = options;
   if (fight.outcome !== undefined) {
-    return [button("Back to the room", options.onBackToRoom)];
+    const showStats = options.statsShown
+      ? []
+      : [button("Show the stats", options.onShowStats, "button secondary")];
+    return [...showStats, button("Back to the room", options.onBackToRoom)];
   }
   if (!options.controlsEnabled) {
     return [];

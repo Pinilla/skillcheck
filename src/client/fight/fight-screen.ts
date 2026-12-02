@@ -15,7 +15,8 @@ import { mountArena, type MountedArena } from "../arena-mount.ts";
 import { showScene } from "../dom.ts";
 import { fixedSeed } from "../page-options.ts";
 import { BOARD_EXTENT, createFightBoard, type FightBoard } from "./fight-board.ts";
-import { renderFightPanel, type TargetChoice, type TargetPicking } from "./fight-panel.ts";
+import { fightPanel, type TargetChoice, type TargetPicking } from "./fight-panel.ts";
+import { renderFightStats } from "./fight-stats.ts";
 
 export type FightScreenHandlers = {
   myId(): string | undefined;
@@ -55,12 +56,14 @@ export function createFightScreen(
   let pauseTimer: ReturnType<typeof setTimeout> | undefined;
   let picking: TargetPicking | undefined;
   let awaitingServer = false;
+  let statsHidden = false;
   const queue: FightEvent[] = [];
   const log: string[] = [];
 
   function receive(fight: FightState, events: readonly FightEvent[]) {
     if (fight.outcome === undefined) {
       dismissed = false;
+      statsHidden = false;
     }
     latest = fight;
     awaitingServer = false;
@@ -124,7 +127,8 @@ export function createFightScreen(
     shown.board.render(fight, { walkable });
     document.body.dataset.fightTurn = enabled ? "mine" : "waiting";
     document.body.dataset.fightOutcome = fight.outcome ?? "";
-    renderFightPanel(ui, {
+    const showingStats = isShowingStats();
+    const panel = fightPanel({
       fight,
       myId,
       controlsEnabled: enabled,
@@ -145,7 +149,27 @@ export function createFightScreen(
         dismissed = true;
         handlers.onBackToRoom();
       },
+      statsShown: showingStats,
+      onShowStats: () => setStatsHidden(false),
     });
+    const stats = showingStats
+      ? [renderFightStats({ fight, onHide: () => setStatsHidden(true) })]
+      : [];
+    ui.replaceChildren(panel, ...stats);
+  }
+
+  function isShowingStats(): boolean {
+    return (
+      !statsHidden &&
+      displayed?.outcome !== undefined &&
+      pauseTimer === undefined &&
+      queue.length === 0
+    );
+  }
+
+  function setStatsHidden(hidden: boolean) {
+    statsHidden = hidden;
+    render();
   }
 
   function chooseAbility(ability: Ability) {

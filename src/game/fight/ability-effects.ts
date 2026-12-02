@@ -5,12 +5,14 @@ import { damageImp } from "./imps.ts";
 import { FIGHT_SETTINGS, type AbilityRule } from "./rules.ts";
 import {
   dragonCenter,
+  healFighter,
   livingFighters,
   noDebuffs,
   type Fighter,
   type FightState,
   type Note,
 } from "./state.ts";
+import { creditDamageDealt, statsOf } from "./stats.ts";
 
 export const DRAGON_TARGET_ID = "dragon";
 
@@ -32,14 +34,17 @@ export function applyEffect(context: EffectContext) {
     case "damage":
       damageEnemy(context, Math.round(effect.base * outcome.power));
       return;
-    case "heal":
-      heal(note, label, ally, Math.round(effect.base * outcome.power));
+    case "mend":
+      mend(context, ally, Math.round(effect.perTurn * outcome.power), effect.turns);
+      return;
+    case "heal-and-shield":
+      healAndShield(context, ally, Math.round(effect.base * outcome.power));
       return;
     case "taunt":
       taunt(context);
       return;
     case "guard":
-      guard(note, label, ally, Math.min(FIGHT_SETTINGS.maxBlock, effect.baseBlock * outcome.power));
+      guard(context, ally, Math.min(FIGHT_SETTINGS.maxBlock, effect.baseBlock * outcome.power));
       return;
     case "inspire":
       inspire(draft, note, label, user, effect.radius, outcome.power);
@@ -51,7 +56,7 @@ export function applyEffect(context: EffectContext) {
       stagger(context);
       return;
     case "cure":
-      cure(note, label, ally);
+      cure(context, ally);
       return;
     case "cleanse":
       cleanse(context, Math.max(1, Math.round(effect.baseRadius * outcome.power)));
@@ -59,13 +64,38 @@ export function applyEffect(context: EffectContext) {
   }
 }
 
-function damageEnemy(context: EffectContext, amount: number) {
-  const { draft, note, label, targetId } = context;
-  const imp = draft.imps.find((candidate) => candidate.id === targetId);
-  if (imp !== undefined) {
-    damageImp(draft, imp, amount, note, `${label} hits an imp for ${amount}.`);
+export function mendAtTurnStart(draft: FightState, fighter: Fighter, note: Note) {
+  const mending = fighter.mending;
+  if (mending === undefined) {
     return;
   }
+  mending.turnsLeft -= 1;
+  if (mending.turnsLeft === 0) {
+    fighter.mending = undefined;
+  }
+  const healed = healFighter(draft, mending.from, fighter, mending.perTurn);
+  statsOf(draft, mending.from).overhealing += mending.perTurn - healed;
+  if (healed === 0) {
+    return;
+  }
+  note(`The stitches heal ${fighter.name} for ${healed}.`, {
+    tone: "gain",
+    tile: fighter.tile,
+    popup: `+${healed}`,
+  });
+}
+
+function damageEnemy(context: EffectContext, amount: number) {
+  const { draft, note, label, targetId, user } = context;
+  const imp = draft.imps.find((candidate) => candidate.id === targetId);
+  if (imp !== undefined) {
+    creditDamageDealt(draft, user.id, "imp", Math.min(amount, imp.health));
+    if (damageImp(draft, imp, amount, note, `${label} hits an imp for ${amount}.`)) {
+      statsOf(draft, user.id).impsKilled += 1;
+    }
+    return;
+  }
+  creditDamageDealt(draft, user.id, "dragon", Math.min(amount, draft.dragon.health));
   damageDragon(draft, note, label, amount);
 }
 
@@ -88,6 +118,7 @@ function damageDragon(draft: FightState, note: Note, label: string, amount: numb
     dragon.health <= dragon.maxHealth * FIGHT_SETTINGS.dragon.phaseTwoAtFraction
   ) {
     dragon.enraged = true;
+    draft.enragedAtRound = draft.round;
     note("The dragon roars and the ceiling starts to crack. Phase two!", {
       tone: "loss",
       tile: dragonCenter(dragon),
@@ -96,22 +127,53 @@ function damageDragon(draft: FightState, note: Note, label: string, amount: numb
   }
 }
 
-function heal(note: Note, label: string, target: Fighter | undefined, amount: number) {
+function mend(
+  { note, label, user }: EffectContext,
+  target: Fighter | undefined,
+  perTurn: number,
+  turns: number,
+) {
   if (target === undefined) {
     return;
   }
-  const healed = Math.min(target.maxHealth - target.health, amount);
-  target.health += healed;
-  note(`${label} heals ${target.name} for ${healed}.`, {
-    tone: "gain",
-    tile: target.tile,
-    popup: `+${healed}`,
-  });
+  target.mending = { perTurn, turnsLeft: turns, from: user.id };
+  note(
+    `${label}. ${target.name} heals ${perTurn} at the start of each of their next ${turns} turns.`,
+    { tone: "gain", tile: target.tile, popup: "Stitched" },
+  );
+}
+
+function healAndShield(
+  { draft, note, label, user }: EffectContext,
+  target: Fighter | undefined,
+  amount: number,
+) {
+  if (target === undefined) {
+    return;
+  }
+  const healed = healFighter(draft, user.id, target, amount);
+  const extra = amount - healed;
+  if (extra === 0) {
+    note(`${label} heals ${target.name} for ${healed}.`, {
+      tone: "gain",
+      tile: target.tile,
+      popup: `+${healed}`,
+    });
+    return;
+  }
+  target.shield = Math.max(target.shield, extra);
+  target.shieldFrom = user.id;
+  statsOf(draft, user.id).shielding += extra;
+  note(
+    `${label} heals ${target.name} for ${healed}, and the rest becomes a ${extra} point shield until the dragon's turn ends.`,
+    { tone: "gain", tile: target.tile, popup: `Shield ${extra}` },
+  );
 }
 
 function taunt({ draft, note, user, outcome, label }: EffectContext) {
   const crit = outcome.tier === "crit";
   user.taunting = crit ? 2 : 1;
+  statsOf(draft, user.id).taunts += 1;
   note(`${label}. The dragon will go for ${user.name}${crit ? " for two rounds" : ""}.`, {
     tone: "gain",
     tile: dragonCenter(draft.dragon),
@@ -119,11 +181,12 @@ function taunt({ draft, note, user, outcome, label }: EffectContext) {
   });
 }
 
-function guard(note: Note, label: string, target: Fighter | undefined, block: number) {
+function guard({ note, label, user }: EffectContext, target: Fighter | undefined, block: number) {
   if (target === undefined) {
     return;
   }
   target.block = block;
+  target.guardedBy = user.id;
   note(`${label}. ${target.name} takes ${percent(block)}% less damage next dragon turn.`, {
     tone: "gain",
     tile: target.tile,
@@ -145,6 +208,7 @@ function inspire(
   for (const listener of listeners) {
     listener.boost = power;
   }
+  statsOf(draft, user.id).inspired += listeners.length;
   if (listeners.length === 0) {
     note(`${label}, but nobody is close enough to hear it.`, { tile: user.tile });
     return;
@@ -157,8 +221,9 @@ function inspire(
   });
 }
 
-function weaken({ draft, note, label }: EffectContext, weakening: number) {
+function weaken({ draft, note, label, user }: EffectContext, weakening: number) {
   draft.dragon.weakening = weakening;
+  draft.dragon.weakenedBy = user.id;
   note(`${label}. The dragon's next attacks deal ${percent(weakening)}% less.`, {
     tone: "gain",
     tile: dragonCenter(draft.dragon),
@@ -166,8 +231,9 @@ function weaken({ draft, note, label }: EffectContext, weakening: number) {
   });
 }
 
-function stagger({ draft, note, label }: EffectContext) {
+function stagger({ draft, note, label, user }: EffectContext) {
   draft.dragon.staggered = true;
+  draft.dragon.staggeredBy = user.id;
   note(`${label}. The dragon reels and will choke on its next flame.`, {
     tone: "gain",
     tile: dragonCenter(draft.dragon),
@@ -175,11 +241,13 @@ function stagger({ draft, note, label }: EffectContext) {
   });
 }
 
-function cure(note: Note, label: string, target: Fighter | undefined) {
+function cure({ draft, note, label, user }: EffectContext, target: Fighter | undefined) {
   if (target === undefined) {
     return;
   }
+  const removed = ALL_EFFECTS.filter((effect) => target.debuffs[effect] > 0).length;
   target.debuffs = noDebuffs();
+  statsOf(draft, user.id).cures += removed;
   note(`${label} pulls every debuff out of ${target.name}.`, {
     tone: "gain",
     tile: target.tile,
@@ -192,6 +260,7 @@ function cleanse({ draft, note, label, user }: EffectContext, radius: number) {
     (fighter) => tileDistance(fighter.tile, user.tile) <= radius,
   );
   const cleansed = reached.filter((fighter) => removeLongestDebuff(fighter));
+  statsOf(draft, user.id).cleanses += cleansed.length;
   const names = cleansed.map((fighter) => fighter.name).join(", ");
   note(
     cleansed.length === 0

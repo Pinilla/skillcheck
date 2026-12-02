@@ -1,3 +1,4 @@
+import { aimPoint } from "../arena.ts";
 import type { Effects } from "../effects.ts";
 import type { Point } from "../geometry.ts";
 import { createRandom } from "../random.ts";
@@ -13,7 +14,6 @@ import {
   type ScoringEvent,
 } from "./minigame.ts";
 import {
-  aimPoint,
   randomTargetPosition,
   ringHit,
   ringText,

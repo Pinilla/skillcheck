@@ -6,7 +6,8 @@ export type AbilityTarget = "dragon" | "enemy" | "ally" | "teammate" | "nobody";
 
 export type AbilityEffect =
   | { kind: "damage"; base: number }
-  | { kind: "heal"; base: number }
+  | { kind: "mend"; perTurn: number; turns: number }
+  | { kind: "heal-and-shield"; base: number }
   | { kind: "taunt" }
   | { kind: "guard"; baseBlock: number }
   | { kind: "inspire"; radius: number }
@@ -24,6 +25,7 @@ export type AbilityRule = {
 export const FIGHT_SETTINGS = {
   actionPoints: 4,
   abilityCost: 2,
+  critRefund: 1,
   maxHealth: { troll: 160, surgeon: 100, gunslinger: 100, bard: 100 } satisfies Record<
     ClassId,
     number
@@ -84,8 +86,8 @@ export const ABILITY_RULES: Record<string, AbilityRule> = {
   taunt: { target: "dragon", range: 5, effect: { kind: "taunt" } },
   guard: { target: "teammate", range: 3, effect: { kind: "guard", baseBlock: 0.6 } },
   smash: { target: "enemy", range: 1, effect: { kind: "damage", base: 60 } },
-  stitch: { target: "ally", range: 3, effect: { kind: "heal", base: 30 } },
-  transplant: { target: "ally", range: 2, effect: { kind: "heal", base: 65 } },
+  stitch: { target: "ally", range: 3, effect: { kind: "mend", perTurn: 15, turns: 3 } },
+  transplant: { target: "ally", range: 2, effect: { kind: "heal-and-shield", base: 65 } },
   extract: { target: "ally", range: 2, effect: { kind: "cure" } },
   "quick-draw": { target: "enemy", range: 8, effect: { kind: "damage", base: 45 } },
   "fan-the-hammer": { target: "enemy", range: 5, effect: { kind: "damage", base: 65 } },

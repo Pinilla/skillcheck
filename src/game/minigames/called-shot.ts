@@ -13,7 +13,8 @@ import {
   type MinigameResult,
   type ScoringEvent,
 } from "./minigame.ts";
-import { aimPoint, ringHit, ringText, ringTone, type TargetRing } from "./targets.ts";
+import { aimPoint } from "../arena.ts";
+import { ringHit, ringText, ringTone, type TargetRing } from "./targets.ts";
 
 export type CalledShotSettings = {
   weakSpotRadius: number;

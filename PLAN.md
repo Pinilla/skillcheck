@@ -131,6 +131,22 @@ These are Claude's numbers and can change after playtests.
 - Revives. A fighter standing next to a downed teammate can spend 2 points and their turn's minigame on a revive. It runs the two-player heartbeat relay, so the downed player has to be online. Success brings them back with 40% of their health times the outcome's power. Each fighter can be revived once per fight, and a failed revive doesn't use that up.
 - Any player in the room can start the fight, and everyone in the room joins it. If a fighter is offline when their turn comes, their turn is skipped. Someone who leaves the room is out of the fight.
 
+### Changes after the first playtest (2026-12-01)
+
+The owner played milestone 6 and asked for these. They replace the matching rules above.
+
+- A fighter who reaches 0 action points ends their turn on their own.
+- A crit gives back 1 action point, on top of the 1.5 times power.
+- Stitch is a heal over time. The target heals 15 times the outcome's power at the start of each of their next 3 turns. Casting it again restarts it.
+- Transplant still heals 65 times the power. Any healing past full health becomes a shield that soaks up damage until the dragon's turn ends. Its time limit is 2.1 times par, up from 1.7, at a par speed of 300 pixels a second, down from 330.
+- Guard's block and the shield now also cover imp scratches. Dirge's weakening still only affects the dragon.
+- The board shows tiles that rubble shields from the flame as a dark shadow, not orange. Each fighter in the cone gets an "In the fire!" or "Behind cover" tag in the party list and a badge on their token.
+- Confused flips the mouse top to bottom for the gunslinger and surgeon games, instead of left to right or through the center.
+- The troll's typing games never count a space as a typo when a space isn't the next character.
+- The troll's games give full marks at about 110 words a minute: Taunt's par is 9 characters a second with a time limit of 1.5 times par, Smash's target is 9 characters a second, and Guard sends 12 words, one every 0.45 seconds, each crossing in 2.2 seconds. A typo costs 5 points in all three. The owner's rule is that no minigame should be easy to max out without practice, and the gunslinger's games are the reference for that.
+- The class colours are troll green, surgeon blue, gunslinger orange and bard purple, chosen so colourblind players can tell them apart in charts.
+- After a fight, a stats screen shows an award for each player, damage per round as a line chart with phase two marked, bars for damage dealt, healing and shields, damage taken and damage prevented, and a table of every stat. Damage prevented credits whoever guarded, weakened or shielded.
+
 ### Status effects that distort minigames
 
 Negative effects change how the minigame plays, not only the numbers. An effect may hit each class differently.
@@ -234,4 +250,4 @@ Each milestone ends with something the owner can play. Claude stops after every 
 - Melee movement. The ideas under "Melee movement" in part 1 apply to a future melee damage class.
 - Letting the party choose who goes next in the player phase, so players can set up combos. The owner is thinking about it.
 - Whether the dragon scales with party size, and whether two players may pick the same class.
-- Revive. The reviver taps along while the downed player's taps keep playing. The other version would play all the taps first, then have the reviver repeat the tempo with no guide. Default: tap along.
+- Revive. The owner doesn't like the heartbeat relay: it isn't clear what's happening and it doesn't work well. A redesign is on hold at the owner's request. Options raised on 2026-12-01: a solo CPR lane like the bard's songs, the relay shown as visible notes, or the defibrillator over voice from "Ideas for later". Until then the relay stays as built.

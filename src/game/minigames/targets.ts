@@ -1,5 +1,3 @@
-import { mirroredHorizontally } from "../arena.ts";
-import type { Effects } from "../effects.ts";
 import { distanceBetween, type Point } from "../geometry.ts";
 import type { Random } from "../random.ts";
 
@@ -12,10 +10,6 @@ export function randomTargetPosition(random: Random, area: TargetArea): Point {
     x: random.between(area.left, area.right),
     y: random.between(area.top, area.bottom),
   };
-}
-
-export function aimPoint(position: Point, effects: Effects): Point {
-  return effects.has("confused") ? mirroredHorizontally(position) : position;
 }
 
 export type TargetRing = {
