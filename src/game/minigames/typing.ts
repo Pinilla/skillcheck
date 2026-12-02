@@ -7,6 +7,10 @@ export function sameLetter(typed: string, expected: string | undefined): boolean
   return expected !== undefined && typed.toLowerCase() === expected.toLowerCase();
 }
 
+export function isStraySpace(key: string, expected: string | undefined): boolean {
+  return key === " " && expected !== " ";
+}
+
 export function isTypedCharacter(key: string): boolean {
   return key.length === 1;
 }

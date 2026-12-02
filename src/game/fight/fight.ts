@@ -2,8 +2,8 @@ import { REVIVE, abilityById, type Ability, type ClassId } from "../abilities.ts
 import type { Effect } from "../effects.ts";
 import type { Point } from "../geometry.ts";
 import type { MinigameResult } from "../minigames/minigame.ts";
-import { judge } from "../outcome.ts";
-import { applyEffect, DRAGON_TARGET_ID } from "./ability-effects.ts";
+import { judge, type Outcome } from "../outcome.ts";
+import { applyEffect, DRAGON_TARGET_ID, mendAtTurnStart } from "./ability-effects.ts";
 import { distanceToDragon, tileDistance, tileKey, walkingCosts } from "./board.ts";
 import { runEnemyPhase } from "./dragon-turn.ts";
 import { isStandable } from "./occupancy.ts";
@@ -22,6 +22,7 @@ import {
   type FightUpdate,
   type Note,
 } from "./state.ts";
+import { creditMinigame, emptyStats, statsOf } from "./stats.ts";
 
 export { DRAGON_TARGET_ID };
 
@@ -52,8 +53,10 @@ export function startFight(members: readonly FightMember[]): FightState {
       health: dragon.health,
       maxHealth: dragon.health,
       weakening: 0,
+      weakenedBy: undefined,
       flame: [],
       staggered: false,
+      staggeredBy: undefined,
       turnsTaken: 0,
       enraged: false,
     },
@@ -62,6 +65,8 @@ export function startFight(members: readonly FightMember[]): FightState {
     rubble: [],
     debris: [],
     outcome: undefined,
+    stats: Object.fromEntries(fighters.map((fighter) => [fighter.id, emptyStats()])),
+    enragedAtRound: undefined,
   };
 }
 
@@ -91,6 +96,7 @@ export function moveFighter(
     walker.tile = to;
     draft.actionPoints -= cost;
     note(`${walker.name} moves.`, { tile: to, brief: true });
+    endTurnIfSpent(draft, walker, note);
   });
 }
 
@@ -196,12 +202,15 @@ export function resolveAbility(
     }
     spendAbility(draft, user);
     const outcome = judge(result, ability.critThreshold);
+    creditMinigame(draft, user.id, outcome.tier, result.score);
     if (outcome.tier === "failed") {
       noteFailure(note, user, ability.name);
+      endTurnIfSpent(draft, user, note);
       return;
     }
     const label = `${user.name}'s ${ability.name}${outcome.tier === "crit" ? " crits" : ""}`;
     applyEffect({ draft, note, user, rule, outcome, label, targetId });
+    afterOutcome(draft, user, outcome, note);
   });
 }
 
@@ -242,10 +251,13 @@ export function resolveRevive(
     const downed = requireFighter(draft, downedId);
     spendAbility(draft, reviver);
     const outcome = judge(result, REVIVE.critThreshold);
+    creditMinigame(draft, reviver.id, outcome.tier, result.score);
     if (outcome.tier === "failed") {
       noteFailure(note, reviver, REVIVE.name);
+      endTurnIfSpent(draft, reviver, note);
       return;
     }
+    statsOf(draft, reviver.id).revives += 1;
     const fraction = FIGHT_SETTINGS.revive.baseHealthFraction * outcome.power;
     downed.downed = false;
     downed.revived = true;
@@ -258,6 +270,7 @@ export function resolveRevive(
       tile: downed.tile,
       popup: "Revived!",
     });
+    afterOutcome(draft, reviver, outcome, note);
   });
 }
 
@@ -295,6 +308,10 @@ function newFighter(member: FightMember, index: number): Fighter {
     downed: false,
     taunting: 0,
     block: 0,
+    guardedBy: undefined,
+    shield: 0,
+    shieldFrom: undefined,
+    mending: undefined,
     boost: 0,
     debuffs: noDebuffs(),
     revived: false,
@@ -319,6 +336,26 @@ function spendAbility(draft: FightState, user: Fighter) {
 
 function noteFailure(note: Note, user: Fighter, actionName: string) {
   note(`${user.name}'s ${actionName} fails.`, { tone: "loss", tile: user.tile, popup: "Failed" });
+}
+
+function afterOutcome(draft: FightState, user: Fighter, outcome: Outcome, note: Note) {
+  if (outcome.tier === "crit" && draft.outcome === undefined) {
+    draft.actionPoints += FIGHT_SETTINGS.critRefund;
+    note(`Crit! ${user.name} gets ${FIGHT_SETTINGS.critRefund} action point back.`, {
+      tone: "gain",
+      tile: user.tile,
+      popup: `+${FIGHT_SETTINGS.critRefund} point`,
+    });
+  }
+  endTurnIfSpent(draft, user, note);
+}
+
+function endTurnIfSpent(draft: FightState, user: Fighter, note: Note) {
+  if (draft.outcome !== undefined || draft.activeId !== user.id || draft.actionPoints > 0) {
+    return;
+  }
+  note(`${user.name} is out of action points.`, { tile: user.tile, brief: true });
+  passTurn(draft, user.id, note);
 }
 
 function turnRefusal(state: FightState, playerId: string): string | undefined {
@@ -434,6 +471,7 @@ function beginTurn(draft: FightState, fighter: Fighter, note: Note) {
   draft.actionPoints = FIGHT_SETTINGS.actionPoints;
   draft.abilityUsed = false;
   note(`Round ${draft.round}: ${fighter.name}'s turn.`, { tile: fighter.tile });
+  mendAtTurnStart(draft, fighter, note);
 }
 
 function requireFighter(state: FightState, playerId: string): Fighter {

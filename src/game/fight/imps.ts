@@ -3,7 +3,7 @@ import { tileDistance, tileKey, walkingCosts } from "./board.ts";
 import { isStandable, nearestStandable } from "./occupancy.ts";
 import { FIGHT_SETTINGS } from "./rules.ts";
 import {
-  knockOut,
+  hurtFighter,
   livingFighters,
   type Fighter,
   type FightState,
@@ -51,13 +51,21 @@ export function impsAct(draft: FightState, note: Note) {
   }
 }
 
-export function damageImp(draft: FightState, imp: Imp, amount: number, note: Note, text: string) {
+export function damageImp(
+  draft: FightState,
+  imp: Imp,
+  amount: number,
+  note: Note,
+  text: string,
+): boolean {
   imp.health = Math.max(0, imp.health - amount);
   note(text, { tone: "gain", tile: imp.tile, popup: `-${amount}` });
-  if (imp.health === 0) {
-    draft.imps = draft.imps.filter((other) => other !== imp);
-    note("The imp pops in a puff of smoke.", { tone: "gain", tile: imp.tile, popup: "Poof" });
+  if (imp.health > 0) {
+    return false;
   }
+  draft.imps = draft.imps.filter((other) => other !== imp);
+  note("The imp pops in a puff of smoke.", { tone: "gain", tile: imp.tile, popup: "Poof" });
+  return true;
 }
 
 function newImp(draft: FightState, tile: Point): Imp {
@@ -101,13 +109,7 @@ function bestTileToward(draft: FightState, imp: Imp, target: Point): Point {
 
 function hex(draft: FightState, prey: Fighter, note: Note) {
   prey.debuffs.confused = IMPS.confusedTurns;
-  prey.health = Math.max(0, prey.health - IMPS.scratch);
-  note(`An imp scratches ${prey.name} for ${IMPS.scratch} and casts confused.`, {
-    tone: "loss",
-    tile: prey.tile,
-    popup: "Confused",
+  hurtFighter(draft, prey, { base: IMPS.scratch, source: "imps" }, note, (amount) => {
+    return `An imp scratches ${prey.name} for ${amount} and casts confused.`;
   });
-  if (prey.health === 0) {
-    knockOut(draft, prey, note);
-  }
 }

@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { abilityById } from "../../src/game/abilities.ts";
-import { ARENA, mirroredThroughCenter } from "../../src/game/arena.ts";
+import { ARENA, mirroredVertically } from "../../src/game/arena.ts";
 import { NO_EFFECTS, type Effects } from "../../src/game/effects.ts";
 import { distanceBetween, type Point } from "../../src/game/geometry.ts";
 import { corridorClearance, narrowestFold } from "../../src/game/minigames/operation-path.ts";
@@ -378,12 +378,12 @@ describe("operation", () => {
     assert.equal(game.result(), undefined);
   });
 
-  test("confused mirrors the needle through the arena center", () => {
+  test("confused flips the needle top to bottom", () => {
     const { game, path, start } = startOperation(STITCH, new Set(["confused"]));
-    press(game, mirroredThroughCenter(start), 0);
+    press(game, mirroredVertically(start), 0);
     assert.equal(game.state().phase, "operating");
     assert.deepEqual(game.state().needle, start);
-    traceRestOfPath(game, path.map(mirroredThroughCenter), 1, 0, 50);
+    traceRestOfPath(game, path.map(mirroredVertically), 1, 0, 50);
     assert.equal(game.result()?.failed, false);
   });
 });

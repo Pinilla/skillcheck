@@ -1,3 +1,4 @@
+import { aimPoint } from "../arena.ts";
 import type { Effects } from "../effects.ts";
 import { distanceBetween, type Point } from "../geometry.ts";
 import { createRandom } from "../random.ts";
@@ -11,14 +12,7 @@ import {
   type MinigameResult,
   type ScoringEvent,
 } from "./minigame.ts";
-import {
-  WHOLE_RANGE,
-  aimPoint,
-  randomTargetPosition,
-  ringHit,
-  ringText,
-  ringTone,
-} from "./targets.ts";
+import { WHOLE_RANGE, randomTargetPosition, ringHit, ringText, ringTone } from "./targets.ts";
 
 export type FanTheHammerSettings = {
   targets: number;

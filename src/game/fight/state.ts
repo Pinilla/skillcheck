@@ -3,6 +3,7 @@ import { ALL_EFFECTS, type Effect } from "../effects.ts";
 import type { Point } from "../geometry.ts";
 import type { ScoringTone } from "../minigames/minigame.ts";
 import type { Facing } from "./board.ts";
+import { creditPrevention, statsOf, type DamageSource, type FighterStats } from "./stats.ts";
 
 export type Fighter = {
   id: string;
@@ -14,9 +15,19 @@ export type Fighter = {
   downed: boolean;
   taunting: number;
   block: number;
+  guardedBy: string | undefined;
+  shield: number;
+  shieldFrom: string | undefined;
+  mending: Mending | undefined;
   boost: number;
   debuffs: Record<Effect, number>;
   revived: boolean;
+};
+
+export type Mending = {
+  perTurn: number;
+  turnsLeft: number;
+  from: string;
 };
 
 export type Imp = {
@@ -32,8 +43,10 @@ export type DragonState = {
   health: number;
   maxHealth: number;
   weakening: number;
+  weakenedBy: string | undefined;
   flame: Point[];
   staggered: boolean;
+  staggeredBy: string | undefined;
   turnsTaken: number;
   enraged: boolean;
 };
@@ -52,6 +65,13 @@ export type FightState = {
   rubble: Point[];
   debris: Point[];
   outcome: FightOutcome | undefined;
+  stats: Record<string, FighterStats>;
+  enragedAtRound: number | undefined;
+};
+
+export type Harm = {
+  base: number;
+  source: DamageSource;
 };
 
 export type FightEvent = {
@@ -122,9 +142,11 @@ export function knockOut(draft: FightState, fighter: Fighter, note: Note) {
   fighter.health = 0;
   fighter.downed = true;
   fighter.taunting = 0;
-  fighter.block = 0;
   fighter.boost = 0;
   fighter.debuffs = noDebuffs();
+  fighter.mending = undefined;
+  dropProtection(fighter);
+  statsOf(draft, fighter.id).timesDowned += 1;
   note(`${fighter.name} is down!`, { tone: "loss", tile: fighter.tile, popup: "DOWN" });
   if (livingFighters(draft).length === 0) {
     draft.outcome = "lost";
@@ -136,14 +158,48 @@ export function knockOut(draft: FightState, fighter: Fighter, note: Note) {
 export function hurtFighter(
   draft: FightState,
   fighter: Fighter,
-  base: number,
+  harm: Harm,
   note: Note,
   describe: (amount: number) => string,
 ) {
-  const amount = Math.round(base * (1 - draft.dragon.weakening) * (1 - fighter.block));
+  const weakening = harm.source === "imps" ? 0 : draft.dragon.weakening;
+  const afterWeakening = harm.base * (1 - weakening);
+  const afterBlock = Math.round(afterWeakening * (1 - fighter.block));
+  const absorbed = Math.min(fighter.shield, afterBlock);
+  const amount = afterBlock - absorbed;
+  fighter.shield -= absorbed;
+  creditPrevention(
+    draft,
+    weakening > 0 ? draft.dragon.weakenedBy : undefined,
+    harm.base - afterWeakening,
+  );
+  creditPrevention(draft, fighter.guardedBy, afterWeakening - afterBlock);
+  creditPrevention(draft, fighter.shieldFrom, absorbed);
   fighter.health = Math.max(0, fighter.health - amount);
-  note(describe(amount), { tone: "loss", tile: fighter.tile, popup: `-${amount}` });
+  statsOf(draft, fighter.id).damageTaken[harm.source] += amount;
+  const soaked = absorbed > 0 ? ` The shield soaks up ${absorbed}.` : "";
+  note(`${describe(amount)}${soaked}`, { tone: "loss", tile: fighter.tile, popup: `-${amount}` });
   if (fighter.health === 0) {
     knockOut(draft, fighter, note);
   }
+}
+
+export function dropProtection(fighter: Fighter) {
+  fighter.block = 0;
+  fighter.guardedBy = undefined;
+  fighter.shield = 0;
+  fighter.shieldFrom = undefined;
+}
+
+export function healFighter(
+  draft: FightState,
+  healerId: string,
+  target: Fighter,
+  amount: number,
+): number {
+  const healed = Math.min(target.maxHealth - target.health, amount);
+  target.health += healed;
+  const stats = statsOf(draft, healerId);
+  stats.healing += healed;
+  return healed;
 }

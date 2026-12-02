@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { ABILITIES, abilityById, type AbilityMinigame } from "../../src/game/abilities.ts";
-import { mirroredThroughCenter } from "../../src/game/arena.ts";
+import { mirroredVertically } from "../../src/game/arena.ts";
 import { NO_EFFECTS } from "../../src/game/effects.ts";
 import type { Point } from "../../src/game/geometry.ts";
 import { operationLayout } from "../../src/game/minigames/operation.ts";
@@ -111,11 +111,11 @@ test("cutting straight across the transplant path fails it", async ({ page }) =>
   await expectResult(page, "FAILED", "Touched the wall.");
 });
 
-test("with confused on, the surgeon's needle moves mirrored", async ({ page }) => {
+test("with confused on, the surgeon's needle moves upside down", async ({ page }) => {
   await openPracticeMenu(page);
   await page.getByLabel(/Confused/).check();
   await pickAbility(page, "Stitch");
-  await traceOperationPath(page, operationPath("stitch").map(mirroredThroughCenter));
+  await traceOperationPath(page, operationPath("stitch").map(mirroredVertically));
   await expectResult(page, LANDED, /no wall touches/);
 });
 

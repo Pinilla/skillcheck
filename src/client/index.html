@@ -317,6 +317,22 @@
         color: var(--accent);
         min-height: 13px;
       }
+      .party .flame-status {
+        display: inline-block;
+        margin-top: 3px;
+        padding: 0 6px;
+        border-radius: 4px;
+        font-size: 11px;
+        font-weight: bold;
+      }
+      .party .flame-status.burning {
+        background: #ff7a1a;
+        color: var(--background);
+      }
+      .party .flame-status.covered {
+        border: 1px solid #9fd4f5;
+        color: #9fd4f5;
+      }
       .fight-panel .warning {
         color: var(--accent);
         font-size: 13px;
@@ -329,6 +345,203 @@
       }
       .fight-log li:first-child {
         color: var(--text);
+      }
+      #ui > .fight-stats {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 320px;
+        bottom: 0;
+        overflow-y: auto;
+        box-sizing: border-box;
+        padding: 20px 24px 40px;
+        background: var(--background);
+      }
+      .fight-stats .stats-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .fight-stats h1 {
+        margin: 0;
+        font-size: 26px;
+      }
+      .fight-stats h2 {
+        margin: 0 0 10px;
+        font-size: 14px;
+        color: var(--accent);
+      }
+      .chart-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 18px;
+        list-style: none;
+        margin: 12px 0;
+        padding: 0;
+        font-size: 13px;
+      }
+      .chart-legend li {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .legend-swatch {
+        width: 14px;
+        height: 3px;
+        border-radius: 2px;
+      }
+      .award-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      .award-card {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 10px 12px;
+        background: var(--panel);
+        border-radius: 6px;
+        border-top: 4px solid var(--panel-edge);
+      }
+      .award-card .award-name {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .award-card strong {
+        font-size: 16px;
+      }
+      .award-card .award-detail {
+        font-size: 12px;
+      }
+      .chart-card {
+        position: relative;
+        margin-bottom: 14px;
+        padding: 14px 16px;
+        background: var(--panel);
+        border-radius: 6px;
+      }
+      .stats-bars {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 0 14px;
+      }
+      .line-chart {
+        display: block;
+        width: 100%;
+        height: auto;
+        font-size: 11px;
+      }
+      .line-chart .grid line {
+        stroke: var(--panel-edge);
+        stroke-width: 1;
+      }
+      .line-chart text {
+        fill: var(--muted);
+      }
+      .line-chart .end-label {
+        fill: var(--text);
+      }
+      .line-chart .series-line {
+        fill: none;
+        stroke-width: 2;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+      }
+      .line-chart .phase-marker {
+        stroke: var(--bad);
+        stroke-width: 1;
+        stroke-dasharray: 4 4;
+      }
+      .line-chart .phase-label {
+        fill: var(--bad);
+      }
+      .line-chart .hover-layer {
+        fill: transparent;
+      }
+      .line-chart .crosshair-line {
+        stroke: var(--muted);
+        stroke-width: 1;
+      }
+      .line-chart .crosshair-dot {
+        stroke: var(--panel);
+        stroke-width: 2;
+      }
+      .bar-row {
+        display: grid;
+        grid-template-columns: 70px 1fr 48px;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 0;
+        font-size: 12px;
+        outline: none;
+      }
+      .bar-row:hover .bar-track,
+      .bar-row:focus .bar-track {
+        background: var(--panel-edge);
+      }
+      .bar-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .bar-track {
+        height: 12px;
+        border-radius: 2px;
+      }
+      .bar-fill {
+        height: 100%;
+        border-radius: 0 4px 4px 0;
+      }
+      .bar-value {
+        text-align: right;
+      }
+      .chart-tooltip {
+        display: none;
+        position: absolute;
+        z-index: 2;
+        min-width: 120px;
+        padding: 8px 10px;
+        background: var(--background);
+        border: 1px solid var(--panel-edge);
+        border-radius: 6px;
+        font-size: 12px;
+        pointer-events: none;
+      }
+      .tooltip-title {
+        margin-bottom: 4px;
+        color: var(--muted);
+      }
+      .tooltip-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .tooltip-key {
+        width: 12px;
+        height: 2px;
+      }
+      .tooltip-detail {
+        margin-top: 4px;
+        color: var(--muted);
+      }
+      .stats-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+      .stats-table th,
+      .stats-table td {
+        padding: 4px 8px;
+        text-align: right;
+        border-bottom: 1px solid var(--panel-edge);
+      }
+      .stats-table tbody th {
+        text-align: left;
+        font-weight: normal;
+        color: var(--muted);
       }
       .fight-starter {
         margin: 12px 0 4px;

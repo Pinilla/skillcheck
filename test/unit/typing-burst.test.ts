@@ -40,6 +40,16 @@ describe("smash", () => {
     assert.equal(game.state().phase, "ready");
   });
 
+  test("a space between words is ignored, not a typo", () => {
+    const game = startSmash();
+    typeCharacters(game, LAYOUT.words.slice(0, 3).join(" "), SMASH_STARTS_MS + 10);
+    assert.equal(game.state().wordIndex, 3);
+    assert.deepEqual(
+      game.state().events.map((event) => event.tone),
+      ["gain", "gain", "gain"],
+    );
+  });
+
   test("finishing a word logs its share of efficiency", () => {
     const game = startSmash();
     const word = LAYOUT.words[0] ?? "";

@@ -15,6 +15,7 @@ import {
 } from "./minigame.ts";
 import {
   TYPING_FEEDBACK_POINT,
+  isStraySpace,
   isTypedCharacter,
   pickOne,
   sameLetter,
@@ -95,6 +96,9 @@ export function createTypingLine(
   }
 
   function typeKey(key: string, atMs: number) {
+    if (isStraySpace(key, layout.text[typedCount])) {
+      return;
+    }
     if (sameLetter(key, layout.text[typedCount])) {
       typedCount += 1;
       if (typedCount === layout.text.length) {

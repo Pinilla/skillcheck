@@ -13,6 +13,7 @@ import {
 } from "./minigame.ts";
 import {
   TYPING_FEEDBACK_POINT,
+  isStraySpace,
   isTypedCharacter,
   sameLetter,
   scrambledWord,
@@ -96,6 +97,9 @@ export function createTypingBurst(
 
   function typeKey(key: string, atMs: number) {
     const word = currentWord();
+    if (isStraySpace(key, word[typedInWord])) {
+      return;
+    }
     if (!sameLetter(key, word[typedInWord])) {
       typos += 1;
       lastTypoAtMs = atMs;

@@ -45,21 +45,31 @@ describe("guard", () => {
     const game = startGuard();
     LAYOUT.words.forEach((_, index) => typeWord(game, wordText(index), spawnTime(index) + 50));
     assert.equal(game.result()?.score, 1);
-    assert.match(game.result()?.summary ?? "", /^Blocked 8 of 8 words/);
+    assert.match(game.result()?.summary ?? "", /^Blocked 12 of 12 words/);
   });
 
   test("a word that reaches the ally gets through and costs efficiency", () => {
     const game = startGuard();
     game.advanceTo(spawnTime(0) + SETTINGS.travelMs);
     assert.equal(game.state().words[0]?.status, "through");
-    assert.equal(game.state().efficiency, 88);
-    assert.ok(game.state().events.some((event) => event.text === "-13 Got through"));
+    assert.equal(game.state().efficiency, 92);
+    assert.ok(game.state().events.some((event) => event.text === "-8 Got through"));
+  });
+
+  test("a space after a word is ignored, not a typo", () => {
+    const game = startGuard();
+    typeWord(game, `${wordText(0)} `, spawnTime(0) + 50);
+    game.input({ kind: "key", atMs: spawnTime(0) + 400, key: " " });
+    assert.deepEqual(
+      game.state().events.map((event) => event.tone),
+      ["gain"],
+    );
   });
 
   test("a letter that starts no flying word is a typo", () => {
     const game = startGuard();
     game.input({ kind: "key", atMs: spawnTime(0) + 50, key: "#" });
-    assert.equal(game.state().events[0]?.text, "-2 Typo");
+    assert.equal(game.state().events[0]?.text, "-5 Typo");
     assert.equal(game.state().lockedIndex, undefined);
   });
 

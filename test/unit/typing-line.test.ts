@@ -68,7 +68,14 @@ describe("taunt", () => {
     game.input({ kind: "key", atMs: START_MS + 100, key: "#" });
     typeText(game, LAYOUT.text, START_MS + 150, 50);
     assert.equal(game.result()?.score, 1 - SETTINGS.typoPenalty);
-    assert.equal(game.state().events[0]?.text, "-4 Typo");
+    assert.equal(game.state().events[0]?.text, "-5 Typo");
+  });
+
+  test("a space where a letter is due is ignored, not a typo", () => {
+    const game = startTaunt();
+    typeText(game, ` ${LAYOUT.text.replace(" ", "  ")}`, START_MS + 100, 50);
+    assert.equal(game.result()?.score, 1);
+    assert.equal(game.state().typos, 0);
   });
 
   test("the clock starts on the first key press", () => {
