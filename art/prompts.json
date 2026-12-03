@@ -1,0 +1,47 @@
+{
+  "style": "pixel, pixel art game sprite, seen from slightly above, three quarter top-down view, bold outline, limited palette, centered, single subject, plain flat white background",
+  "negative": "3d render, photo, realistic, blurry, soft shading, gradient background, scenery, text, watermark, signature, multiple characters, cropped, frame, border",
+  "subjects": [
+    {
+      "name": "dragon",
+      "prompt": "a huge green dragon seen from above, wings folded, long tail curled, horned head, scales, menacing",
+      "count": 8
+    },
+    {
+      "name": "troll",
+      "prompt": "a hulking green-skinned troll warrior holding a big wooden club, leather armor, tusks",
+      "count": 8
+    },
+    {
+      "name": "surgeon",
+      "prompt": "a field surgeon in blue scrubs and a surgical mask, holding a scalpel, medical bag on the belt",
+      "count": 8
+    },
+    {
+      "name": "gunslinger",
+      "prompt": "a gunslinger in an orange-brown duster coat and a cowboy hat, holding a revolver",
+      "count": 8
+    },
+    {
+      "name": "bard",
+      "prompt": "a bard in a purple tunic and a feathered cap, playing a lute",
+      "count": 8
+    },
+    {
+      "name": "imp",
+      "prompt": "a small red imp demon with bat wings, horns and a pointed tail, mischievous grin",
+      "count": 8
+    },
+    {
+      "name": "rubble",
+      "prompt": "a pile of broken grey stone rubble and fallen ceiling blocks",
+      "count": 8
+    },
+    {
+      "name": "floor",
+      "prompt": "a seamless square tile of dark grey dungeon flagstone floor, worn stone slabs, viewed straight from above, fills the whole image",
+      "count": 6,
+      "keepBackground": true
+    }
+  ]
+}
