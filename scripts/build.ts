@@ -26,6 +26,8 @@ async function bundleClient(): Promise<string> {
     sourcemap: true,
     outdir: OUT_DIR,
     entryNames: "[name]-[hash]",
+    assetNames: "[name]-[hash]",
+    loader: { ".png": "file" },
     metafile: true,
     logLevel: "warning",
   });

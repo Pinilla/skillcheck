@@ -42,8 +42,6 @@ export const PALETTE = {
   targetCenter: 0xf4e3c1,
   crosshair: 0xffffff,
   bulletHole: 0x1b1424,
-  floorLight: 0x5a5466,
-  floorDark: 0x4d4859,
   biteZone: 0xe5534b,
   tailZone: 0xf29e4c,
   walkable: 0x7fc8f8,
@@ -61,8 +59,5 @@ export const PALETTE = {
   shieldRing: 0x7fc8f8,
   mendCross: 0x5fb96b,
   debrisMark: 0xc9b38f,
-  rubble: 0x8a8296,
-  rubbleEdge: 0x3b3546,
   imp: 0xd6453d,
-  impEdge: 0x5c1714,
 } as const;

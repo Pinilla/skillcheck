@@ -210,6 +210,8 @@ Art comes from a mix of sources, in this order of preference:
 - Camera: top-down, with characters drawn from slightly above. An isometric view like Final Fantasy Tactics can come later if the game proves fun.
 - Generated art: Claude runs an image model such as Flux or Stable Diffusion on the owner's desktop GPU over SSH, then cleans up and scales the output to match the pixel style.
 
+- First pass, 2026-12-02: SDXL with the Pixel Art XL add-on drew the dragon, the four classes, the imp, rubble and the floor. The owner went with Claude's picks from the candidates at list.pinillaweb.org/prototypes/skillcheck-art/. Fighters stand on a base in their class colour, so the board still matches the stats charts. `CREDITS.md` lists the models and their licenses and how to regenerate the art.
+
 Sound follows the same order. The bard's rhythm game needs songs with a known tempo, so its music must come with or be given a tempo map.
 
 ## 7. Story and characters

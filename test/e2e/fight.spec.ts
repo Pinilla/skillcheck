@@ -4,7 +4,7 @@ import { FIGHT_SETTINGS } from "../../src/game/fight/rules.ts";
 import type { Point } from "../../src/game/geometry.ts";
 import { quickDrawLayout } from "../../src/game/minigames/quick-draw.ts";
 import { arenaToView, fitArena, fitBox } from "../../src/client/arena-layout.ts";
-import { BOARD_EXTENT, tileCenter } from "../../src/client/fight/fight-board.ts";
+import { BOARD_EXTENT, tileCenter } from "../../src/client/fight/board-geometry.ts";
 
 const SEED = 4242;
 const VIEWPORT = { width: 960, height: 540 };

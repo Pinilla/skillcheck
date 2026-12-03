@@ -3,9 +3,11 @@ import { PALETTE } from "./palette.ts";
 import { roomCodeInAddress } from "./page-options.ts";
 import { openPractice } from "./practice/practice.ts";
 import { openRoom } from "./room/room-screen.ts";
+import { loadSprites } from "./sprites.ts";
 import { showTitleScreen } from "./title-screen.ts";
 
 const app = await startApplication();
+await loadSprites();
 const ui = uiLayer();
 const linkedRoom = roomCodeInAddress();
 if (linkedRoom === undefined) {

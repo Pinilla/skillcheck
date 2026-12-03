@@ -14,7 +14,8 @@ import { fitBox, viewToArena, type ArenaFit } from "../arena-layout.ts";
 import { mountArena, type MountedArena } from "../arena-mount.ts";
 import { showScene } from "../dom.ts";
 import { fixedSeed } from "../page-options.ts";
-import { BOARD_EXTENT, createFightBoard, type FightBoard } from "./fight-board.ts";
+import { BOARD_EXTENT } from "./board-geometry.ts";
+import { createFightBoard, type FightBoard } from "./fight-board.ts";
 import { fightPanel, type TargetChoice, type TargetPicking } from "./fight-panel.ts";
 import { renderFightStats } from "./fight-stats.ts";
 
