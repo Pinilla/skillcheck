@@ -135,7 +135,10 @@ function approach(draft: FightState, target: Fighter, note: Note) {
   draft.rubble = draft.rubble.filter((rock) => !isUnderDragon(dragon.corner, rock));
   if (!sameTile(start.corner, dragon.corner)) {
     const crushing = crushed.length > 0 ? ", crushing the rubble" : "";
-    note(`The dragon stomps toward ${target.name}${crushing}.`, { tile: dragonCenter(dragon) });
+    note(`The dragon stomps toward ${target.name}${crushing}.`, {
+      tile: dragonCenter(dragon),
+      sound: "stomp",
+    });
   } else if (start.facing !== dragon.facing) {
     note(`The dragon turns toward ${target.name}.`, { tile: dragonCenter(dragon) });
   }

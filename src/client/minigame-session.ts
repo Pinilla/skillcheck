@@ -26,7 +26,6 @@ import { createTypingLine, typingLineLayout } from "../game/minigames/typing-lin
 import { createWhack, whackLayout } from "../game/minigames/whack.ts";
 import { judge } from "../game/outcome.ts";
 import type { MinigamePlay } from "../game/protocol.ts";
-import { HEARTBEAT_THUMP, startMetronome } from "./metronome.ts";
 import { createCalledShotView } from "./minigame-views/called-shot-view.ts";
 import { createFanTheHammerView } from "./minigame-views/fan-the-hammer-view.ts";
 import { createFloatingText } from "./minigame-views/floating-text.ts";
@@ -38,6 +37,11 @@ import { createTypingBurstView } from "./minigame-views/typing-burst-view.ts";
 import { createTypingDefenseView } from "./minigame-views/typing-defense-view.ts";
 import { createTypingLineView } from "./minigame-views/typing-line-view.ts";
 import { createWhackView } from "./minigame-views/whack-view.ts";
+import { playSound } from "./sound/effects.ts";
+import { startThumps } from "./sound/heartbeat-thumps.ts";
+import { createScoringSounds } from "./sound/minigame-sounds.ts";
+import { songFor } from "./sound/song-parts.ts";
+import { startSong } from "./sound/songs.ts";
 
 export type MinigameSession = {
   view: Container;
@@ -63,6 +67,7 @@ type StateView<State> = {
 type Pairing<State extends MinigameState> = {
   game: Minigame<State>;
   stateView: StateView<State>;
+  playSounds?: (state: State) => void;
   relayTaps?: () => readonly number[];
   dispose?: () => void;
 };
@@ -129,11 +134,12 @@ export function createMinigameSession(
       });
     case "rhythm": {
       const layout = rhythmLayout(minigame.settings, seed, effects);
-      const metronome = startMetronome(layout.beatTimesMs, localStart(clock));
+      const song = startSong(songFor(action.id), layout, localStart(clock));
       return bind(action, {
         game: createRhythm(minigame.settings, seed, effects, startMs),
         stateView: createRhythmView(layout, effects),
-        dispose: () => metronome.stop(),
+        playSounds: (state) => song.playHits(state),
+        dispose: () => song.stop(),
       });
     }
     case "heartbeat":
@@ -152,7 +158,7 @@ function heartbeatLead(
   const effects: Effects = new Set(play.effects);
   const layout = heartbeatLeadLayout(settings, play.seed, effects);
   const game = createHeartbeatLead(settings, play.seed, effects, clock.startMs);
-  const thumps = startMetronome(layout.pulsesMs, localStart(clock), HEARTBEAT_THUMP);
+  const thumps = startThumps(layout.pulsesMs, localStart(clock));
   return bind(action, {
     game,
     stateView: createHeartbeatView(layout),
@@ -170,7 +176,7 @@ function heartbeatFollow(
 ): MinigameSession {
   const effects: Effects = new Set(play.effects);
   const layout = heartbeatFollowLayout(settings, play.seed, effects, leadTaps);
-  const thumps = startMetronome(layout.pulsesMs, localStart(clock), HEARTBEAT_THUMP);
+  const thumps = startThumps(layout.pulsesMs, localStart(clock));
   return bind(action, {
     game: createHeartbeatFollow(settings, play.seed, effects, clock.startMs, leadTaps),
     stateView: createHeartbeatView(layout),
@@ -184,10 +190,11 @@ function localStart(clock: SessionClock): number {
 
 function bind<State extends MinigameState>(
   action: Action,
-  { game, stateView, relayTaps, dispose }: Pairing<State>,
+  { game, stateView, playSounds, relayTaps, dispose }: Pairing<State>,
 ): MinigameSession {
   const view = new Container();
   const floatingText = createFloatingText();
+  const scoringSounds = createScoringSounds(action.minigame.kind);
   let critAnnounced = false;
   view.addChild(stateView.view, floatingText.view);
 
@@ -199,6 +206,7 @@ function bind<State extends MinigameState>(
     critAnnounced = true;
     if (judge(result, action.critThreshold).tier === "crit") {
       floatingText.announce("CRIT!", nowMs);
+      playSound("crit");
     }
   }
 
@@ -213,6 +221,8 @@ function bind<State extends MinigameState>(
       const state = game.state();
       stateView.render(state);
       floatingText.showNewEvents(state.events, nowMs);
+      scoringSounds.playNew(state.events);
+      playSounds?.(state);
       announceCrit(nowMs);
       floatingText.animate(nowMs);
     },

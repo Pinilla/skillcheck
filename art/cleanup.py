@@ -12,7 +12,8 @@ CLEAR = 0
 
 
 def to_pixel_grid(image: Image.Image) -> Image.Image:
-    return image.convert("RGB").resize((GRID, GRID), Image.Resampling.BOX)
+    height = round(GRID * image.height / image.width)
+    return image.convert("RGB").resize((GRID, height), Image.Resampling.BOX)
 
 
 def is_background(pixel: tuple, reference: tuple) -> bool:

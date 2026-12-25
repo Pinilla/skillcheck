@@ -14,6 +14,7 @@ import { fitBox, viewToArena, type ArenaFit } from "../arena-layout.ts";
 import { mountArena, type MountedArena } from "../arena-mount.ts";
 import { showScene } from "../dom.ts";
 import { fixedSeed } from "../page-options.ts";
+import { playSound } from "../sound/effects.ts";
 import { BOARD_EXTENT } from "./board-geometry.ts";
 import { createFightBoard, type FightBoard } from "./fight-board.ts";
 import { fightPanel, type TargetChoice, type TargetPicking } from "./fight-panel.ts";
@@ -93,6 +94,9 @@ export function createFightScreen(
     log.length = Math.min(log.length, LOG_LENGTH);
     if (event.popup !== undefined && event.tile !== undefined) {
       shown.board.popup(event.popup, event.tile, event.tone, performance.now());
+    }
+    if (event.sound !== undefined) {
+      playSound(event.sound);
     }
     pauseTimer = setTimeout(() => {
       pauseTimer = undefined;

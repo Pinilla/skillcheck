@@ -41,7 +41,7 @@ const COVER_ALPHA = 0.6;
 const WALKABLE_ALPHA = 0.4;
 const GRID_ALPHA = 0.18;
 const IMP_SIZE = 30;
-const RUBBLE_SIZE = 36;
+const RUBBLE_SIZE = 38;
 const FIGHTER_SIZE = 42;
 const FIGHTER_RADIUS = 14;
 const FEET_OFFSET = 14;
@@ -203,7 +203,7 @@ function fillTiles(graphics: Graphics, tiles: readonly Point[], color: number, a
 function drawDragon(dragon: DragonState): Container {
   const corner = tileCorner(dragon.corner);
   const size = DRAGON_SIZE * TILE;
-  const body = spriteOf("dragon", size, size);
+  const body = spriteOf(dragon.enraged ? "enraged-dragon" : "dragon", size, size);
   body.position.set(corner.x, corner.y);
   const facing = drawFacingArrow(corner, size, dragon.facing);
   return new Container({ children: [body, facing] });

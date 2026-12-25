@@ -35,6 +35,7 @@ export function summonImps(draft: FightState, note: Note) {
       tone: "loss",
       tile: summoned[0]?.tile,
       popup: "Imps!",
+      sound: "imps",
     });
   }
 }
@@ -60,12 +61,17 @@ export function damageImp(
   text: string,
 ): boolean {
   imp.health = Math.max(0, imp.health - amount);
-  note(text, { tone: "gain", tile: imp.tile, popup: `-${amount}` });
+  note(text, { tone: "gain", tile: imp.tile, popup: `-${amount}`, sound: "hit" });
   if (imp.health > 0) {
     return false;
   }
   draft.imps = draft.imps.filter((other) => other !== imp);
-  note("The imp pops in a puff of smoke.", { tone: "gain", tile: imp.tile, popup: "Poof" });
+  note("The imp pops in a puff of smoke.", {
+    tone: "gain",
+    tile: imp.tile,
+    popup: "Poof",
+    sound: "poof",
+  });
   return true;
 }
 

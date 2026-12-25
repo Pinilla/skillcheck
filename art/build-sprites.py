@@ -20,7 +20,6 @@ SPRITES = {
     "gunslinger": ("gunslinger-1000", 42),
     "bard": ("bard-1000", 42),
     "imp": ("imp-1002", 30),
-    "rubble": ("rubble-1007", 36),
     "carnie": ("carnie-1002", 42),
     "mole": ("mole-1001", 92),
     "bunny": ("bunny-1002", 92),
@@ -29,6 +28,21 @@ FLOOR = "floor-1003"
 HELMET_MOLE_SIZE = 92
 BOMB_SIZE = 92
 BOMB_GRID = 46
+RUBBLE_SIZE = 38
+RUBBLE_GRID = 38
+TITLE = "title-1001"
+TITLE_GRID = (336, 192)
+TITLE_SCALE = 4
+TITLE_COLORS = 48
+GREEN_HUES = range(45, 125)
+RED_HUE = 252
+RAGE_SATURATION = 1.7
+RAGE_BRIGHTNESS = 1.35
+
+STONE_OUTLINE = (38, 34, 46, 255)
+STONE_DARK = (92, 86, 104, 255)
+STONE = (134, 127, 146, 255)
+STONE_LIGHT = (184, 177, 193, 255)
 
 STEEL_OUTLINE = (47, 52, 64, 255)
 STEEL = (146, 156, 176, 255)
@@ -86,6 +100,61 @@ def build_bomb() -> Image.Image:
     return bomb.resize((pixels, pixels), Image.Resampling.NEAREST)
 
 
+def build_enraged_dragon() -> Image.Image:
+    source, size = SPRITES["dragon"]
+    dragon = open_clean(source)
+    hue, saturation, value = dragon.convert("RGB").convert("HSV").split()
+    green = hue.point(lambda level: 255 if level in GREEN_HUES else 0)
+    red_hue = Image.composite(Image.new("L", hue.size, RED_HUE), hue, green)
+    richer = saturation.point(lambda level: min(255, round(level * RAGE_SATURATION)))
+    red_saturation = Image.composite(richer, saturation, green)
+    brighter = value.point(lambda level: min(255, round(level * RAGE_BRIGHTNESS)))
+    red_value = Image.composite(brighter, value, green)
+    enraged = Image.merge("HSV", (red_hue, red_saturation, red_value)).convert("RGBA")
+    enraged.putalpha(dragon.getchannel("A"))
+    return at_board_size(enraged, size)
+
+
+def draw_stone(draw: ImageDraw.ImageDraw, left: int, top: int, right: int, bottom: int):
+    silhouette = (
+        (left + 3, top),
+        (right - 4, top),
+        (right, top + 4),
+        (right, bottom - 2),
+        (right - 2, bottom),
+        (left + 1, bottom),
+        (left, bottom - 2),
+        (left, top + 3),
+    )
+    draw.polygon(silhouette, fill=STONE, outline=STONE_OUTLINE)
+    draw.rectangle((left + 2, bottom - 3, right - 2, bottom - 1), fill=STONE_DARK)
+    draw.rectangle((right - 3, top + 5, right - 1, bottom - 1), fill=STONE_DARK)
+    draw.line((left + 4, top + 1, right - 5, top + 1), fill=STONE_LIGHT)
+    draw.line((left + 1, top + 4, left + 1, bottom - 4), fill=STONE_LIGHT)
+
+
+def build_rubble() -> Image.Image:
+    rubble = Image.new("RGBA", (RUBBLE_GRID, RUBBLE_GRID), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(rubble)
+    draw_stone(draw, 11, 3, 25, 17)
+    draw_stone(draw, 3, 13, 16, 26)
+    draw_stone(draw, 20, 11, 34, 26)
+    draw_stone(draw, 11, 18, 24, 31)
+    draw_stone(draw, 1, 24, 13, 36)
+    draw_stone(draw, 23, 23, 37, 36)
+    draw_stone(draw, 13, 28, 24, 37)
+    pixels = RUBBLE_SIZE * SCALE
+    return rubble.resize((pixels, pixels), Image.Resampling.NEAREST)
+
+
+def build_title() -> Image.Image:
+    scene = Image.open(RAW_DIR / f"{TITLE}.png").convert("RGB")
+    size = (TITLE_GRID[0] * TITLE_SCALE, TITLE_GRID[1] * TITLE_SCALE)
+    small = scene.resize(TITLE_GRID, Image.Resampling.BOX)
+    limited = small.quantize(TITLE_COLORS, method=Image.Quantize.FASTOCTREE)
+    return limited.resize(size, Image.Resampling.NEAREST)
+
+
 def build_floor() -> Image.Image:
     pixels = BOARD_TILES * TILE * SCALE
     floor = Image.open(RAW_DIR / f"{FLOOR}.png").convert("RGB")
@@ -99,7 +168,14 @@ def main():
     OUT_DIR.mkdir(exist_ok=True)
     for name, (source, size) in SPRITES.items():
         build_sprite(source, size).save(OUT_DIR / f"{name}.png", optimize=True)
-    drawn = {"floor": build_floor(), "helmet-mole": build_helmet_mole(), "bomb": build_bomb()}
+    drawn = {
+        "floor": build_floor(),
+        "helmet-mole": build_helmet_mole(),
+        "bomb": build_bomb(),
+        "enraged-dragon": build_enraged_dragon(),
+        "rubble": build_rubble(),
+        "title": build_title(),
+    }
     for name, sprite in drawn.items():
         sprite.save(OUT_DIR / f"{name}.png", optimize=True)
     print(f"wrote {len(SPRITES) + len(drawn)} sprites to {OUT_DIR}")
