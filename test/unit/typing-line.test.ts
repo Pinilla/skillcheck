@@ -7,7 +7,7 @@ import {
   typingLineLayout,
   type TypingLineSettings,
 } from "../../src/game/minigames/typing-line.ts";
-import { INSULTS } from "../../src/game/minigames/word-lists.ts";
+import { INSULT_OPENERS, INSULTS } from "../../src/game/minigames/word-lists.ts";
 
 const SEED = 31;
 const START_MS = 1000;
@@ -39,8 +39,10 @@ function typeText(
 }
 
 describe("trash talk", () => {
-  test("the insult comes from the insult list", () => {
-    assert.ok(INSULTS.includes(LAYOUT.text));
+  test("the line is an opener followed by an insult", () => {
+    const [opener = "", ...insult] = LAYOUT.text.split(", ");
+    assert.ok(INSULT_OPENERS.includes(opener));
+    assert.ok(INSULTS.includes(insult.join(", ")));
   });
 
   test("par time is the insult's length at the par typing speed", () => {

@@ -39,7 +39,18 @@ const B_FLAT_MAJOR: Chord = [46, 50, 53];
 
 const ANTHEM: Song = {
   lute: "triangle",
-  chords: [C_MAJOR, G_MAJOR, A_MINOR, F_MAJOR, G_MAJOR, C_MAJOR],
+  chords: [
+    C_MAJOR,
+    G_MAJOR,
+    A_MINOR,
+    F_MAJOR,
+    C_MAJOR,
+    G_MAJOR,
+    A_MINOR,
+    F_MAJOR,
+    G_MAJOR,
+    C_MAJOR,
+  ],
   beatsPerChord: 2,
   bassWave: "square",
   padVolume: 0.05,
@@ -50,7 +61,7 @@ const ANTHEM: Song = {
 
 const DIRGE: Song = {
   lute: "sawtooth",
-  chords: [D_MINOR, B_FLAT_MAJOR, F_MAJOR, D_MINOR],
+  chords: [D_MINOR, B_FLAT_MAJOR, F_MAJOR, A_MINOR, B_FLAT_MAJOR, D_MINOR],
   beatsPerChord: 2,
   bassWave: "triangle",
   padVolume: 0.09,
@@ -61,7 +72,7 @@ const DIRGE: Song = {
 
 const CLEANSING_CHORD: Song = {
   lute: "sine",
-  chords: [F_MAJOR, C_MAJOR, D_MINOR, G_MAJOR, C_MAJOR],
+  chords: [F_MAJOR, C_MAJOR, D_MINOR, G_MAJOR, A_MINOR, F_MAJOR, G_MAJOR, C_MAJOR],
   beatsPerChord: 2,
   bassWave: "sine",
   padVolume: 0.1,

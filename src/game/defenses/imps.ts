@@ -36,12 +36,12 @@ type Swing = { atMs: number; at: Point; swatter: ImpSwatter };
 const FIRST_IMP_MS = 700;
 const FLIGHT_MS = 2300;
 const IMP_EVERY_MS = 620;
-const IMPS = { calm: 11, fierce: 14 };
+const IMPS = { calm: 16, fierce: 20 };
 const REACH = 46;
 const MISS_STUN_MS = 300;
 const SWATTER_GAP = 240;
 const WOBBLE_TURNS = 3;
-const DAMAGE = 10;
+const DAMAGE = 7;
 
 export const IMPS_DIVE: DefenseGame<ImpsLayout> = {
   layout: impsLayout,

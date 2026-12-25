@@ -59,7 +59,7 @@ describe("fan the hammer", () => {
     const game = startFan();
     LAYOUT.targets.forEach((_, index) => shootAt(game, targetPosition(index), whileShowing(index)));
     assert.equal(game.result()?.score, 1);
-    assert.equal(game.result()?.summary, "Hit 6 of 6 targets.");
+    assert.equal(game.result()?.summary, `Hit ${SETTINGS.targets} of ${SETTINGS.targets} targets.`);
   });
 
   test("a middle-ring hit counts 0.85 of a target", () => {
@@ -69,7 +69,7 @@ describe("fan the hammer", () => {
       const offset = index === 0 ? SETTINGS.targetRadius * 0.5 : 0;
       shootAt(game, { x: position.x + offset, y: position.y }, whileShowing(index));
     });
-    assert.equal(game.result()?.score, (5 + 0.85) / 6);
+    assert.equal(game.result()?.score, (SETTINGS.targets - 1 + 0.85) / SETTINGS.targets);
   });
 
   test("a shot at empty space wastes a bullet and is logged as a miss", () => {

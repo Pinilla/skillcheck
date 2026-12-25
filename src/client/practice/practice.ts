@@ -5,7 +5,7 @@ import type { MinigameResult } from "../../game/minigames/minigame.ts";
 import { judge } from "../../game/outcome.ts";
 import type { MinigamePlay } from "../../game/protocol.ts";
 import { randomSeed } from "../../game/random.ts";
-import { ATTACKS } from "../../game/defenses/attacks.ts";
+import { ATTACKS, damageFrom, isPerfect } from "../../game/defenses/attacks.ts";
 import type { AttackKind, Verdict } from "../../game/defenses/defense.ts";
 import { startDefenseSession, type DefenseSession } from "../defense/defense-session.ts";
 import { showScene } from "../dom.ts";
@@ -82,16 +82,16 @@ export function openPractice(app: Application, ui: HTMLElement, onExit: () => vo
   }
 
   function showDefenseResult(attack: AttackKind, verdicts: readonly Verdict[]) {
-    const damage = verdicts.reduce((sum, verdict) => sum + verdict.damage, 0);
+    const damage = damageFrom(attack, verdicts);
+    const perfect = isPerfect(verdicts);
     running = undefined;
     showScene("result");
     onEscape = showMenu;
     renderMessagePanel(ui, {
-      title: damage === 0 ? "Perfect defense!" : `You took ${damage} damage`,
-      text:
-        damage === 0
-          ? "In a fight, everyone who defended would strike back."
-          : `${ATTACKS[attack].name}: ${ATTACKS[attack].instructions}`,
+      title: perfect ? "Perfect defense!" : `You took ${damage} damage`,
+      text: perfect
+        ? `Only ${damage} damage got through, the least this attack can do. In a fight, everyone who defended would strike back.`
+        : `${ATTACKS[attack].instructions} A perfect defense takes only ${ATTACKS[attack].leastDamage}.`,
       actions: [
         { label: "Again", onClick: () => defend(attack) },
         { label: "Back to practice", onClick: showMenu },

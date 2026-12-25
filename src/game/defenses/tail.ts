@@ -37,8 +37,10 @@ const TAIL_TRACK = ARENA.width + OVERSHOOT * 2;
 const FIRST_SWEEP_MS = 900;
 const WARNING_MS = 450;
 const SLACK_MS = 60;
-const SWEEPS = { calm: 6, fierce: 7 };
-const DAMAGE = 14;
+const SWEEPS = { calm: 8, fierce: 10 };
+const SLOWEST_SWEEP_MS = 1150;
+const FASTER_EACH_SWEEP_MS = 45;
+const DAMAGE = 10;
 
 export const TAIL: DefenseGame<TailLayout> = {
   layout: tailLayout,
@@ -58,7 +60,8 @@ export function tailLayout(setup: DefenseSetup): TailLayout {
   const sweeps: Sweep[] = [];
   let atMs = FIRST_SWEEP_MS;
   for (let index = 0; index < (setup.fierce ? SWEEPS.fierce : SWEEPS.calm); index++) {
-    const travelMs = (1150 - index * 70 + random.between(-175, 175)) * pace;
+    const steadyMs = SLOWEST_SWEEP_MS - index * FASTER_EACH_SWEEP_MS;
+    const travelMs = (steadyMs + random.between(-175, 175)) * pace;
     sweeps.push({ atMs, travelMs, fromLeft: random.next() < 0.5 });
     atMs += travelMs + random.between(120, 470);
   }

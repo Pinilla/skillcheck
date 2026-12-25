@@ -62,6 +62,7 @@ export function createFlameScene(setup: DefenseSetup, cast: Cast): DefenseScene 
   return {
     view,
     placeOf: ({ defenderId }) => defenders.headOf(defenderId),
+    hop: (clockMs) => defenders.hop(clockMs),
     react: (verdict, clockMs) => defenders.react(verdict, clockMs),
     render({ nowMs, clockMs, moves }) {
       const burning = currentBurst(layout, nowMs);

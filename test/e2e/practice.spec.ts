@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ABILITIES, abilityById, type AbilityMinigame } from "../../src/game/abilities.ts";
+import {
+  ABILITIES,
+  CLASS_NAMES,
+  abilityById,
+  type AbilityMinigame,
+} from "../../src/game/abilities.ts";
 import { mirroredVertically } from "../../src/game/arena.ts";
 import { ATTACKS } from "../../src/game/defenses/attacks.ts";
 import { NO_EFFECTS } from "../../src/game/effects.ts";
@@ -39,15 +44,18 @@ test("the title screen leads to a practice menu with every ability", async ({ pa
   }
 });
 
-test("every ability starts without errors and escape returns to the menu", async ({ page }) => {
-  await openPracticeMenu(page);
-  for (const ability of ABILITIES) {
-    await pickAbility(page, ability.name);
-    await page.waitForTimeout(300);
-    await page.keyboard.press("Escape");
-    await expect(page.locator("body")).toHaveAttribute("data-scene", "practice-menu");
-  }
-});
+for (const classId of Object.keys(CLASS_NAMES)) {
+  test(`every ${classId} ability starts and escape returns to the menu`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await openPracticeMenu(page);
+    for (const { name } of ABILITIES.filter((ability) => ability.classId === classId)) {
+      await startAbility(page, name);
+      await page.waitForTimeout(300);
+      await page.keyboard.press("Escape");
+      await expect(page.locator("body")).toHaveAttribute("data-scene", "practice-menu");
+    }
+  });
+}
 
 test("every dragon attack can be practiced and left with escape", async ({ page }) => {
   await openPracticeMenu(page);
@@ -69,7 +77,7 @@ test("standing still for a practice bite shows the damage", async ({ page }) => 
 
 test("typing the insult lands trash talk", async ({ page }) => {
   await openPracticeMenu(page);
-  await pickAbility(page, "Trash talk");
+  await startAbility(page, "Trash talk");
   const trashTalk = minigameOf("trash-talk", "typing-line");
   const insult = typingLineLayout(trashTalk.settings, SEED, NO_EFFECTS).text;
   await page.keyboard.type(insult);
@@ -78,16 +86,16 @@ test("typing the insult lands trash talk", async ({ page }) => {
 
 test("typing words during smash scores them", async ({ page }) => {
   await openPracticeMenu(page);
-  await pickAbility(page, "Smash");
+  await startAbility(page, "Smash");
   const layout = typingBurstLayout(minigameOf("smash", "typing-burst").settings, SEED, NO_EFFECTS);
   await expect(page.locator("body")).toHaveAttribute("data-phase", "smashing", { timeout: 5000 });
   await page.keyboard.type(layout.words.slice(0, 3).join(""));
-  await expectResult(page, LANDED, /^Smashed \d+ letters with 0 typos\.$/, 10_000);
+  await expectResult(page, LANDED, /^Smashed \d+ letters with 0 typos\.$/, 15_000);
 });
 
 test("fetching the extract and carrying it back finishes it", async ({ page }) => {
   await openPracticeMenu(page);
-  await pickAbility(page, "Extract");
+  await startAbility(page, "Extract");
   const path = operationPath("extract");
   await traceOperationPath(page, path);
   for (const point of [...path].reverse().slice(1)) {
@@ -98,19 +106,19 @@ test("fetching the extract and carrying it back finishes it", async ({ page }) =
 
 test("letting every fan-the-hammer target get away fails", async ({ page }) => {
   await openPracticeMenu(page);
-  await pickAbility(page, "Fan the hammer");
-  await expectResult(page, "FAILED", "Hit nothing.", 10_000);
+  await startAbility(page, "Fan the hammer");
+  await expectResult(page, "FAILED", "Hit nothing.", 15_000);
 });
 
 test("sitting out the anthem misses every note", async ({ page }) => {
   await openPracticeMenu(page);
-  await pickAbility(page, "Anthem");
-  await expectResult(page, "FAILED", "Missed every note.", 15_000);
+  await startAbility(page, "Anthem");
+  await expectResult(page, "FAILED", "Missed every note.", 20_000);
 });
 
 test("arrow keys play the anthem", async ({ page }) => {
   await openPracticeMenu(page);
-  await pickAbility(page, "Anthem");
+  await startAbility(page, "Anthem");
   const { settings } = minigameOf("anthem", "rhythm");
   const { endMs } = rhythmLayout(settings, SEED, NO_EFFECTS);
   const deadline = Date.now() + endMs;
@@ -124,34 +132,34 @@ test("arrow keys play the anthem", async ({ page }) => {
 
 test("the numpad whacks moles even with num lock off", async ({ page }) => {
   await openPracticeMenu(page);
-  await pickAbility(page, "High striker");
+  await startAbility(page, "High striker");
   const holes = ["Numpad7", "Numpad8", "Numpad9", "Numpad4", "Numpad5", "Numpad6"];
   await expect(async () => {
     for (const hole of [...holes, "Numpad1", "Numpad2", "Numpad3"]) {
       await page.keyboard.press(hole);
     }
-    expect(await page.locator("body").getAttribute("data-phase")).toBe("finished");
-  }).toPass({ timeout: 20_000, intervals: [50] });
-  await expectResult(page, LANDED, /^Bonked \d+ of 14 moles/, 5000);
+    expect(await page.locator("body").getAttribute("data-scene")).toBe("result");
+  }).toPass({ timeout: 25_000, intervals: [50] });
+  await expectResult(page, LANDED, /^Bonked \d+ of 22 moles/, 5000);
 });
 
 test("sitting out both halves of a practice revive leaves the teammate down", async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(70_000);
   await openPracticeMenu(page);
-  await pickAbility(page, "Revive");
-  await expectResult(page, "FAILED", "The heartbeat never caught.", 40_000);
+  await startAbility(page, "Revive");
+  await expectResult(page, "FAILED", "The heartbeat never caught.", 50_000);
 });
 
 test("tracing the stitch path without touching a wall finishes it", async ({ page }) => {
   await openPracticeMenu(page);
-  await pickAbility(page, "Stitch");
+  await startAbility(page, "Stitch");
   await traceOperationPath(page, operationPath("stitch"));
   await expectResult(page, LANDED, /no wall touches/);
 });
 
 test("cutting straight across the transplant path fails it", async ({ page }) => {
   await openPracticeMenu(page);
-  await pickAbility(page, "Transplant");
+  await startAbility(page, "Transplant");
   const path = operationPath("transplant");
   await clickAt(page, path[0]);
   await moveTo(page, path[path.length - 1], 40);
@@ -161,21 +169,29 @@ test("cutting straight across the transplant path fails it", async ({ page }) =>
 test("with confused on, the surgeon's needle moves upside down", async ({ page }) => {
   await openPracticeMenu(page);
   await page.getByLabel(/Confused/).check();
-  await pickAbility(page, "Stitch");
+  await startAbility(page, "Stitch");
   await traceOperationPath(page, operationPath("stitch").map(mirroredVertically));
   await expectResult(page, LANDED, /no wall touches/);
 });
 
 test("shooting before the signal is a misfire", async ({ page }) => {
   await openPracticeMenu(page);
-  await pickAbility(page, "Quick draw");
+  await startAbility(page, "Quick draw");
   await page.mouse.click(640, 360);
   await expectResult(page, "FAILED", "Drew before the signal.");
 });
 
-test("hitting the target right after the signal lands the shot", async ({ page }) => {
+test("clicking before the start doesn't count", async ({ page }) => {
   await openPracticeMenu(page);
   await pickAbility(page, "Quick draw");
+  await page.mouse.click(640, 360);
+  await waitForTheStart(page);
+  await expect(page.locator("body")).toHaveAttribute("data-phase", "steady");
+});
+
+test("hitting the target right after the signal lands the shot", async ({ page }) => {
+  await openPracticeMenu(page);
+  await startAbility(page, "Quick draw");
   await shootTargetOnSignal(page);
   await expectResult(page, LANDED, BULLSEYE);
 });
@@ -183,26 +199,26 @@ test("hitting the target right after the signal lands the shot", async ({ page }
 test("with blind on, the target can still be hit from memory", async ({ page }) => {
   await openPracticeMenu(page);
   await page.getByLabel(/Blind/).check();
-  await pickAbility(page, "Quick draw");
+  await startAbility(page, "Quick draw");
   await shootTargetOnSignal(page);
   await expectResult(page, LANDED, BULLSEYE);
 });
 
 test("escape leaves a minigame for the practice menu", async ({ page }) => {
   await openPracticeMenu(page);
-  await pickAbility(page, "Stitch");
+  await startAbility(page, "Stitch");
   await page.keyboard.press("Escape");
   await expect(page.locator("body")).toHaveAttribute("data-scene", "practice-menu");
 });
 
 test("again replays the same ability", async ({ page }) => {
   await openPracticeMenu(page);
-  await pickAbility(page, "Quick draw");
+  await startAbility(page, "Quick draw");
   await page.mouse.click(640, 360);
   await expectResult(page, "FAILED", "Drew before the signal.");
   await page.getByRole("button", { name: "Again" }).click();
   await expect(page.locator("body")).toHaveAttribute("data-scene", "minigame");
-  await expect(page.locator("body")).toHaveAttribute("data-phase", "steady");
+  await expect(page.locator("body")).toHaveAttribute("data-phase", "intro");
 });
 
 async function openPracticeMenu(page: Page) {
@@ -223,6 +239,17 @@ async function pickAbility(page: Page, name: string) {
   await expect(page.locator("body")).toHaveAttribute("data-phase", /.+/);
 }
 
+async function startAbility(page: Page, name: string) {
+  await pickAbility(page, name);
+  await waitForTheStart(page);
+}
+
+async function waitForTheStart(page: Page) {
+  await expect(page.locator("body")).toHaveAttribute("data-phase", /^(?!intro$).+/, {
+    timeout: 10_000,
+  });
+}
+
 async function traceOperationPath(page: Page, path: readonly Point[]) {
   await clickAt(page, path[0]);
   for (const point of path.slice(1)) {
@@ -233,7 +260,7 @@ async function traceOperationPath(page: Page, path: readonly Point[]) {
 async function shootTargetOnSignal(page: Page) {
   const target = quickDrawLayout(minigameOf("quick-draw", "quick-draw").settings, SEED).target;
   await moveTo(page, { x: target.x, y: 100 }, 1);
-  await expect(page.locator("body")).toHaveAttribute("data-phase", "draw", { timeout: 6000 });
+  await expect(page.locator("body")).toHaveAttribute("data-phase", "draw", { timeout: 12_000 });
   await clickAt(page, target);
 }
 

@@ -45,15 +45,15 @@ describe("guard", () => {
     const game = startGuard();
     LAYOUT.words.forEach((_, index) => typeWord(game, wordText(index), spawnTime(index) + 50));
     assert.equal(game.result()?.score, 1);
-    assert.match(game.result()?.summary ?? "", /^Blocked 12 of 12 words/);
+    assert.match(game.result()?.summary ?? "", /^Blocked 17 of 17 words/);
   });
 
   test("a word that reaches the ally gets through and costs efficiency", () => {
     const game = startGuard();
     game.advanceTo(spawnTime(0) + SETTINGS.travelMs);
     assert.equal(game.state().words[0]?.status, "through");
-    assert.equal(game.state().efficiency, 92);
-    assert.ok(game.state().events.some((event) => event.text === "-8 Got through"));
+    assert.equal(game.state().efficiency, 94);
+    assert.ok(game.state().events.some((event) => event.text === "-6 Got through"));
   });
 
   test("a space after a word is ignored, not a typo", () => {

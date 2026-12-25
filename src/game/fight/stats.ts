@@ -13,7 +13,7 @@ export type FighterStats = {
   shielding: number;
   damageTaken: Record<AttackKind, number>;
   damagePrevented: number;
-  cleanDefenses: number;
+  perfectDefenses: number;
   minigamesPlayed: number;
   scoreTotal: number;
   bestScore: number;
@@ -39,7 +39,7 @@ export function emptyStats(): FighterStats {
     shielding: 0,
     damageTaken: { bite: 0, tail: 0, flame: 0, rocks: 0, imps: 0 },
     damagePrevented: 0,
-    cleanDefenses: 0,
+    perfectDefenses: 0,
     minigamesPlayed: 0,
     scoreTotal: 0,
     bestScore: 0,

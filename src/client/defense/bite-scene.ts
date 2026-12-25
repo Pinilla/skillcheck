@@ -70,6 +70,7 @@ export function createBiteScene(setup: DefenseSetup, cast: Cast): DefenseScene {
   return {
     view,
     placeOf: () => ({ x: CENTER.x, y: CENTER.y - 60 }),
+    hop: (clockMs) => defenders.hop(clockMs),
     react: (verdict, clockMs) => defenders.react(verdict, clockMs),
     render(frame) {
       const cue = snapCue(layout, frame.nowMs);

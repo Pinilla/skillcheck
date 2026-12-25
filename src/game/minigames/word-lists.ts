@@ -1,3 +1,11 @@
+export const INSULT_OPENERS: readonly string[] = [
+  "hey lizard",
+  "listen up",
+  "oi scaly",
+  "psst dragon",
+  "hey stinky",
+];
+
 export const INSULTS: readonly string[] = [
   "your scales look like cheap bathroom tile",
   "my grandma breathes hotter fire than you",

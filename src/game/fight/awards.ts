@@ -41,8 +41,8 @@ const AWARD_RULES: readonly AwardRule[] = [
   },
   {
     title: "Untouchable",
-    measure: (stats) => stats.cleanDefenses,
-    detail: (value) => `${value} attacks without a scratch`,
+    measure: (stats) => stats.perfectDefenses,
+    detail: (value) => `${value} perfect defenses`,
   },
   {
     title: "Trick shot",

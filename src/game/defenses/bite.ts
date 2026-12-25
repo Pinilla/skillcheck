@@ -34,8 +34,8 @@ const STUN_MS = 300;
 const LINGER_MS = 180;
 const MAX_EXTRA_GAP_MS = 450;
 const FAKE_CHANCE = 0.3;
-const SNAPS = { calm: 5, fierce: 6 };
-const DAMAGE = { hit: 20, graze: 7 };
+const SNAPS = { calm: 7, fierce: 8 };
+const DAMAGE = { hit: 14, graze: 5 };
 
 export const BITE: DefenseGame<BiteLayout> = {
   layout: biteLayout,

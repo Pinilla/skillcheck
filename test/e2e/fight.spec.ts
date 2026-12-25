@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { abilityById } from "../../src/game/abilities.ts";
 import { biteLayout } from "../../src/game/defenses/bite.ts";
+import { DEFENSE_INTRO_MS } from "../../src/game/defenses/defense.ts";
 import { skipTurn, startFight } from "../../src/game/fight/fight.ts";
 import { FIGHT_SETTINGS } from "../../src/game/fight/rules.ts";
 import { quickDrawLayout } from "../../src/game/minigames/quick-draw.ts";
@@ -46,12 +47,12 @@ test("blocking every snap of the bite strikes back at the dragon", async ({ brow
   await blockTheFirstBite(ann);
   await ann.getByRole("button", { name: "Skip turn" }).click();
   await expect(ann.locator("body")).toHaveAttribute("data-attack", "bite", { timeout: 10_000 });
-  await expect(ann.locator("body")).toHaveAttribute("data-scene", "fight", { timeout: 20_000 });
+  await expect(ann.locator("body")).toHaveAttribute("data-scene", "fight", { timeout: 25_000 });
   await expect(ann.locator(".fight-log")).toContainText("Perfect defense! Ann strikes back");
 });
 
 test("a teammate watches the bite, then both defend against the fire", async ({ browser }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(100_000);
   const { ann, ben } = await fightOfTwo(browser);
   await ann.getByRole("button", { name: "Skip turn" }).click();
   await expect(ben.locator("body")).toHaveAttribute("data-fight-turn", "mine");
@@ -60,18 +61,18 @@ test("a teammate watches the bite, then both defend against the fire", async ({ 
   for (const page of [ann, ben]) {
     await expect(page.locator("body")).toHaveAttribute("data-attack", "bite", { timeout: 10_000 });
   }
-  await expect(ann.locator(".attack-players")).toHaveText("You and Ben.", { timeout: 25_000 });
+  await expect(ann.locator(".attack-players")).toHaveText("You and Ben.", { timeout: 35_000 });
   for (const page of [ann, ben]) {
     await expect(page.locator("body")).toHaveAttribute("data-attack", "flame", { timeout: 10_000 });
   }
 });
 
 test("a fighter who never defends loses to the dragon", async ({ browser }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(100_000);
   const ann = await soloFight(browser);
   await ann.getByRole("button", { name: "Skip turn" }).click();
   await expect(ann.locator("body")).toHaveAttribute("data-fight-outcome", "lost", {
-    timeout: 60_000,
+    timeout: 80_000,
   });
   await expect(ann.locator(".fight-panel h1")).toHaveText("Defeat");
   await expect(ann.locator(".fight-stats h1")).toHaveText(/^Defeat after 1 round/);
@@ -95,21 +96,24 @@ async function blockTheFirstBite(page: Page) {
   const snapTimes = biteLayout(defense)
     .snaps.filter(({ fake }) => !fake)
     .map(({ atMs }) => atMs);
-  await page.evaluate((times) => {
-    const observer = new MutationObserver(() => {
-      if (document.body.dataset.attack !== "bite") {
-        return;
-      }
-      observer.disconnect();
-      for (const atMs of times) {
-        setTimeout(() => {
-          document.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", bubbles: true }));
-          document.dispatchEvent(new KeyboardEvent("keyup", { code: "Space", bubbles: true }));
-        }, atMs);
-      }
-    });
-    observer.observe(document.body, { attributes: true, attributeFilter: ["data-attack"] });
-  }, snapTimes);
+  await page.evaluate(
+    ({ times, introMs }) => {
+      const observer = new MutationObserver(() => {
+        if (document.body.dataset.attack !== "bite") {
+          return;
+        }
+        observer.disconnect();
+        for (const atMs of times) {
+          setTimeout(() => {
+            document.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", bubbles: true }));
+            document.dispatchEvent(new KeyboardEvent("keyup", { code: "Space", bubbles: true }));
+          }, atMs + introMs);
+        }
+      });
+      observer.observe(document.body, { attributes: true, attributeFilter: ["data-attack"] });
+    },
+    { times: snapTimes, introMs: DEFENSE_INTRO_MS },
+  );
 }
 
 async function soloFight(browser: Browser): Promise<Page> {
@@ -162,7 +166,7 @@ async function shootTargetOnSignal(page: Page) {
   const fit = fitArena(VIEWPORT.width, VIEWPORT.height);
   const above = arenaToView(fit, { x: target.x, y: 100 });
   await page.mouse.move(above.x, above.y);
-  await expect(page.locator("body")).toHaveAttribute("data-phase", "draw", { timeout: 6000 });
+  await expect(page.locator("body")).toHaveAttribute("data-phase", "draw", { timeout: 12_000 });
   const point = arenaToView(fit, target);
   await page.mouse.move(point.x, point.y);
   await page.mouse.down();

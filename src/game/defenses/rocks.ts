@@ -25,14 +25,14 @@ export type Blanket = { left: number; right: number };
 const FIRST_ROCK_MS = 500;
 const FALL_MS = 1700;
 const ROCK_EVERY_MS = 850;
-const ROCKS = { calm: 9, fierce: 11 };
+const ROCKS = { calm: 12, fierce: 15 };
 const TWIN_EVERY = 4;
 const TWIN_GAP = 185;
 const TWIN_DELAY_MS = 120;
 const MAX_STRIDE = 250;
 const EDGE = 130;
 const MARGIN = 26;
-const DAMAGE = 11;
+const DAMAGE = 8;
 
 const START_HALF_WIDTH = 100;
 const SHORTEST = 90;

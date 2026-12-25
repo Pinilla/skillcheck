@@ -1,4 +1,4 @@
-import { ATTACKS, startDefense } from "../defenses/attacks.ts";
+import { ATTACKS, damageFrom, isPerfect, startDefense } from "../defenses/attacks.ts";
 import type { AttackKind, MovesByDefender, Verdict } from "../defenses/defense.ts";
 import { ALL_EFFECTS, type Effect } from "../effects.ts";
 import { damageDragon, hitBackAtDragon } from "./dragon-health.ts";
@@ -84,8 +84,9 @@ export function finishAttack(
       return;
     }
   }
-  if (defenders.length > 0 && verdicts.every(({ damage }) => damage === 0)) {
-    counterattack(draft, defenders, note);
+  const standing = defenders.filter((fighter) => !fighter.downed);
+  if (standing.length > 0 && isPerfect(verdicts)) {
+    counterattack(draft, standing, note);
   }
 }
 
@@ -178,19 +179,26 @@ function takeHits(
   own: readonly Verdict[],
   note: Note,
 ) {
-  const base = own.reduce((sum, { damage }) => sum + damage, 0);
-  if (base === 0) {
-    statsOf(draft, fighter.id).cleanDefenses += 1;
-    return;
+  const harm = { base: damageFrom(attack, own), source: attack };
+  if (isPerfect(own)) {
+    statsOf(draft, fighter.id).perfectDefenses += 1;
+    hurtFighter(draft, fighter, harm, note, (amount) => heldOffText(attack, fighter.name, amount));
+  } else {
+    addHitDebuff(fighter, attack);
+    hurtFighter(draft, fighter, harm, note, (amount) => HIT_TEXT[attack](fighter.name, amount));
   }
+  hitBackAtDragon(draft, fighter, note);
+}
+
+function heldOffText(attack: AttackKind, name: string, amount: number): string {
+  return `${name} holds off the ${ATTACKS[attack].name.toLowerCase()} and takes only ${amount}.`;
+}
+
+function addHitDebuff(fighter: Fighter, attack: AttackKind) {
   const debuff = HIT_DEBUFFS[attack];
   if (debuff !== undefined) {
     fighter.debuffs[debuff] = FIGHT_SETTINGS.defense.debuffTurns;
   }
-  hurtFighter(draft, fighter, { base, source: attack }, note, (amount) =>
-    HIT_TEXT[attack](fighter.name, amount),
-  );
-  hitBackAtDragon(draft, fighter, note);
 }
 
 function counterattack(draft: FightState, defenders: readonly Fighter[], note: Note) {

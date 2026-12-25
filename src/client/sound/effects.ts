@@ -16,7 +16,9 @@ export type SoundName =
   | "buzzer"
   | "bonk"
   | "clang"
-  | "whiff";
+  | "whiff"
+  | "tick"
+  | "go";
 
 const RECIPES: Record<SoundName, readonly Voice[]> = {
   jump: [tone("sine", 260, 620, 0.14, 0.3)],
@@ -55,6 +57,8 @@ const RECIPES: Record<SoundName, readonly Voice[]> = {
   bonk: [tone("sine", 420, 130, 0.13, 0.6), noise("lowpass", 1500, 400, 0.05, 0.4)],
   clang: [tone("square", 1250, 1180, 0.2, 0.1), tone("triangle", 1870, 1800, 0.3, 0.2)],
   whiff: [noise("bandpass", 600, 1600, 0.18, 1)],
+  tick: [tone("triangle", 440, 440, 0.12, 0.3)],
+  go: [tone("triangle", 880, 880, 0.35, 0.32), tone("sine", 440, 440, 0.35, 0.2)],
 };
 
 export function playSound(name: SoundName) {
