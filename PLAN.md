@@ -6,31 +6,22 @@ This file collects the decisions from the planning talks on 2026-11-28. Claude b
 
 ## 1. Concept
 
-Two to four adult friends fight one boss together in turn-based combat on a tactics grid, in the style of Final Fantasy Tactics.
+Two to four adult friends fight one boss together in turn-based combat, face to face with it like a classic Final Fantasy.
 
 - When a player picks an action, they play a short skill minigame. The score sets how strong the action is. Scores past set thresholds count as crits.
-- The other players watch the minigame live as it is played.
-- Minigames happen only on player turns. There are no defensive minigames when the boss attacks.
-- The boss fight works like a raid boss, with mechanics such as telegraphed attacks and adds.
+- When the boss attacks, one, two or three players defend together in a minigame of their own. How well they play sets the damage they take.
+- The other players watch every minigame live as it is played.
 - The encounter ends when the boss dies or every player dies.
-- The boss can mark the tiles it will hit next turn, so players spend part of their turn moving out of danger.
+
+The game had a tactics grid with movement and action points until 2026-12-24. The owner didn't like the grid, so defense minigames replaced it. The rules are under "The fight without a grid" in part 4.
 
 ### Turn order
 
 Turns go in a fixed rotation with no speed stat, so every player gets the same number of turns.
 
-A round is a player phase followed by an enemy phase. Every player acts, then the boss and its adds act, then the next round starts.
+A round is a player phase followed by an enemy phase. Every player uses one ability, then the boss attacks twice, then the next round starts.
 
 Players act in a fixed order within the player phase for now.
-
-Each player spends a pool of action points on moving, attacking and abilities. This is a first try. The owner hasn't liked action points in other games, so expect to revisit it after playtesting.
-
-### Melee movement (proposed, not agreed)
-
-The owner finds melee movement clumsy in tactics games. Melee has to walk up next to a target, which then hits back. This matters once a melee damage class exists.
-
-- Melee abilities carry their own movement, like a charge or a leap that ends in a strike. Melee never spends a separate move just to reach the boss.
-- The boss is large and covers several tiles. Its front, sides and back matter, as in a raid. For example, it cleaves in front and tail-swipes behind, so where melee stands is a real choice.
 
 ### Design risks
 
@@ -41,7 +32,7 @@ The owner finds melee movement clumsy in tactics games. Melee has to walk up nex
 
 - The first version has one boss.
 - Each fight stands alone. Nothing carries over between fights, so there are no levels, gear or saved characters.
-- A fight lasts 15 to 20 rounds. At two to three minutes per round with four players, that is roughly 30 to 60 minutes.
+- A fight lasts about 3 to 10 rounds, depending on how many play and how well.
 
 ## 3. Platform and tech
 
@@ -114,6 +105,8 @@ Every player can also move and revive.
 
 ### Turn economy
 
+Replaced on 2026-12-24. See "The fight without a grid" below.
+
 Each player gets 4 action points per turn. Moving one tile costs 1 point. A minigame ability costs 2 points, and a player can use at most one per turn, so the wait between your turns stays short. A charge-style ability would move the player as part of the ability.
 
 ### The fight as built in milestone 5
@@ -162,6 +155,31 @@ These replace the matching rules above.
 - When both tanks taunt, the last taunt wins.
 - Whack-a-mole works on the numpad with num lock on or off, on the number row, and on QWE, ASD and ZXC. A quick hit is worth full marks and a slow one 60%. A bomb costs 15 points, a bunny 10 and an empty hole 3. Confused turns the grid upside down, with the right keys still shown under each hole. Blind hides each mole 0.35 seconds after it pops up. An inspired carnie's moles stay up longer.
 
+### The fight without a grid (2026-12-24)
+
+The owner said the grid and tiles didn't work well and wasn't fluid. Three prototypes followed: standing in big spots, dodging in real time, and defending in minigames. The owner picked the defense minigames. These rules replace every rule above about tiles, ranges, movement, action points, rubble cover, marked attacks and imps on the board.
+
+- On your turn you use one ability or revive someone, and then your turn is over. You can also skip. Every ability reaches everyone, and a crit no longer gives back an action point.
+- The dragon attacks twice each round, in a fixed cycle of five turns: bite then fire, tail then rocks, fire then bite, imps then tail, rocks then imps.
+- Each attack is a minigame for the players it picks. Everyone else watches live.
+
+| Attack | Players | How to defend | Damage |
+|---|---|---|---|
+| Bite | 1 | Press as the ring closes. A ring that breaks is a fake | 20 a snap, 7 for a graze |
+| Tail sweep | 2 | Jump as the tail reaches you | 14 a sweep |
+| Falling rocks | 2 | Each holds one end of a blanket. Move together to catch the rocks | 11 a rock, to both |
+| Imps | 2 | Click the imps before they land. Either player can swat any imp | 10 an imp, and Confused |
+| Fire breath | 3 | Hold to block while the fire points at you, and rest to get your breath back | 14 a burn, and Blind |
+
+- A small party defends with everyone it has. A player who plays perfectly can always avoid all the damage, and the unit tests check this for every attack.
+- The dragon picks a taunting fighter first. After that it picks whoever hasn't defended yet this turn, sat out last turn, or did the most damage this round. It never picks someone who is offline while a teammate is there.
+- When nobody takes any damage in a defense, the defenders strike back for 30.
+- The dragon has 190 health for each fighter. At half health it enrages, and its attacks get 12% faster and a little longer.
+- A taunt sends every attack at the taunter. Bumper car hits back once for each attack that hurts the carnie. Called shot makes the dragon skip its second attack. Anthem makes each ally's next minigame easier, on their turn or the dragon's. Dirge weakens both attacks of the dragon's next turn. Cleansing chord removes one debuff from everyone, and a crit removes them all.
+- Any fighter can revive a downed teammate on their turn, without standing next to them.
+- An attack starts once every defender's screen has shown the warning, or after 30 seconds. Each client and the server judge a defense from the same seed and the same timed inputs, and the server's verdict counts.
+- Practice mode has every dragon attack, played alone.
+
 ### Status effects that distort minigames
 
 Negative effects change how the minigame plays, not only the numbers. An effect may hit each class differently.
@@ -175,7 +193,7 @@ Boss mechanics apply the negative effects, and some abilities remove them.
 
 ### Death and revival
 
-Any living player can revive a downed teammate by standing next to them, so the party can recover when the surgeon dies. Each player can be revived once per fight.
+Any living player can revive a downed teammate on their turn, so the party can recover when the surgeon dies. Each player can be revived once per fight.
 
 The revive is a two-player relayed rhythm. The downed player sees a tempo on their screen and taps along to it. The reviver never sees the original. They get the downed player's taps instead and have to match that tempo. The game records the downed player's taps and plays them back to the reviver with exact timing, so network lag can't distort the pattern. The score compares the reviver's taps with the original tempo, so mistakes from both players add up and both have to play well.
 
@@ -193,7 +211,7 @@ Each ability sets its own rule. A small heal forgives a few wall touches, with e
 
 ### The first boss: a dragon in a stone castle
 
-This boss is a proof of concept. It should show whether the core loop is fun, not be the final content.
+This boss is a proof of concept. It should show whether the core loop is fun, not be the final content. This is the original design for the grid. "The fight without a grid" in part 4 has the attacks as they are now.
 
 Phase one attacks:
 
@@ -221,13 +239,16 @@ Art comes from a mix of sources, in this order of preference:
 2. Generated art where no pack fits.
 3. Art drawn in code for minigames, effects and interface.
 
-- Style: pixel art, so packs and generated images can be matched to each other.
-- Camera: top-down, with characters drawn from slightly above. An isometric view like Final Fantasy Tactics can come later if the game proves fun.
-- Generated art: Claude runs an image model such as Flux or Stable Diffusion on the owner's desktop GPU over SSH, then cleans up and scales the output to match the pixel style.
+- Style: doodles, like ink and marker drawings cut out of paper. The owner chose this on 2026-12-24 because the first art looked too realistic.
+- Camera: from the side, with the party on the left and the dragon on the right.
+- Movement: code moves the cutouts like paper puppets, so there are no animation frames. Everyone sways, hops, lunges, flinches and falls over.
+- Generated art: Claude runs Stable Diffusion on the owner's desktop GPU over SSH, then cuts the drawings out.
 
 - First pass, 2026-12-02: SDXL with the Pixel Art XL add-on drew the dragon, the four classes, the imp, rubble and the floor. The owner went with Claude's picks from the candidates. Fighters stand on a base in their class colour, so the board still matches the stats charts. `CREDITS.md` lists the models and their licenses and how to regenerate the art.
 
 - Second pass, 2026-12-24: a title scene from the same model. `art/build-sprites.py` recolors the dragon red for phase two and draws the rubble, because the model kept drawing walls instead of rock piles.
+
+- Third pass, 2026-12-24: doodles replaced all of the art above. `art/build-sprites.py` cuts each drawing out with a white paper edge, and draws the bomb and the mole's helmet itself. The title screen is the cave with the cast standing in it.
 
 Sound follows the same order. The bard's rhythm game needs songs with a known tempo, so its music must come with or be given a tempo map.
 
@@ -268,7 +289,6 @@ Each milestone ends with something the owner can play. Claude stops after every 
 
 ## Open questions
 
-- Melee movement. The ideas under "Melee movement" in part 1 apply to a future melee damage class.
 - Letting the party choose who goes next in the player phase, so players can set up combos. The owner is thinking about it.
 - Whether two players may pick the same class.
 - Revive. The owner doesn't like the heartbeat relay: it isn't clear what's happening and it doesn't work well. A redesign is on hold at the owner's request. Options raised on 2026-12-01: a solo CPR lane like the bard's songs, the relay shown as visible notes, or the defibrillator over voice from "Ideas for later". Until then the relay stays as built.

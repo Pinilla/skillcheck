@@ -1,7 +1,7 @@
 import type { ClassId } from "./abilities.ts";
+import type { DefenseMove, MovesByDefender } from "./defenses/defense.ts";
 import type { Effect } from "./effects.ts";
 import type { FightEvent, FightState } from "./fight/state.ts";
-import type { Point } from "./geometry.ts";
 import type { MinigameResult, MinigameStep } from "./minigames/minigame.ts";
 
 export type PlayerSummary = {
@@ -47,11 +47,13 @@ export type ClientMessage =
   | { type: "begin"; turnId: number; startMs: number }
   | { type: "steps"; turnId: number; steps: MinigameStep[] }
   | { type: "finish"; turnId: number; result: MinigameResult; leadTaps?: number[] }
-  | { type: "start-fight" }
-  | { type: "fight-move"; to: Point }
+  | { type: "start-fight"; seed?: number }
   | { type: "fight-ability"; abilityId: string; targetId?: string; seed?: number }
   | { type: "fight-revive"; downedId: string; seed?: number }
-  | { type: "end-turn" }
+  | { type: "skip-turn" }
+  | { type: "defense-ready"; defenseId: number }
+  | { type: "defense-moves"; defenseId: number; moves: DefenseMove[] }
+  | { type: "defense-done"; defenseId: number }
   | { type: "leave" };
 
 export type ServerMessage =
@@ -64,6 +66,8 @@ export type ServerMessage =
   | { type: "finish"; turnId: number; result: MinigameResult; final: boolean }
   | { type: "cancelled"; turnId: number; reason: string }
   | { type: "fight"; fight: FightState; events: FightEvent[] }
+  | { type: "defense-start"; defenseId: number; elapsedMs: number; moves: MovesByDefender }
+  | { type: "defense-moves"; defenseId: number; defenderId: string; moves: DefenseMove[] }
   | { type: "error"; message: string };
 
 export const MAX_PLAYERS = 4;

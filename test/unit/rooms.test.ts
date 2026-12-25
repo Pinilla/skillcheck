@@ -58,11 +58,11 @@ function guestIn(code: string, name: string, classId: ClassId): FakeClient {
   return guest;
 }
 
-function roomWithTwo() {
+function roomWithTwo(guestClass: ClassId = "bard") {
   startRooms();
   const { host, code } = createdRoom();
   joinAs(host, "Ann", "gunslinger");
-  const guest = guestIn(code, "Ben", "bard");
+  const guest = guestIn(code, "Ben", guestClass);
   return { host, guest, code };
 }
 
@@ -278,22 +278,6 @@ describe("rooms", () => {
     assert.equal(update.events[0]?.text, "Ann's Quick draw for 36 damage.");
   });
 
-  test("an ability out of range is refused before any minigame starts", () => {
-    const { host } = roomWithTwo();
-    host.say({ type: "start-fight" });
-    host.say({ type: "fight-ability", abilityId: "fan-the-hammer" });
-    assert.match(host.last("error").message, /out of range/);
-    assert.equal(host.all("turn").length, 0);
-  });
-
-  test("moving in a fight is shared with everyone", () => {
-    const { host, guest } = roomWithTwo();
-    host.say({ type: "start-fight" });
-    host.say({ type: "fight-move", to: { x: 3, y: 8 } });
-    const ann = guest.last("fight").fight.fighters[0];
-    assert.deepEqual(ann?.tile, { x: 3, y: 8 });
-  });
-
   test("free play waits until the fight is over", () => {
     const { host } = roomWithTwo();
     host.say({ type: "start-fight" });
@@ -326,59 +310,129 @@ describe("rooms", () => {
     assert.equal(back.last("fight").fight.fighters.length, 2);
   });
 
-  test("in a fight, a revive runs the relay and brings the teammate back", () => {
+  test("skipping a turn hands it to the next fighter for everyone", () => {
     const { host, guest } = roomWithTwo();
-    const annId = host.last("joined").playerId;
-    const clients = new Map([
-      [annId, host],
-      [guest.last("joined").playerId, guest],
-    ]);
     host.say({ type: "start-fight" });
-    for (let turn = 0; turn < 40; turn++) {
-      const fight = host.last("fight").fight;
-      if (fight.fighters.some((fighter) => fighter.downed) || fight.outcome !== undefined) {
-        break;
-      }
-      clients.get(fight.activeId ?? "")?.say({ type: "end-turn" });
-    }
-    const fight = host.last("fight").fight;
-    const downed = fight.fighters.find((fighter) => fighter.downed);
-    const reviver = fight.fighters.find((fighter) => !fighter.downed);
-    assert.ok(downed && reviver, "someone should be down with someone left to help");
-    const reviverClient = clients.get(reviver.id);
-    const downedClient = clients.get(downed.id);
-    assert.ok(reviverClient && downedClient);
-    if (fight.activeId !== reviver.id) {
-      downedClient.say({ type: "end-turn" });
-    }
-    const next = { x: downed.tile.x + 1, y: downed.tile.y };
-    reviverClient.say({ type: "fight-move", to: next });
-    reviverClient.say({ type: "fight-revive", downedId: downed.id, seed: 5 });
-    const lead = downedClient.last("turn").turn;
-    assert.equal(lead.playerId, downed.id);
-    const steady = { failed: false, score: 0.8, summary: "Kept 12 of 12 beats." };
-    downedClient.say({ type: "finish", turnId: lead.turnId, result: steady, leadTaps: [1, 2] });
-    const follow = reviverClient.last("turn").turn;
-    reviverClient.say({ type: "finish", turnId: follow.turnId, result: steady });
-    const after = host.last("fight").fight.fighters.find((fighter) => fighter.id === downed.id);
-    assert.equal(after?.downed, false);
-    assert.equal(after?.revived, true);
+    host.say({ type: "skip-turn" });
+    assert.equal(guest.last("fight").fight.activeId, guest.last("joined").playerId);
   });
 
-  test("a fighter blinded by the flame plays their next minigame blind", () => {
-    startRooms();
-    const { host } = createdRoom();
-    joinAs(host, "Ann", "gunslinger");
-    host.say({ type: "start-fight" });
-    for (let turn = 0; turn < 10; turn++) {
-      const ann = host.last("fight").fight.fighters[0];
-      if ((ann?.debuffs.blind ?? 0) > 0) {
-        break;
-      }
-      host.say({ type: "end-turn" });
-    }
-    assert.ok((host.last("fight").fight.fighters[0]?.debuffs.blind ?? 0) > 0);
-    host.say({ type: "fight-ability", abilityId: "quick-draw" });
-    assert.deepEqual(host.last("turn").turn.play.effects, ["blind"]);
+  test("a defense starts once its defenders are ready", () => {
+    const party = fightAtDefense();
+    const [first, ...others] = party.defenders;
+    assert.equal(party.host.all("defense-start").length, 0);
+    first?.say({ type: "defense-ready", defenseId: party.defenseId });
+    assert.equal(party.host.all("defense-start").length, others.length === 0 ? 1 : 0);
+    others.forEach((other) => other.say({ type: "defense-ready", defenseId: party.defenseId }));
+    assert.equal(party.guest.last("defense-start").defenseId, party.defenseId);
+  });
+
+  test("a defender's moves reach everyone else but not the defender", () => {
+    const { defenders, watchers, defenseId } = startedDefense();
+    const moves = [{ kind: "press" as const, atMs: 900, at: { x: 0, y: 0 } }];
+    defenders[0]?.say({ type: "defense-moves", defenseId, moves });
+    assert.deepEqual(watchers[0]?.last("defense-moves").moves, moves);
+    assert.equal(defenders[0]?.all("defense-moves").length, 0);
+  });
+
+  test("moves from someone who isn't defending are ignored", () => {
+    const { defenders, watchers, defenseId } = startedDefense();
+    const moves = [{ kind: "release" as const, atMs: 900 }];
+    watchers[0]?.say({ type: "defense-moves", defenseId, moves });
+    assert.equal(defenders[0]?.all("defense-moves").length, 0);
+  });
+
+  test("when the defenders are done, the server judges and the next attack begins", () => {
+    const { host, defenders, defenseId } = startedDefense();
+    defenders.forEach((client) => client.say({ type: "defense-done", defenseId }));
+    const { fight, events } = host.last("fight");
+    assert.match(events[0]?.text ?? "", /^The dragon bites/);
+    assert.equal(fight.defense?.id, defenseId + 1);
+  });
+
+  test("someone who reconnects mid-defense gets the moves so far", () => {
+    const { defenders, watchers, code, defenseId } = startedDefense();
+    const moves = [{ kind: "release" as const, atMs: 900 }];
+    defenders[0]?.say({ type: "defense-moves", defenseId, moves });
+    const watcherId = watchers[0]?.last("joined").playerId ?? "";
+    watchers[0]?.session.disconnect();
+    const back = connectClient();
+    back.say({ type: "hello", room: code, playerId: watcherId });
+    const defenderId = defenders[0]?.last("joined").playerId ?? "";
+    assert.deepEqual(back.last("defense-start").moves[defenderId], moves);
+  });
+
+  test("when the only defender leaves, the dragon's turn goes on", () => {
+    const { defenders, watchers, defenseId } = startedDefense();
+    defenders[0]?.say({ type: "leave" });
+    assert.notEqual(watchers[0]?.last("fight").fight.defense?.id, defenseId);
+  });
+
+  test("in a fight, a revive runs the relay and brings the teammate back", () => {
+    const { downed, reviver } = fightWithSomeoneDown();
+    const downedId = downed.last("joined").playerId;
+    reviver.say({ type: "fight-revive", downedId, seed: 5 });
+    const lead = downed.last("turn").turn;
+    assert.equal(lead.playerId, downedId);
+    const steady = { failed: false, score: 0.8, summary: "Kept 12 of 12 beats." };
+    downed.say({ type: "finish", turnId: lead.turnId, result: steady, leadTaps: [1, 2] });
+    const follow = reviver.last("turn").turn;
+    reviver.say({ type: "finish", turnId: follow.turnId, result: steady });
+    const fighters = reviver.last("fight").fight.fighters;
+    const after = fighters.find((fighter) => fighter.id === downedId);
+    assert.deepEqual([after?.downed, after?.revived], [false, true]);
   });
 });
+
+function clientsById(...clients: FakeClient[]): Map<string, FakeClient> {
+  return new Map(clients.map((client) => [client.last("joined").playerId, client]));
+}
+
+function fightAtDefense() {
+  const party = roomWithTwo();
+  const { host, guest } = party;
+  host.say({ type: "start-fight", seed: 5 });
+  host.say({ type: "skip-turn" });
+  guest.say({ type: "skip-turn" });
+  const defense = host.last("fight").fight.defense;
+  assert.ok(defense, "expected the dragon to attack");
+  const clients = [...clientsById(host, guest)];
+  return {
+    ...party,
+    defenseId: defense.id,
+    defenders: clients.filter(([id]) => defense.defenderIds.includes(id)).map(([, one]) => one),
+    watchers: clients.filter(([id]) => !defense.defenderIds.includes(id)).map(([, one]) => one),
+  };
+}
+
+function startedDefense() {
+  const party = fightAtDefense();
+  for (const defender of party.defenders) {
+    defender.say({ type: "defense-ready", defenseId: party.defenseId });
+  }
+  return party;
+}
+
+function fightWithSomeoneDown() {
+  const { host, guest } = roomWithTwo("troll");
+  const clients = clientsById(host, guest);
+  host.say({ type: "start-fight", seed: 5 });
+  for (let step = 0; step < 40; step++) {
+    const { fighters, defense, activeId } = host.last("fight").fight;
+    const downed = fighters.find((fighter) => fighter.downed);
+    if (downed !== undefined && activeId !== undefined) {
+      const down = clients.get(downed.id);
+      const reviver = clients.get(activeId);
+      assert.ok(down && reviver);
+      return { downed: down, reviver };
+    }
+    clients.get(activeId ?? "")?.say({ type: "skip-turn" });
+    for (const id of defense?.defenderIds ?? []) {
+      clients.get(id)?.say({ type: "defense-ready", defenseId: defense?.id ?? 0 });
+    }
+    for (const id of defense?.defenderIds ?? []) {
+      clients.get(id)?.say({ type: "defense-done", defenseId: defense?.id ?? 0 });
+    }
+  }
+  throw new Error("nobody went down with someone left to help");
+}

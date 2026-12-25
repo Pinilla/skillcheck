@@ -1,23 +1,25 @@
 import type { Application, Ticker } from "pixi.js";
 import type { Ability } from "../../game/abilities.ts";
+import { ARENA } from "../../game/arena.ts";
+import type { DefenseMove } from "../../game/defenses/defense.ts";
+import { allyTargets, needsAlly } from "../../game/fight/fight.ts";
 import {
-  enemiesInRange,
-  needsAlly,
-  targetsInRange,
-  walkableTiles,
-} from "../../game/fight/fight.ts";
-import { ABILITY_RULES } from "../../game/fight/rules.ts";
-import type { FightEvent, FightState } from "../../game/fight/state.ts";
-import type { ClientMessage } from "../../game/protocol.ts";
-import { tileKey } from "../../game/fight/board.ts";
-import { fitBox, viewToArena, type ArenaFit } from "../arena-layout.ts";
+  fighterById,
+  type FightEvent,
+  type FightState,
+  type PendingDefense,
+} from "../../game/fight/state.ts";
+import type { ClientMessage, ServerMessage } from "../../game/protocol.ts";
+import { fitBox, type ArenaFit } from "../arena-layout.ts";
 import { mountArena, type MountedArena } from "../arena-mount.ts";
+import { startDefenseSession, type DefenseSession } from "../defense/defense-session.ts";
+import type { Cast } from "../defense/scene-parts.ts";
+import { attackBanner } from "../defense/attack-banner.ts";
 import { showScene } from "../dom.ts";
 import { fixedSeed } from "../page-options.ts";
 import { playSound } from "../sound/effects.ts";
-import { BOARD_EXTENT } from "./board-geometry.ts";
-import { createFightBoard, type FightBoard } from "./fight-board.ts";
-import { fightPanel, type TargetChoice, type TargetPicking } from "./fight-panel.ts";
+import { fightPanel, type TargetPicking } from "./fight-panel.ts";
+import { createFightStage, type FightStage } from "./fight-stage.ts";
 import { renderFightStats } from "./fight-stats.ts";
 
 export type FightScreenHandlers = {
@@ -28,6 +30,8 @@ export type FightScreenHandlers = {
 
 export type FightScreen = {
   receive(fight: FightState, events: readonly FightEvent[]): void;
+  startDefense(start: DefenseStart): void;
+  receiveMoves(defenseId: number, defenderId: string, moves: readonly DefenseMove[]): void;
   stopWaiting(): void;
   wantsScreen(): boolean;
   dismiss(): void;
@@ -35,15 +39,22 @@ export type FightScreen = {
   hide(): void;
 };
 
+type DefenseStart = Extract<ServerMessage, { type: "defense-start" }>;
+
+type StartedDefense = {
+  defenseId: number;
+  startedAtMs: number;
+  moves: Record<string, DefenseMove[]>;
+};
+
 type Shown = {
-  board: FightBoard;
+  stage: FightStage;
   arena: MountedArena;
 };
 
-const MOVE_PAUSE_MS = 150;
-const EVENT_PAUSE_MS = 700;
+const EVENT_PAUSE_MS = 850;
+const WARNING_MS = 3000;
 const LOG_LENGTH = 30;
-const PRIMARY_BUTTON = 0;
 const PANEL_WIDTH = 320;
 
 export function createFightScreen(
@@ -56,6 +67,10 @@ export function createFightScreen(
   let dismissed = false;
   let shown: Shown | undefined;
   let pauseTimer: ReturnType<typeof setTimeout> | undefined;
+  let warningTimer: ReturnType<typeof setTimeout> | undefined;
+  let warnedDefenseId: number | undefined;
+  let started: StartedDefense | undefined;
+  let session: DefenseSession | undefined;
   let picking: TargetPicking | undefined;
   let awaitingServer = false;
   let statsHidden = false;
@@ -71,8 +86,8 @@ export function createFightScreen(
     awaitingServer = false;
     displayed ??= fight;
     queue.push(...events);
-    if (events.length === 0 && pauseTimer === undefined && queue.length === 0) {
-      displayed = fight;
+    if (session !== undefined && !isPending(started?.defenseId)) {
+      endDefense();
     }
     if (shown !== undefined) {
       playNext();
@@ -80,56 +95,147 @@ export function createFightScreen(
   }
 
   function playNext() {
-    if (pauseTimer !== undefined || shown === undefined) {
+    if (pauseTimer !== undefined || shown === undefined || session !== undefined) {
+      return;
+    }
+    if (isPending(started?.defenseId)) {
+      skipToDefense();
       return;
     }
     const event = queue.shift();
     if (event === undefined) {
       displayed = latest;
+      warnOfDefense();
       render();
       return;
     }
     displayed = event.after;
-    log.unshift(event.text);
-    log.length = Math.min(log.length, LOG_LENGTH);
-    if (event.popup !== undefined && event.tile !== undefined) {
-      shown.board.popup(event.popup, event.tile, event.tone, performance.now());
-    }
+    addToLog(event);
+    shown.stage.react(event, performance.now());
     if (event.sound !== undefined) {
       playSound(event.sound);
     }
     pauseTimer = setTimeout(() => {
       pauseTimer = undefined;
       playNext();
-    }, pauseAfter(event));
+    }, EVENT_PAUSE_MS);
     render();
+  }
+
+  function addToLog(event: FightEvent) {
+    log.unshift(event.text);
+    log.length = Math.min(log.length, LOG_LENGTH);
+  }
+
+  function isPending(defenseId: number | undefined): boolean {
+    return defenseId !== undefined && latest?.defense?.id === defenseId;
+  }
+
+  function warnOfDefense() {
+    const defense = latest?.defense;
+    if (defense === undefined || defense.id === warnedDefenseId) {
+      return;
+    }
+    warnedDefenseId = defense.id;
+    playSound("roar");
+    warningTimer = setTimeout(() => {
+      warningTimer = undefined;
+      if (defense.defenderIds.includes(handlers.myId() ?? "")) {
+        handlers.send({ type: "defense-ready", defenseId: defense.id });
+      }
+    }, WARNING_MS);
+  }
+
+  function startDefense(start: DefenseStart) {
+    started = {
+      defenseId: start.defenseId,
+      startedAtMs: performance.now() - start.elapsedMs,
+      moves: Object.fromEntries(Object.entries(start.moves).map(([id, moves]) => [id, [...moves]])),
+    };
+    if (shown !== undefined) {
+      skipToDefense();
+    }
+  }
+
+  function skipToDefense() {
+    for (const event of queue.splice(0)) {
+      addToLog(event);
+    }
+    stopTimers();
+    displayed = latest;
+    const defense = latest?.defense;
+    if (shown === undefined || started === undefined || defense === undefined) {
+      return;
+    }
+    session?.stop();
+    shown.stage.view.visible = false;
+    ui.replaceChildren();
+    showScene("defense");
+    session = startDefenseSession({
+      app,
+      setup: defense,
+      cast: castOf(defense),
+      startedAtMs: started.startedAtMs,
+      moves: started.moves,
+      sendMoves: (moves) => handlers.send({ type: "defense-moves", defenseId: defense.id, moves }),
+      onEnd: () => {
+        if (defense.defenderIds.includes(handlers.myId() ?? "")) {
+          handlers.send({ type: "defense-done", defenseId: defense.id });
+        }
+      },
+    });
+  }
+
+  function castOf(defense: PendingDefense): Cast {
+    const fight = latest;
+    return {
+      myId: defense.defenderIds.find((id) => id === handlers.myId()),
+      classOf: (id) => (fight === undefined ? "troll" : fighterById(fight, id)?.classId) ?? "troll",
+      nameOf: (id) => (fight === undefined ? "" : fighterById(fight, id)?.name) ?? "",
+    };
+  }
+
+  function endDefense() {
+    session?.stop();
+    session = undefined;
+    started = undefined;
+    if (shown !== undefined) {
+      shown.stage.view.visible = true;
+      showScene("fight");
+    }
+  }
+
+  function receiveMoves(defenseId: number, defenderId: string, moves: readonly DefenseMove[]) {
+    if (started?.defenseId !== defenseId) {
+      return;
+    }
+    (started.moves[defenderId] ??= []).push(...moves);
+    session?.receive(defenderId, moves);
+  }
+
+  function isCaughtUp(): boolean {
+    return pauseTimer === undefined && queue.length === 0;
   }
 
   function controlsEnabled(): boolean {
     return (
       shown !== undefined &&
       !awaitingServer &&
-      pauseTimer === undefined &&
-      queue.length === 0 &&
-      displayed !== undefined &&
-      displayed.outcome === undefined &&
-      displayed.activeId !== undefined &&
+      isCaughtUp() &&
+      displayed?.outcome === undefined &&
+      displayed?.activeId !== undefined &&
       displayed.activeId === handlers.myId()
     );
   }
 
   function render() {
     const fight = displayed;
-    if (shown === undefined || fight === undefined) {
+    if (shown === undefined || fight === undefined || session !== undefined) {
       return;
     }
     const enabled = controlsEnabled();
     const myId = handlers.myId();
-    const walkable =
-      enabled && myId !== undefined && picking === undefined
-        ? walkableTiles(fight, myId)
-        : new Map();
-    shown.board.render(fight, { walkable });
+    shown.stage.render(fight);
     document.body.dataset.fightTurn = enabled ? "mine" : "waiting";
     document.body.dataset.fightOutcome = fight.outcome ?? "";
     const showingStats = isShowingStats();
@@ -149,7 +255,7 @@ export function createFightScreen(
       onRevive: (downed) => {
         sendAction({ type: "fight-revive", downedId: downed.id, seed: fixedSeed() });
       },
-      onEndTurn: () => sendAction({ type: "end-turn" }),
+      onSkipTurn: () => sendAction({ type: "skip-turn" }),
       onBackToRoom: () => {
         dismissed = true;
         handlers.onBackToRoom();
@@ -157,19 +263,22 @@ export function createFightScreen(
       statsShown: showingStats,
       onShowStats: () => setStatsHidden(false),
     });
-    const stats = showingStats
-      ? [renderFightStats({ fight, onHide: () => setStatsHidden(true) })]
-      : [];
-    ui.replaceChildren(panel, ...stats);
+    ui.replaceChildren(panel, ...bannerFor(fight), ...statsFor(fight, showingStats));
+  }
+
+  function bannerFor(fight: FightState): HTMLElement[] {
+    if (fight.defense === undefined || !isCaughtUp()) {
+      return [];
+    }
+    return [attackBanner(fight.defense, castOf(fight.defense))];
+  }
+
+  function statsFor(fight: FightState, showing: boolean): HTMLElement[] {
+    return showing ? [renderFightStats({ fight, onHide: () => setStatsHidden(true) })] : [];
   }
 
   function isShowingStats(): boolean {
-    return (
-      !statsHidden &&
-      displayed?.outcome !== undefined &&
-      pauseTimer === undefined &&
-      queue.length === 0
-    );
+    return !statsHidden && displayed?.outcome !== undefined && isCaughtUp();
   }
 
   function setStatsHidden(hidden: boolean) {
@@ -178,27 +287,13 @@ export function createFightScreen(
   }
 
   function chooseAbility(ability: Ability) {
-    const choices = targetChoices(ability);
-    if (choices.length > 1 || (choices.length === 1 && needsAlly(ability.id))) {
-      picking = { ability, choices };
-      render();
+    const myId = handlers.myId();
+    if (displayed === undefined || myId === undefined || !needsAlly(ability.id)) {
+      useAbility(ability, undefined);
       return;
     }
-    useAbility(ability, choices[0]?.id);
-  }
-
-  function targetChoices(ability: Ability): TargetChoice[] {
-    const myId = handlers.myId();
-    if (displayed === undefined || myId === undefined) {
-      return [];
-    }
-    if (needsAlly(ability.id)) {
-      return targetsInRange(displayed, myId, ability.id);
-    }
-    if (ABILITY_RULES[ability.id]?.target === "enemy") {
-      return enemiesInRange(displayed, myId, ability.id);
-    }
-    return [];
+    picking = { ability, choices: allyTargets(displayed, myId, ability.id) };
+    render();
   }
 
   function useAbility(ability: Ability, targetId: string | undefined) {
@@ -212,41 +307,9 @@ export function createFightScreen(
     render();
   }
 
-  function stopAwaiting() {
-    awaitingServer = false;
-    render();
-  }
-
   function cancelPick() {
     picking = undefined;
     render();
-  }
-
-  function onPointerDown(event: PointerEvent) {
-    const myId = handlers.myId();
-    if (
-      event.button !== PRIMARY_BUTTON ||
-      shown === undefined ||
-      !controlsEnabled() ||
-      myId === undefined
-    ) {
-      return;
-    }
-    const tile = shown.board.tileAt(arenaPointOf(event));
-    const fight = displayed;
-    if (tile === undefined || fight === undefined || picking !== undefined) {
-      return;
-    }
-    const cost = walkableTiles(fight, myId).get(tileKey(tile));
-    if (cost !== undefined && cost > 0) {
-      sendAction({ type: "fight-move", to: tile });
-    }
-  }
-
-  function arenaPointOf(event: PointerEvent) {
-    const bounds = app.canvas.getBoundingClientRect();
-    const fit = fitBoard(app.screen.width, app.screen.height);
-    return viewToArena(fit, { x: event.clientX - bounds.left, y: event.clientY - bounds.top });
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -256,12 +319,24 @@ export function createFightScreen(
   }
 
   function animate(_ticker: Ticker) {
-    shown?.board.animate(performance.now());
+    shown?.stage.animate(performance.now());
+  }
+
+  function stopTimers() {
+    clearTimeout(pauseTimer);
+    clearTimeout(warningTimer);
+    pauseTimer = undefined;
+    warningTimer = undefined;
   }
 
   return {
     receive,
-    stopWaiting: stopAwaiting,
+    startDefense,
+    receiveMoves,
+    stopWaiting() {
+      awaitingServer = false;
+      render();
+    },
     wantsScreen: () => latest !== undefined && !dismissed,
     dismiss() {
       dismissed = true;
@@ -270,11 +345,10 @@ export function createFightScreen(
       if (shown !== undefined) {
         return;
       }
-      const board = createFightBoard();
-      shown = { board, arena: mountArena(app, board.view, fitBoard) };
+      const stage = createFightStage();
+      shown = { stage, arena: mountArena(app, stage.view, fitBesidePanel) };
       showScene("fight");
       app.ticker.add(animate);
-      app.canvas.addEventListener("pointerdown", onPointerDown);
       document.addEventListener("keydown", onKeyDown);
       render();
       playNext();
@@ -283,11 +357,12 @@ export function createFightScreen(
       if (shown === undefined) {
         return;
       }
-      clearTimeout(pauseTimer);
-      pauseTimer = undefined;
+      stopTimers();
+      session?.stop();
+      session = undefined;
+      warnedDefenseId = undefined;
       picking = undefined;
       app.ticker.remove(animate);
-      app.canvas.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
       shown.arena.unmount();
       shown = undefined;
@@ -298,10 +373,7 @@ export function createFightScreen(
   };
 }
 
-function fitBoard(screenWidth: number, screenHeight: number): ArenaFit {
-  return fitBox(Math.max(0, screenWidth - PANEL_WIDTH), screenHeight, BOARD_EXTENT, BOARD_EXTENT);
-}
-
-function pauseAfter(event: FightEvent): number {
-  return event.brief ? MOVE_PAUSE_MS : EVENT_PAUSE_MS;
+function fitBesidePanel(screenWidth: number, screenHeight: number): ArenaFit {
+  const width = Math.max(0, screenWidth - PANEL_WIDTH);
+  return fitBox(width, screenHeight, ARENA.width, ARENA.height);
 }

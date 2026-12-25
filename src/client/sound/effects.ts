@@ -4,7 +4,10 @@ import { playVoice, type NoiseVoice, type ToneVoice, type Voice } from "./voices
 
 export type SoundName =
   | FightSound
-  | "crit"
+  | "flame"
+  | "imps"
+  | "jump"
+  | "poof"
   | "gunshot"
   | "ricochet"
   | "typo"
@@ -16,7 +19,7 @@ export type SoundName =
   | "whiff";
 
 const RECIPES: Record<SoundName, readonly Voice[]> = {
-  step: [noise("lowpass", 700, 250, 0.09, 0.8)],
+  jump: [tone("sine", 260, 620, 0.14, 0.3)],
   stomp: [tone("sine", 90, 35, 0.35, 0.7), noise("lowpass", 300, 80, 0.25, 0.4)],
   hit: [tone("square", 220, 70, 0.14, 0.22), noise("bandpass", 1800, 500, 0.12, 0.4)],
   hurt: [tone("sawtooth", 260, 90, 0.2, 0.2), noise("lowpass", 900, 200, 0.15, 0.3)],
@@ -27,10 +30,8 @@ const RECIPES: Record<SoundName, readonly Voice[]> = {
     tone("square", 87, 39, 1.4, 0.2, 0.04),
     noise("lowpass", 1100, 180, 1.3, 0.5),
   ],
-  breath: [noise("bandpass", 350, 1800, 1, 1.6)],
   flame: [noise("lowpass", 2400, 300, 1.1, 0.7), noise("bandpass", 700, 250, 1.2, 0.4)],
   choke: [noise("bandpass", 900, 300, 0.12, 0.5), noise("bandpass", 800, 200, 0.18, 0.5, 0.2)],
-  crack: [noise("highpass", 2200, 900, 0.07, 0.4), noise("highpass", 1800, 700, 0.1, 0.4, 0.13)],
   debris: [noise("lowpass", 1400, 120, 0.6, 0.8), tone("sine", 75, 30, 0.5, 0.6)],
   heal: arpeggio([523, 659, 784], 0.07, 0.18),
   shield: [tone("triangle", 330, 660, 0.3, 0.3), tone("sine", 990, 1320, 0.35, 0.12, 0.08)],

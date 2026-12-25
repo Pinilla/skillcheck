@@ -1,4 +1,5 @@
 import { CLASS_NAMES, type ClassId } from "../game/abilities.ts";
+import type { DefenseMove } from "../game/defenses/defense.ts";
 import { ALL_EFFECTS, type Effect } from "../game/effects.ts";
 import type { MinigameResult, MinigameStep } from "../game/minigames/minigame.ts";
 import type { ClientMessage } from "../game/protocol.ts";
@@ -16,11 +17,17 @@ export function parseClientMessage(text: string): ClientMessage | undefined {
   switch (fields.type) {
     case "create-room":
     case "leave":
-    case "start-fight":
-    case "end-turn":
+    case "skip-turn":
       return { type: fields.type };
-    case "fight-move":
-      return fightMoveMessage(fields);
+    case "start-fight":
+      return { type: "start-fight", seed: seedIn(fields.seed) };
+    case "defense-ready":
+    case "defense-done":
+      return isFiniteNumber(fields.defenseId)
+        ? { type: fields.type, defenseId: fields.defenseId }
+        : undefined;
+    case "defense-moves":
+      return defenseMovesMessage(fields);
     case "fight-ability":
       return fightAbilityMessage(fields);
     case "fight-revive":
@@ -128,12 +135,33 @@ function finishMessage(fields: Fields): ClientMessage | undefined {
   };
 }
 
-function fightMoveMessage(fields: Fields): ClientMessage | undefined {
-  const to = fields.to;
-  if (!isObject(to) || !Number.isInteger(to.x) || !Number.isInteger(to.y)) {
+function defenseMovesMessage(fields: Fields): ClientMessage | undefined {
+  const moves = fields.moves;
+  if (
+    !isFiniteNumber(fields.defenseId) ||
+    !Array.isArray(moves) ||
+    moves.length > MAX_STEPS_PER_MESSAGE ||
+    !moves.every(isDefenseMove)
+  ) {
     return undefined;
   }
-  return { type: "fight-move", to: { x: Number(to.x), y: Number(to.y) } };
+  return { type: "defense-moves", defenseId: fields.defenseId, moves };
+}
+
+function isDefenseMove(value: unknown): value is DefenseMove {
+  if (!isObject(value) || !isFiniteNumber(value.atMs)) {
+    return false;
+  }
+  switch (value.kind) {
+    case "release":
+      return true;
+    case "press":
+      return isPoint(value.at);
+    case "steer":
+      return isFiniteNumber(value.x);
+    default:
+      return false;
+  }
 }
 
 function fightAbilityMessage(fields: Fields): ClientMessage | undefined {

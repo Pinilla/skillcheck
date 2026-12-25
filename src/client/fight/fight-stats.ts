@@ -5,11 +5,10 @@ import {
   DAMAGE_SOURCES,
   averageScore,
   emptyStats,
-  totalDamageDealt,
   totalDamageTaken,
-  type DamageSource,
   type FighterStats,
 } from "../../game/fight/stats.ts";
+import type { AttackKind } from "../../game/defenses/defense.ts";
 import { button, element } from "../dom.ts";
 import { PALETTE } from "../palette.ts";
 
@@ -48,18 +47,18 @@ const CLASS_COLORS: Record<ClassId, number> = {
   bard: PALETTE.bard,
 };
 
-const SOURCE_NAMES: Record<DamageSource, string> = {
-  bite: "bite",
-  tail: "tail",
-  flame: "flame",
-  debris: "debris",
+const SOURCE_NAMES: Record<AttackKind, string> = {
+  bite: "bites",
+  tail: "the tail",
+  flame: "fire",
+  rocks: "rocks",
   imps: "imps",
 };
 
 const STAT_LINES: readonly StatLine[] = [
-  { label: "Damage to the dragon", value: (stats) => `${stats.damageToDragon}` },
-  { label: "Damage to imps", value: (stats) => `${stats.damageToImps}` },
-  { label: "Imps popped", value: (stats) => `${stats.impsKilled}` },
+  { label: "Damage to the dragon", value: (stats) => `${stats.damageDealt}` },
+  { label: "Attacks without a scratch", value: (stats) => `${stats.cleanDefenses}` },
+  { label: "Imps swatted", value: (stats) => `${stats.impsKilled}` },
   { label: "Healing", value: (stats) => `${stats.healing}` },
   { label: "Shields given", value: (stats) => `${stats.shielding}` },
   { label: "Wasted healing", value: (stats) => `${stats.overhealing}` },
@@ -76,7 +75,7 @@ const STAT_LINES: readonly StatLine[] = [
   { label: "Fails", value: (stats) => `${stats.fails}` },
   { label: "Taunts", value: (stats) => `${stats.taunts}` },
   { label: "Debuffs cured", value: (stats) => `${stats.cures + stats.cleanses}` },
-  { label: "Flames choked", value: (stats) => `${stats.chokes}` },
+  { label: "Dragon attacks prevented", value: (stats) => `${stats.chokes}` },
   { label: "Allies inspired", value: (stats) => `${stats.inspired}` },
   { label: "Revives", value: (stats) => `${stats.revives}` },
   { label: "Times downed", value: (stats) => `${stats.timesDowned}` },
@@ -93,7 +92,7 @@ export function renderFightStats(options: FightStatsOptions): HTMLElement {
   return element("section", { className: "fight-stats" }, [
     element("div", { className: "stats-header" }, [
       element("h1", { text: resultLine(fight) }),
-      button("Show the board", options.onHide, "button secondary"),
+      button("Hide the stats", options.onHide, "button secondary"),
     ]),
     legend(series),
     awardCards(fight, series),
@@ -373,8 +372,8 @@ function hideTooltip(tooltip: HTMLElement) {
 function damageDealtRows(series: readonly Series[]): BarRow[] {
   return series.map((entry) => ({
     series: entry,
-    value: totalDamageDealt(entry.stats),
-    breakdown: `${entry.stats.damageToDragon} to the dragon, ${entry.stats.damageToImps} to imps`,
+    value: entry.stats.damageDealt,
+    breakdown: "abilities, counterattacks and hitting back",
   }));
 }
 

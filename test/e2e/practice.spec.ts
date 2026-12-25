@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { ABILITIES, abilityById, type AbilityMinigame } from "../../src/game/abilities.ts";
 import { mirroredVertically } from "../../src/game/arena.ts";
+import { ATTACKS } from "../../src/game/defenses/attacks.ts";
 import { NO_EFFECTS } from "../../src/game/effects.ts";
 import type { Point } from "../../src/game/geometry.ts";
 import { operationLayout } from "../../src/game/minigames/operation.ts";
@@ -46,6 +47,24 @@ test("every ability starts without errors and escape returns to the menu", async
     await page.keyboard.press("Escape");
     await expect(page.locator("body")).toHaveAttribute("data-scene", "practice-menu");
   }
+});
+
+test("every dragon attack can be practiced and left with escape", async ({ page }) => {
+  await openPracticeMenu(page);
+  for (const { name } of Object.values(ATTACKS)) {
+    await practiceDefense(page, name);
+    await page.waitForTimeout(300);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("body")).toHaveAttribute("data-scene", "practice-menu");
+  }
+});
+
+test("standing still for a practice bite shows the damage", async ({ page }) => {
+  await openPracticeMenu(page);
+  await practiceDefense(page, ATTACKS.bite.name);
+  await expect(page.getByRole("heading", { name: /^You took \d+ damage$/ })).toBeVisible({
+    timeout: 20_000,
+  });
 });
 
 test("typing the taunt lands it", async ({ page }) => {
@@ -191,6 +210,11 @@ async function openPracticeMenu(page: Page) {
   await page.goto(`/?seed=${SEED}`);
   await page.getByRole("button", { name: "Practice" }).click();
   await expect(page.locator("body")).toHaveAttribute("data-scene", "practice-menu");
+}
+
+async function practiceDefense(page: Page, name: string) {
+  await abilityButton(page, name).click();
+  await expect(page.locator("body")).toHaveAttribute("data-scene", "defense");
 }
 
 async function pickAbility(page: Page, name: string) {

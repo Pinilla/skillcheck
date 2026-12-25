@@ -1,26 +1,29 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { REVIVE, abilityById, type ClassId } from "../game/abilities.ts";
+import type { DefenseMove } from "../game/defenses/defense.ts";
 import type { Effect } from "../game/effects.ts";
 import {
   abilityRefusal,
   boostOf,
   debuffsOf,
   dropFighter,
-  endTurn,
-  moveFighter,
+  markAway,
+  markBack,
   resolveAbility,
+  resolveDefense,
   resolveRevive,
   reviveRefusal,
+  skipTurn,
   startFight,
 } from "../game/fight/fight.ts";
 import {
   livingFighters,
   type FightEvent,
-  type FightRefusal,
+  type Fighter,
   type FightState,
   type FightUpdate,
+  type PendingDefense,
 } from "../game/fight/state.ts";
-import type { Point } from "../game/geometry.ts";
 import type { MinigameResult, MinigameStep } from "../game/minigames/minigame.ts";
 import {
   MAX_NAME_LENGTH,
@@ -33,6 +36,7 @@ import {
 } from "../game/protocol.ts";
 import { randomSeed } from "../game/random.ts";
 import { parseClientMessage } from "./client-messages.ts";
+import { createDefenseRun, type DefenseRun } from "./defense-run.ts";
 
 export type Peer = { send(text: string): void };
 
@@ -87,6 +91,7 @@ type Room = {
   visitors: Set<Peer>;
   activity: Activity | undefined;
   fight: FightState | undefined;
+  defenseRun: DefenseRun | undefined;
   nextTurnId: number;
   expiry: ReturnType<typeof setTimeout> | undefined;
 };
@@ -147,10 +152,7 @@ export function createRooms(options: RoomsOptions): Rooms {
         finish(connection, message.turnId, message.result, message.leadTaps);
         return;
       case "start-fight":
-        beginFight(connection);
-        return;
-      case "fight-move":
-        moveInFight(connection, message.to);
+        beginFight(connection, message.seed);
         return;
       case "fight-ability":
         useAbilityInFight(connection, message.abilityId, message.targetId, message.seed);
@@ -158,8 +160,17 @@ export function createRooms(options: RoomsOptions): Rooms {
       case "fight-revive":
         reviveInFight(connection, message.downedId, message.seed);
         return;
-      case "end-turn":
-        endFightTurn(connection);
+      case "skip-turn":
+        skipFightTurn(connection);
+        return;
+      case "defense-ready":
+        defenseRunFor(connection, message.defenseId)?.markReady(connection.playerId ?? "");
+        return;
+      case "defense-moves":
+        relayDefenseMoves(connection, message.defenseId, message.moves);
+        return;
+      case "defense-done":
+        defenseRunFor(connection, message.defenseId)?.markDone(connection.playerId ?? "");
         return;
       case "leave":
         leaveRoom(connection);
@@ -174,6 +185,7 @@ export function createRooms(options: RoomsOptions): Rooms {
       visitors: new Set(),
       activity: undefined,
       fight: undefined,
+      defenseRun: undefined,
       nextTurnId: 1,
       expiry: undefined,
     };
@@ -229,10 +241,21 @@ export function createRooms(options: RoomsOptions): Rooms {
     connection.playerId = player.id;
     send(connection.peer, { type: "joined", playerId: player.id });
     broadcastRoom(room);
-    if (room.fight !== undefined) {
-      send(connection.peer, { type: "fight", fight: room.fight, events: [] });
-    }
+    returnToFight(connection.peer, room, player);
     catchUp(connection.peer, room.activity);
+  }
+
+  function returnToFight(peer: Peer, room: Room, player: Player) {
+    if (room.fight === undefined) {
+      return;
+    }
+    room.fight = markBack(room.fight, player.id);
+    send(peer, { type: "fight", fight: room.fight, events: [] });
+    const progress = room.defenseRun?.progress();
+    if (room.defenseRun !== undefined && progress !== undefined) {
+      send(peer, { type: "defense-start", defenseId: room.defenseRun.id, ...progress });
+    }
+    continueFight(room);
   }
 
   function catchUp(peer: Peer, activity: Activity | undefined) {
@@ -421,7 +444,7 @@ export function createRooms(options: RoomsOptions): Rooms {
     updateFight(room, resolveAbility(room.fight, playerId, use.abilityId, use.targetId, result));
   }
 
-  function beginFight(connection: Connection) {
+  function beginFight(connection: Connection, seed: number | undefined) {
     const room = connection.room;
     if (room === undefined || seatedPlayer(connection) === undefined || !isFree(connection)) {
       return;
@@ -433,7 +456,7 @@ export function createRooms(options: RoomsOptions): Rooms {
     const members = [...room.players.values()]
       .filter((player) => player.peer !== undefined)
       .map(({ id, name, classId }) => ({ id, name, classId }));
-    updateFight(room, { state: startFight(members), events: [] });
+    updateFight(room, { state: startFight(members, seed ?? randomSeed()), events: [] });
   }
 
   function fightTurnOwner(
@@ -447,17 +470,38 @@ export function createRooms(options: RoomsOptions): Rooms {
     return { room, fight: room.fight, player };
   }
 
-  function moveInFight(connection: Connection, to: Point) {
+  function skipFightTurn(connection: Connection) {
     const owner = fightTurnOwner(connection);
-    if (owner !== undefined) {
-      applyToFight(connection, owner.room, moveFighter(owner.fight, owner.player.id, to));
+    if (owner === undefined) {
+      return;
     }
+    const outcome = skipTurn(owner.fight, owner.player.id);
+    if ("refused" in outcome) {
+      send(connection.peer, { type: "error", message: outcome.refused });
+      return;
+    }
+    updateFight(owner.room, outcome);
   }
 
-  function endFightTurn(connection: Connection) {
-    const owner = fightTurnOwner(connection);
-    if (owner !== undefined) {
-      applyToFight(connection, owner.room, endTurn(owner.fight, owner.player.id));
+  function defenseRunFor(connection: Connection, defenseId: number): DefenseRun | undefined {
+    const run = connection.room?.defenseRun;
+    return run?.id === defenseId && seatedPlayer(connection) !== undefined ? run : undefined;
+  }
+
+  function relayDefenseMoves(connection: Connection, defenseId: number, moves: DefenseMove[]) {
+    const run = defenseRunFor(connection, defenseId);
+    const { room, playerId } = connection;
+    if (run === undefined || room === undefined || playerId === undefined) {
+      return;
+    }
+    if (run.addMoves(playerId, moves)) {
+      const relayed: ServerMessage = {
+        type: "defense-moves",
+        defenseId,
+        defenderId: playerId,
+        moves,
+      };
+      broadcast(room, relayed, connection.peer);
     }
   }
 
@@ -518,18 +562,47 @@ export function createRooms(options: RoomsOptions): Rooms {
     );
   }
 
-  function applyToFight(connection: Connection, room: Room, outcome: FightUpdate | FightRefusal) {
-    if ("refused" in outcome) {
-      send(connection.peer, { type: "error", message: outcome.refused });
-      return;
-    }
-    updateFight(room, outcome);
-  }
-
   function updateFight(room: Room, update: FightUpdate) {
     room.fight = update.state;
     broadcastFight(room, update.events);
+    continueFight(room);
+  }
+
+  function continueFight(room: Room) {
     skipAbsentTurns(room);
+    runPendingDefense(room);
+  }
+
+  function runPendingDefense(room: Room) {
+    const pending = room.fight?.defense;
+    if (room.defenseRun?.id !== pending?.id) {
+      room.defenseRun?.stop();
+      room.defenseRun = pending === undefined ? undefined : newDefenseRun(room, pending);
+    }
+    room.defenseRun?.settle();
+  }
+
+  function newDefenseRun(room: Room, defense: PendingDefense): DefenseRun {
+    return createDefenseRun(defense, {
+      presentDefenders: () =>
+        connectedFighters(room)
+          .map(({ id }) => id)
+          .filter((id) => defense.defenderIds.includes(id)),
+      isAnyoneFighting: () => connectedFighters(room).length > 0,
+      onStart: () => {
+        broadcast(room, {
+          type: "defense-start",
+          defenseId: defense.id,
+          elapsedMs: 0,
+          moves: {},
+        });
+      },
+      onFinish: (moves) => {
+        if (room.fight !== undefined) {
+          updateFight(room, resolveDefense(room.fight, moves));
+        }
+      },
+    });
   }
 
   function skipAbsentTurns(room: Room) {
@@ -539,13 +612,10 @@ export function createRooms(options: RoomsOptions): Rooms {
         return;
       }
       const activeId = fight.activeId ?? "";
-      if (
-        isConnected(room, activeId) ||
-        !livingFighters(fight).some((f) => isConnected(room, f.id))
-      ) {
+      if (isConnected(room, activeId) || connectedFighters(room).length === 0) {
         return;
       }
-      const update = endTurn(fight, activeId);
+      const update = skipTurn(fight, activeId);
       if ("refused" in update) {
         return;
       }
@@ -635,7 +705,10 @@ export function createRooms(options: RoomsOptions): Rooms {
 
   function afterPlayerDropped(room: Room, player: Player) {
     cancelTurnsNeeding(room, player);
-    skipAbsentTurns(room);
+    if (room.fight !== undefined) {
+      room.fight = markAway(room.fight, player.id);
+      continueFight(room);
+    }
     broadcastRoom(room);
   }
 
@@ -661,7 +734,10 @@ export function createRooms(options: RoomsOptions): Rooms {
     if (anyoneHere || room.expiry !== undefined) {
       return;
     }
-    room.expiry = setTimeout(() => rooms.delete(room.code), options.idleRoomLifetimeMs);
+    room.expiry = setTimeout(() => {
+      room.defenseRun?.stop();
+      rooms.delete(room.code);
+    }, options.idleRoomLifetimeMs);
     room.expiry.unref();
   }
 
@@ -679,6 +755,7 @@ export function createRooms(options: RoomsOptions): Rooms {
     close() {
       for (const room of rooms.values()) {
         clearTimeout(room.expiry);
+        room.defenseRun?.stop();
       }
       rooms.clear();
     },
@@ -687,6 +764,12 @@ export function createRooms(options: RoomsOptions): Rooms {
 
 function isFightOn(room: Room | undefined): boolean {
   return room?.fight !== undefined && room.fight.outcome === undefined;
+}
+
+function connectedFighters(room: Room): Fighter[] {
+  return room.fight === undefined
+    ? []
+    : livingFighters(room.fight).filter(({ id }) => isConnected(room, id));
 }
 
 function isConnected(room: Room, playerId: string): boolean {

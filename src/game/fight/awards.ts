@@ -1,5 +1,5 @@
 import type { FightState } from "./state.ts";
-import { averageScore, totalDamageDealt, totalDamageTaken, type FighterStats } from "./stats.ts";
+import { averageScore, totalDamageTaken, type FighterStats } from "./stats.ts";
 
 export type Award = {
   fighterId: string;
@@ -16,7 +16,7 @@ type AwardRule = {
 const AWARD_RULES: readonly AwardRule[] = [
   {
     title: "Most damage",
-    measure: totalDamageDealt,
+    measure: (stats) => stats.damageDealt,
     detail: (value) => `${value} damage dealt`,
   },
   {
@@ -37,12 +37,17 @@ const AWARD_RULES: readonly AwardRule[] = [
   {
     title: "Imp exterminator",
     measure: (stats) => stats.impsKilled,
-    detail: (value) => `${value} imps popped`,
+    detail: (value) => `${value} imps swatted`,
   },
   {
-    title: "Choke artist",
+    title: "Untouchable",
+    measure: (stats) => stats.cleanDefenses,
+    detail: (value) => `${value} attacks without a scratch`,
+  },
+  {
+    title: "Trick shot",
     measure: (stats) => stats.chokes,
-    detail: (value) => `choked the flame ${value} times`,
+    detail: (value) => `cost the dragon ${value} attacks`,
   },
   {
     title: "Medic",

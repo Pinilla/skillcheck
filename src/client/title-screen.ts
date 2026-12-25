@@ -2,7 +2,8 @@ import { Container, Graphics, Text, type Application, type Ticker } from "pixi.j
 import { button, element, showScene } from "./dom.ts";
 import { PALETTE } from "./palette.ts";
 import { createSkillCheckBar } from "./skill-check-bar.ts";
-import { spriteOf } from "./sprites.ts";
+import { createPuppet, type Puppet } from "./puppet.ts";
+import { spriteOf, type SpriteName } from "./sprites.ts";
 
 export type TitleScreen = { close(): void };
 
@@ -14,6 +15,15 @@ export type TitleChoices = {
 const FONT_FAMILY = "monospace";
 const SCENE_WIDTH = 1344;
 const SCENE_HEIGHT = 768;
+const TITLE_CAST: readonly { sprite: SpriteName; x: number; y: number; size: number }[] = [
+  { sprite: "dragon", x: 690, y: 520, size: 420 },
+  { sprite: "troll", x: 150, y: 545, size: 200 },
+  { sprite: "carnie", x: 295, y: 515, size: 190 },
+  { sprite: "bard", x: 985, y: 515, size: 190 },
+  { sprite: "gunslinger", x: 1130, y: 540, size: 200 },
+  { sprite: "surgeon", x: 430, y: 550, size: 190 },
+];
+const HOP_CHANCE_PER_SECOND = 0.12;
 const TITLE_TOP = 50;
 const FOOTER_HEIGHT = 170;
 const FOOTER_ALPHA = 0.72;
@@ -26,7 +36,13 @@ export function showTitleScreen(
   choices: TitleChoices,
 ): TitleScreen {
   const screen = new Container();
-  const scene = spriteOf("title", SCENE_WIDTH, SCENE_HEIGHT);
+  const puppets = createTitleCast();
+  const scene = new Container({
+    children: [
+      spriteOf("cave", SCENE_WIDTH, SCENE_HEIGHT),
+      ...puppets.map((puppet) => puppet.view),
+    ],
+  });
   const title = createTitle();
   const footerShade = new Graphics();
   const footer = new Container();
@@ -51,7 +67,13 @@ export function showTitleScreen(
     footer.position.set(middle, footerTop);
   }
 
-  const animate = (ticker: Ticker) => bar.advance(ticker.deltaMS);
+  function animate(ticker: Ticker) {
+    bar.advance(ticker.deltaMS);
+    for (const puppet of puppets) {
+      hopNowAndThen(puppet, ticker.deltaMS);
+      puppet.animate(performance.now());
+    }
+  }
   layOut();
   app.renderer.on("resize", layOut);
   app.ticker.add(animate);
@@ -74,9 +96,23 @@ export function showTitleScreen(
   };
 }
 
+function createTitleCast(): Puppet[] {
+  return TITLE_CAST.map(({ sprite, x, y, size }) => {
+    const puppet = createPuppet(sprite, size);
+    puppet.standAt({ x, y });
+    return puppet;
+  });
+}
+
+function hopNowAndThen(puppet: Puppet, elapsedMs: number) {
+  if (Math.random() < (HOP_CHANCE_PER_SECOND * elapsedMs) / 1000) {
+    puppet.play("hop", performance.now());
+  }
+}
+
 function coverScreen(scene: Container, width: number, height: number) {
   const scale = Math.max(width / SCENE_WIDTH, height / SCENE_HEIGHT);
-  scene.setSize(SCENE_WIDTH * scale, SCENE_HEIGHT * scale);
+  scene.scale.set(scale);
   scene.position.set((width - SCENE_WIDTH * scale) / 2, (height - SCENE_HEIGHT * scale) / 2);
 }
 

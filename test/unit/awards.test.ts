@@ -9,7 +9,7 @@ const SURGEON: FightMember = { id: "s", name: "Sue", classId: "surgeon" };
 const GUNSLINGER: FightMember = { id: "g", name: "Gus", classId: "gunslinger" };
 
 function fightWith(change: (fight: FightState) => void): FightState {
-  const fight = startFight([TROLL, SURGEON, GUNSLINGER]);
+  const fight = startFight([TROLL, SURGEON, GUNSLINGER], 1);
   change(fight);
   return fight;
 }
@@ -21,8 +21,8 @@ function awardOf(fight: FightState, fighterId: string) {
 describe("fight awards", () => {
   test("the top damage dealer gets most damage", () => {
     const fight = fightWith((draft) => {
-      draft.stats.g!.damageToDragon = 300;
-      draft.stats.t!.damageToDragon = 100;
+      draft.stats.g!.damageDealt = 300;
+      draft.stats.t!.damageDealt = 100;
     });
     assert.deepEqual(awardOf(fight, "g"), {
       fighterId: "g",
@@ -33,8 +33,8 @@ describe("fight awards", () => {
 
   test("someone who tops nothing early still gets a later award", () => {
     const fight = fightWith((draft) => {
-      draft.stats.g!.damageToDragon = 300;
-      draft.stats.t!.damageToDragon = 100;
+      draft.stats.g!.damageDealt = 300;
+      draft.stats.t!.damageDealt = 100;
       draft.stats.t!.damagePrevented = 40;
     });
     assert.equal(awardOf(fight, "t")?.title, "Bodyguard");
@@ -49,7 +49,7 @@ describe("fight awards", () => {
   });
 
   test("a fighter who did nothing gets a consolation", () => {
-    const fight = startFight([TROLL]);
+    const fight = startFight([TROLL], 1);
     assert.equal(awardOf(fight, "t")?.title, "Gave it a go");
   });
 });

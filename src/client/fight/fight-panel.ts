@@ -1,8 +1,6 @@
 import { ABILITIES, CLASS_NAMES, type Ability } from "../../game/abilities.ts";
 import { ALL_EFFECTS, type Effect } from "../../game/effects.ts";
 import { abilityBlocker, downedTeammates, reviveRefusal } from "../../game/fight/fight.ts";
-import { flameExposure } from "../../game/fight/hazards.ts";
-import { FIGHT_SETTINGS } from "../../game/fight/rules.ts";
 import { fighterById, type Fighter, type FightState } from "../../game/fight/state.ts";
 import { button, element } from "../dom.ts";
 
@@ -26,7 +24,7 @@ export type FightPanelOptions = {
   onChoose(targetId: string): void;
   onCancelPick(): void;
   onRevive(downed: Fighter): void;
-  onEndTurn(): void;
+  onSkipTurn(): void;
   onBackToRoom(): void;
   statsShown: boolean;
   onShowStats(): void;
@@ -44,12 +42,7 @@ export function fightPanel(options: FightPanelOptions): HTMLElement {
     element("h1", { text: headline(options.fight) }),
     element("p", { className: "turn-line", text: turnLine(options) }),
     dragonHealth(options.fight),
-    ...warnings(options.fight),
-    element(
-      "ul",
-      { className: "party" },
-      options.fight.fighters.map((fighter) => fighterRow(options.fight, fighter)),
-    ),
+    element("ul", { className: "party" }, options.fight.fighters.map(fighterRow)),
     ...controls(options),
     element("h2", { text: "What happened" }),
     element(
@@ -78,7 +71,7 @@ function turnLine({ fight, myId }: FightPanelOptions): string {
     return "The dragon's turn.";
   }
   if (fight.activeId === myId) {
-    return `Your turn. ${fight.actionPoints} action points left.`;
+    return "Your turn. Pick one ability.";
   }
   return `${fighterById(fight, fight.activeId)?.name ?? "Someone"}'s turn.`;
 }
@@ -90,57 +83,23 @@ function dragonHealth(fight: FightState): HTMLElement {
   ]);
 }
 
-function warnings(fight: FightState): HTMLElement[] {
-  if (fight.outcome !== undefined) {
-    return [];
-  }
-  const lines = [
-    fight.dragon.flame.length > 0
-      ? fight.dragon.staggered
-        ? "The dragon drew breath, but it's staggered and will choke."
-        : "Fire next dragon turn on the orange tiles. Get out, or into the dark shadow behind rubble."
-      : "",
-    fight.debris.length > 0 ? "Debris falls next dragon turn on the cracked tiles." : "",
-    fight.imps.length > 0
-      ? `${fight.imps.length} imp${fight.imps.length === 1 ? "" : "s"} on the board.`
-      : "",
-  ];
-  return lines
-    .filter((line) => line !== "")
-    .map((line) => element("p", { className: "warning", text: line }));
-}
-
-function fighterRow(fight: FightState, fighter: Fighter): HTMLElement {
+function fighterRow(fighter: Fighter): HTMLElement {
   return element("li", { className: fighter.downed ? "fighter downed" : "fighter" }, [
     element("strong", { text: fighter.name }),
     document.createTextNode(
       ` ${CLASS_NAMES[fighter.classId]} ${fighter.health}/${fighter.maxHealth}`,
     ),
     meter(fighter.health / fighter.maxHealth, "meter"),
-    ...flameStatus(fight, fighter),
     element("span", { className: "statuses", text: statuses(fighter) }),
   ]);
 }
 
-function flameStatus(fight: FightState, fighter: Fighter): HTMLElement[] {
-  if (fight.outcome !== undefined || fight.dragon.staggered) {
-    return [];
-  }
-  switch (flameExposure(fight, fighter)) {
-    case "burning":
-      return [element("span", { className: "flame-status burning", text: "In the fire!" })];
-    case "covered":
-      return [element("span", { className: "flame-status covered", text: "Behind cover" })];
-    case "clear":
-      return [];
-  }
-}
-
 function statuses(fighter: Fighter): string {
   if (fighter.downed) {
-    return fighter.revived ? "Down for good" : "Down. Stand next to them to revive.";
+    return fighter.revived ? "Down for good" : "Down. Anyone can revive them on their turn.";
   }
   const shown = [
+    fighter.away ? "Offline" : "",
     ...ALL_EFFECTS.filter((effect) => fighter.debuffs[effect] > 0).map(
       (effect) => `${DEBUFF_NAMES[effect]} (${fighter.debuffs[effect]})`,
     ),
@@ -177,13 +136,9 @@ function controls(options: FightPanelOptions): HTMLElement[] {
     return targetPicker(options, options.picking);
   }
   return [
-    element("p", {
-      className: "hint",
-      text: `Click a blue tile to move, 1 point a tile. An ability or revive costs ${FIGHT_SETTINGS.abilityCost}.`,
-    }),
     ...myAbilities(options),
     ...reviveButtons(options),
-    button("End turn", options.onEndTurn, "button end-turn"),
+    button("Skip turn", options.onSkipTurn, "button secondary skip-turn"),
   ];
 }
 

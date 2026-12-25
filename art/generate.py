@@ -7,8 +7,6 @@ from diffusers import AutoencoderKL, StableDiffusionXLPipeline
 
 BASE_MODEL = "stabilityai/stable-diffusion-xl-base-1.0"
 FP16_VAE = "madebyollin/sdxl-vae-fp16-fix"
-PIXEL_LORA = "nerijs/pixel-art-xl"
-PIXEL_LORA_FILE = "pixel-art-xl.safetensors"
 FIRST_SEED = 1000
 STEPS = 30
 GUIDANCE = 7.0
@@ -20,7 +18,6 @@ def load_pipeline() -> StableDiffusionXLPipeline:
     pipeline = StableDiffusionXLPipeline.from_pretrained(
         BASE_MODEL, vae=vae, torch_dtype=torch.float16, variant="fp16", use_safetensors=True
     )
-    pipeline.load_lora_weights(PIXEL_LORA, weight_name=PIXEL_LORA_FILE)
     return pipeline.to("cuda")
 
 
