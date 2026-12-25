@@ -36,7 +36,8 @@ test("a quick draw in the fight hurts the dragon", async ({ browser }) => {
   await expect(ann.locator(".fight-log li").first()).toHaveText(/^Ann's Quick draw/, {
     timeout: 5000,
   });
-  await expect(ann.locator(".dragon-health span")).not.toHaveText("Dragon 1100 / 1100");
+  await expect(ann.locator(".dragon-health span")).toHaveText(/^Dragon \d+ \/ 275$/);
+  await expect(ann.locator(".dragon-health span")).not.toHaveText("Dragon 275 / 275");
   await expect(ann.locator("body")).toHaveAttribute("data-fight-turn", "mine");
   const pointsLeft = Number(/(\d) action points/.exec(await turnLine(ann))?.[1]);
   expect([2, 3]).toContain(pointsLeft);
@@ -96,7 +97,7 @@ test("the dragon marks its breath, burns whoever stays, then summons imps", asyn
   await expect(ann.locator("body")).toHaveAttribute("data-fight-turn", "mine", { timeout: 20_000 });
   await expect(ann.locator(".fight-log")).toContainText("The dragon breathes fire!");
   await expect(ann.locator(".party .statuses").first()).toHaveText(/Blind \(2\)/);
-  await expect(ann.locator(".warning")).toContainText(["2 imps on the board."]);
+  await expect(ann.locator(".warning")).toContainText(["1 imp on the board."]);
 });
 
 async function endMyTurn(page: Page) {

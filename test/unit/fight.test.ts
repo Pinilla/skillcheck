@@ -85,6 +85,12 @@ describe("starting a fight", () => {
     assert.equal(fight.actionPoints, FIGHT_SETTINGS.actionPoints);
   });
 
+  test("the dragon has 275 health for each fighter", () => {
+    const party = [TROLL, SURGEON, GUNSLINGER, BARD];
+    const healths = [2, 3, 4].map((size) => startFight(party.slice(0, size)).dragon.maxHealth);
+    assert.deepEqual(healths, [550, 825, 1100]);
+  });
+
   test("every ability has a fight rule", () => {
     for (const ability of ABILITIES) {
       assert.ok(ABILITY_RULES[ability.id], ability.id);
@@ -128,14 +134,14 @@ describe("abilities", () => {
   test("a hit damages the dragon by the base damage times the power", () => {
     const fight = startFight([GUNSLINGER]);
     const after = resolveAbility(fight, "g", "quick-draw", undefined, SOLID).state;
-    assert.equal(after.dragon.health, FIGHT_SETTINGS.dragon.health - Math.round(45 * 0.8));
+    assert.equal(after.dragon.health, fight.dragon.maxHealth - Math.round(45 * 0.8));
     assert.equal(after.actionPoints, FIGHT_SETTINGS.actionPoints - FIGHT_SETTINGS.abilityCost);
   });
 
   test("a failed minigame does nothing but still spends the ability", () => {
     const fight = startFight([GUNSLINGER]);
     const after = resolveAbility(fight, "g", "quick-draw", undefined, FAILED).state;
-    assert.equal(after.dragon.health, FIGHT_SETTINGS.dragon.health);
+    assert.equal(after.dragon.health, fight.dragon.maxHealth);
     assert.equal(after.abilityUsed, true);
   });
 
@@ -417,10 +423,13 @@ describe("flame breath", () => {
 });
 
 describe("imps", () => {
-  test("on its third turn the dragon summons two imps", () => {
-    const fight = placed(startFight([GUNSLINGER]), { g: { x: 5, y: 11 } });
-    const after = dragonTurn(onDragonTurn(fight, 2)).state;
-    assert.equal(after.imps.length, FIGHT_SETTINGS.imps.perSummon);
+  test("on its third turn the dragon summons one imp for every two fighters, rounded up", () => {
+    const party = [TROLL, SURGEON, GUNSLINGER, BARD];
+    const summoned = [1, 2, 3, 4].map((size) => {
+      const fight = onDragonTurn(startFight(party.slice(0, size)), 2);
+      return dragonTurn(fight).state.imps.length;
+    });
+    assert.deepEqual(summoned, [1, 1, 2, 2]);
   });
 
   test("imps go for the surgeon and confuse them", () => {
@@ -448,7 +457,7 @@ describe("imps", () => {
     );
     const after = resolveAbility(fight, "g", "quick-draw", "imp-1", SOLID).state;
     assert.deepEqual(after.imps, []);
-    assert.equal(after.dragon.health, FIGHT_SETTINGS.dragon.health);
+    assert.equal(after.dragon.health, fight.dragon.maxHealth);
   });
 });
 
@@ -481,7 +490,7 @@ describe("curing", () => {
 describe("phase two", () => {
   test("dropping the dragon to half health starts phase two", () => {
     const fight = withChanges(startFight([GUNSLINGER]), (draft) => {
-      draft.dragon.health = FIGHT_SETTINGS.dragon.health / 2 + 10;
+      draft.dragon.health = Math.round(draft.dragon.maxHealth / 2) + 10;
     });
     const after = resolveAbility(fight, "g", "quick-draw", undefined, SOLID);
     assert.equal(after.state.dragon.enraged, true);

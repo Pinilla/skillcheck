@@ -5,6 +5,7 @@ import { NO_EFFECTS } from "../../src/game/effects.ts";
 import type { Point } from "../../src/game/geometry.ts";
 import { operationLayout } from "../../src/game/minigames/operation.ts";
 import { quickDrawLayout } from "../../src/game/minigames/quick-draw.ts";
+import { LANE_KEYS, rhythmLayout } from "../../src/game/minigames/rhythm.ts";
 import { typingBurstLayout } from "../../src/game/minigames/typing-burst.ts";
 import { typingLineLayout } from "../../src/game/minigames/typing-line.ts";
 import { arenaToView, fitArena } from "../../src/client/arena-layout.ts";
@@ -86,6 +87,20 @@ test("sitting out the anthem misses every note", async ({ page }) => {
   await openPracticeMenu(page);
   await pickAbility(page, "Anthem");
   await expectResult(page, "FAILED", "Missed every note.", 15_000);
+});
+
+test("arrow keys play the anthem", async ({ page }) => {
+  await openPracticeMenu(page);
+  await pickAbility(page, "Anthem");
+  const { settings } = minigameOf("anthem", "rhythm");
+  const { endMs } = rhythmLayout(settings, SEED, NO_EFFECTS);
+  const deadline = Date.now() + endMs;
+  while (Date.now() < deadline && (await page.locator("body").getAttribute("data-phase"))) {
+    for (const key of LANE_KEYS) {
+      await page.keyboard.press(key);
+    }
+  }
+  await expectResult(page, LANDED, /^\d+ perfect, \d+ missed\.$/, 15_000);
 });
 
 test("sitting out both halves of a practice revive leaves the teammate down", async ({ page }) => {

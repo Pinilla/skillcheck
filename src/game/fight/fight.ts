@@ -41,6 +41,7 @@ export type Enemy = {
 export function startFight(members: readonly FightMember[]): FightState {
   const fighters = members.map((member, index) => newFighter(member, index));
   const dragon = FIGHT_SETTINGS.dragon;
+  const dragonHealth = dragon.healthPerFighter * fighters.length;
   return {
     round: 1,
     activeId: fighters[0]?.id,
@@ -50,8 +51,8 @@ export function startFight(members: readonly FightMember[]): FightState {
     dragon: {
       corner: dragon.corner,
       facing: dragon.facing,
-      health: dragon.health,
-      maxHealth: dragon.health,
+      health: dragonHealth,
+      maxHealth: dragonHealth,
       weakening: 0,
       weakenedBy: undefined,
       flame: [],

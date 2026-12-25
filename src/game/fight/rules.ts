@@ -37,7 +37,7 @@ export const FIGHT_SETTINGS = {
     { x: 9, y: 10 },
   ] satisfies Point[],
   dragon: {
-    health: 1100,
+    healthPerFighter: 275,
     corner: { x: 4, y: 1 } satisfies Point,
     facing: "south" as Facing,
     stepsPerTurn: 2,
@@ -56,7 +56,7 @@ export const FIGHT_SETTINGS = {
   imps: {
     firstTurn: 3,
     everyTurns: 4,
-    perSummon: 2,
+    fightersPerImp: 2,
     maxAlive: 4,
     health: 30,
     steps: 3,
