@@ -24,8 +24,10 @@
     },
     {
       "name": "surgeon",
-      "prompt": "a surgeon in blue scrubs, blue cap and face mask, holding a giant sewing needle",
-      "count": 8
+      "style": "one silly childlike cartoon character, wobbly thick black marker outline, colored in with flat crayon colors, very simple blobby shapes, dot eyes, full body standing, centered, empty plain white background",
+      "negative": "doodle pattern, objects in the background, tools, two people, coloring book, uncolored, black and white, realistic, photo, 3d render, hatching, scenery, text, watermark, cropped, frame, border",
+      "prompt": "a chubby doctor wearing bright blue scrubs, a blue cap and a blue face mask",
+      "count": 6
     },
     {
       "name": "gunslinger",
@@ -39,13 +41,17 @@
     },
     {
       "name": "imp",
-      "prompt": "a tiny round red imp with horns, little bat wings and a pointed tail, naughty grin",
-      "count": 8
+      "style": "one silly childlike cartoon character, wobbly thick black marker outline, colored in with flat crayon colors, very simple blobby shapes, dot eyes, full body standing, centered, empty plain white background",
+      "negative": "doodle pattern, objects in the background, coloring book, uncolored, black and white, realistic, photo, 3d render, hatching, scenery, text, watermark, cropped, frame, border",
+      "prompt": "a small bright red devil imp, red body, tiny horns, tiny bat wings, pointed tail, naughty grin",
+      "count": 6
     },
     {
       "name": "mole",
-      "prompt": "a round brown mole with big front teeth and a pink nose, front view",
-      "count": 8
+      "style": "one silly childlike cartoon animal, wobbly thick black marker outline, colored in with flat crayon colors, very simple blobby shapes, dot eyes, centered, empty plain white background",
+      "negative": "doodle pattern, objects in the background, coloring book, uncolored, black and white, realistic, photo, 3d render, hatching, scenery, text, watermark, cropped, frame, border",
+      "prompt": "a chubby brown mole animal, brown fur, long pink snout, two big front teeth, digging claws, front view",
+      "count": 6
     },
     {
       "name": "bunny",
@@ -54,9 +60,10 @@
     },
     {
       "name": "rubble",
-      "style": "one single childlike hand drawn doodle, wobbly thick black marker outline, flat crayon colors, very simple shapes, centered, plain flat white background",
-      "prompt": "a small pile of five big round grey rocks",
-      "count": 8
+      "style": "one single childlike cartoon object, wobbly thick black marker outline, colored in with flat crayon colors, very simple shape, centered, empty plain white background",
+      "negative": "pattern, many objects, pebbles, uncolored, realistic, photo, 3d render, hatching, scenery, text, watermark, cropped, frame, border",
+      "prompt": "one big round grey boulder with a crack in it",
+      "count": 6
     }
   ]
 }
