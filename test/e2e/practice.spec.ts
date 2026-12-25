@@ -67,11 +67,11 @@ test("standing still for a practice bite shows the damage", async ({ page }) => 
   });
 });
 
-test("typing the taunt lands it", async ({ page }) => {
+test("typing the insult lands trash talk", async ({ page }) => {
   await openPracticeMenu(page);
-  await pickAbility(page, "Taunt");
-  const taunt = minigameOf("taunt", "typing-line");
-  const insult = typingLineLayout(taunt.settings, SEED, NO_EFFECTS).text;
+  await pickAbility(page, "Trash talk");
+  const trashTalk = minigameOf("trash-talk", "typing-line");
+  const insult = typingLineLayout(trashTalk.settings, SEED, NO_EFFECTS).text;
   await page.keyboard.type(insult);
   await expectResult(page, LANDED, /^Typed it in .* with no typos\.$/);
 });

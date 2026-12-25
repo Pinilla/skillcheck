@@ -21,7 +21,6 @@ export type FighterStats = {
   fails: number;
   critStreak: number;
   bestCritStreak: number;
-  taunts: number;
   cures: number;
   cleanses: number;
   revives: number;
@@ -48,7 +47,6 @@ export function emptyStats(): FighterStats {
     fails: 0,
     critStreak: 0,
     bestCritStreak: 0,
-    taunts: 0,
     cures: 0,
     cleanses: 0,
     revives: 0,

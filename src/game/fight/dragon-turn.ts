@@ -94,7 +94,6 @@ export function endDragonTurn(draft: FightState) {
   draft.dragon.weakenedBy = undefined;
   for (const fighter of draft.fighters) {
     dropProtection(fighter);
-    fighter.taunting = Math.max(0, fighter.taunting - 1);
     fighter.threat = 0;
     fighter.satOutLastTurn = !fighter.defendedThisTurn;
     fighter.defendedThisTurn = false;
@@ -144,9 +143,6 @@ function pickDefenders(draft: FightState, people: number): Fighter[] {
 }
 
 function pickingOrder(fighter: Fighter): number {
-  if (fighter.taunting > 0) {
-    return Number.MIN_SAFE_INTEGER;
-  }
   const alreadyDefended = fighter.defendedThisTurn ? ALREADY_DEFENDED : 0;
   const overdue = fighter.satOutLastTurn ? OVERDUE : 0;
   return alreadyDefended - overdue - fighter.threat;

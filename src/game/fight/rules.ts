@@ -1,15 +1,16 @@
 import type { ClassId } from "../abilities.ts";
 import type { AttackKind } from "../defenses/defense.ts";
 
-export type AbilityTarget = "dragon" | "ally" | "teammate" | "nobody";
+export type AbilityTarget = "dragon" | "ally" | "teammate" | "other-teammates" | "nobody";
 
 export type AbilityEffect =
   | { kind: "damage"; base: number }
   | { kind: "mend"; perTurn: number; turns: number }
   | { kind: "heal-and-shield"; base: number }
-  | { kind: "taunt"; shield: number }
   | { kind: "bumper"; shield: number; hitBack: number }
   | { kind: "guard"; baseBlock: number }
+  | { kind: "guard-others"; baseBlock: number }
+  | { kind: "shield-others"; shield: number }
   | { kind: "inspire" }
   | { kind: "weaken"; baseWeakening: number }
   | { kind: "stagger" }
@@ -53,10 +54,10 @@ export const FIGHT_SETTINGS = {
 };
 
 export const ABILITY_RULES: Record<string, AbilityRule> = {
-  taunt: { target: "dragon", effect: { kind: "taunt", shield: 0 } },
-  guard: { target: "teammate", effect: { kind: "guard", baseBlock: 0.6 } },
+  "trash-talk": { target: "other-teammates", effect: { kind: "guard-others", baseBlock: 0.5 } },
+  guard: { target: "teammate", effect: { kind: "guard", baseBlock: 0.8 } },
   smash: { target: "dragon", effect: { kind: "damage", base: 60 } },
-  "step-right-up": { target: "dragon", effect: { kind: "taunt", shield: 25 } },
+  "step-right-up": { target: "other-teammates", effect: { kind: "shield-others", shield: 25 } },
   "bumper-car": { target: "nobody", effect: { kind: "bumper", shield: 50, hitBack: 45 } },
   "high-striker": { target: "dragon", effect: { kind: "damage", base: 60 } },
   stitch: { target: "ally", effect: { kind: "mend", perTurn: 15, turns: 3 } },

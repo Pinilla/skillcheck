@@ -14,7 +14,6 @@ export type Fighter = {
   maxHealth: number;
   downed: boolean;
   away: boolean;
-  taunting: number;
   block: number;
   guardedBy: string | undefined;
   shield: number;
@@ -169,7 +168,6 @@ export function recordChanges(
 export function knockOut(draft: FightState, fighter: Fighter, note: Note) {
   fighter.health = 0;
   fighter.downed = true;
-  fighter.taunting = 0;
   fighter.boost = 0;
   fighter.debuffs = noDebuffs();
   fighter.mending = undefined;

@@ -79,10 +79,10 @@ export function abilityBlocker(
     return "That isn't one of your abilities.";
   }
   const notYourTurn = turnRefusal(state, playerId);
-  if (notYourTurn !== undefined || !needsAlly(abilityId)) {
+  if (notYourTurn !== undefined || !needsSomeoneToHelp(abilityId)) {
     return notYourTurn;
   }
-  return allyTargets(state, playerId, abilityId).length > 0
+  return peopleToHelp(state, playerId, abilityId).length > 0
     ? undefined
     : "There's no teammate left to help.";
 }
@@ -93,11 +93,7 @@ export function needsAlly(abilityId: string): boolean {
 }
 
 export function allyTargets(state: FightState, playerId: string, abilityId: string): Fighter[] {
-  if (!needsAlly(abilityId)) {
-    return [];
-  }
-  const canPickSelf = ABILITY_RULES[abilityId]?.target === "ally";
-  return livingFighters(state).filter((fighter) => canPickSelf || fighter.id !== playerId);
+  return needsAlly(abilityId) ? peopleToHelp(state, playerId, abilityId) : [];
 }
 
 export function boostOf(state: FightState, playerId: string): number {
@@ -224,6 +220,15 @@ export function dropFighter(state: FightState, playerId: string): FightUpdate {
   });
 }
 
+function needsSomeoneToHelp(abilityId: string): boolean {
+  return needsAlly(abilityId) || ABILITY_RULES[abilityId]?.target === "other-teammates";
+}
+
+function peopleToHelp(state: FightState, playerId: string, abilityId: string): Fighter[] {
+  const canHelpSelf = ABILITY_RULES[abilityId]?.target === "ally";
+  return livingFighters(state).filter((fighter) => canHelpSelf || fighter.id !== playerId);
+}
+
 function newFighter(member: FightMember): Fighter {
   const maxHealth = FIGHT_SETTINGS.maxHealth[member.classId];
   return {
@@ -232,7 +237,6 @@ function newFighter(member: FightMember): Fighter {
     maxHealth,
     downed: false,
     away: false,
-    taunting: 0,
     block: 0,
     guardedBy: undefined,
     shield: 0,

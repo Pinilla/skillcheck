@@ -62,9 +62,9 @@ Each class has its own kind of minigame. The minigame should feel like doing the
 
 Each ability changes the settings of its class's minigame. A bigger heal might mean a longer or narrower path.
 
-- Troll. The tank, and a troll in both senses. Its main job is holding the boss's attention by insulting it. The taunt minigame shows an insult, such as "Your mother was a lizard and your father smelled of lava", and the player types it fast and without mistakes. The score sets how long the taunt holds or how many boss attacks it pulls onto the troll. Confused could scramble the letters and blind could fade them out.
+- Troll. The tank, and a troll in both senses. Its main job is lowering the damage other players take. The Trash talk minigame shows an insult, such as "Your mother was a lizard and your father smelled of lava", and the player types it fast and without mistakes. The score sets how much less damage everyone else takes. Confused could scramble the letters and blind could fade them out.
   - Guard. The troll picks a teammate. Words move across the screen toward that teammate, and the player types each word to destroy it before it arrives. Every word that gets through lets damage through to the teammate during the next enemy phase. This keeps the troll to one kind of minigame, which is typing.
-- Carnie. The second tank, a carnival worker with a giant mallet. The troll protects others, and the carnie wants to be hit: it shields itself and hits back. Its minigame is whack-a-mole on a 3 by 3 grid played on the numpad, in the style of Tontie. Moles take one hit, moles in helmets take two, and bombs and bunnies must be left alone.
+- Carnie. The second tank, a carnival worker with a giant mallet. It shields the others, or shields itself and hits back. Its minigame is whack-a-mole on a 3 by 3 grid played on the numpad, in the style of Tontie. Moles take one hit, moles in helmets take two, and bombs and bunnies must be left alone.
 - Surgeon. A game like the board game Operation. The player guides the mouse along a narrow path, sometimes carrying an object, and touching the walls is a failure.
 - Gunslinger. An aim-trainer game. Targets appear and the player clicks them with the mouse.
 - Bard. A rhythm game in the style of StepMania. Notes scroll toward a line and the player hits keys in time.
@@ -83,11 +83,11 @@ Every minigame scores on one scale, efficiency from 0 to 100, so watchers can co
 Every player can also move and revive.
 
 - Troll
-  - Taunt: type an insult. The score sets how long the dragon stays on the troll, with a crit holding it an extra enemy phase.
+  - Trash talk: type an insult. The score sets how much less damage everyone else takes on the dragon's next turn.
   - Guard: type the words flying at a chosen ally before they arrive.
   - Smash: type a short burst of battle words as fast as possible. Typing speed sets the damage.
 - Carnie
-  - Step right up: heckle the dragon so it attacks the carnie, behind a small shield. A crit holds it an extra enemy phase.
+  - Step right up: hand out prizes that give everyone else a small shield.
   - Bumper car: a big shield, and each bite or tail whip that lands on the carnie hits the dragon back.
   - High striker: a fast rush of moles that sets the damage of a mallet swing.
 - Surgeon
@@ -152,7 +152,6 @@ These replace the matching rules above.
 - The bard's songs work like DDR. Arrows rise from the bottom into four outlines at the top, in the order left, down, up, right, and the player uses the arrow keys. D, F, J and K no longer work. Confused shuffles which arrow each lane holds, and both the outline and the rising arrows show the key to press.
 - The dragon scales with the party. It has 275 health for each fighter who starts the fight: 550 for two, 825 for three and 1100 for four. It summons one imp for every two fighters, rounded up. Its damage per hit doesn't change.
 - The carnie has 140 health and the class colour pink. Step right up has range 5 and a shield of 25. Bumper car has a shield of 50 and hits back for 45, until the dragon's turn ends. High striker has range 1 and does 60 damage, to the dragon or an imp. All of them scale with the outcome's power.
-- When both tanks taunt, the last taunt wins.
 - Whack-a-mole works on the numpad with num lock on or off, on the number row, and on QWE, ASD and ZXC. A quick hit is worth full marks and a slow one 60%. A bomb costs 15 points, a bunny 10 and an empty hole 3. Confused turns the grid upside down, with the right keys still shown under each hole. Blind hides each mole 0.35 seconds after it pops up. An inspired carnie's moles stay up longer.
 
 ### The fight without a grid (2026-12-24)
@@ -172,10 +171,11 @@ The owner said the grid and tiles didn't work well and wasn't fluid. Three proto
 | Fire breath | 3 | Hold to block while the fire points at you, and rest to get your breath back | 14 a burn, and Blind |
 
 - A small party defends with everyone it has. A player who plays perfectly can always avoid all the damage, and the unit tests check this for every attack.
-- The dragon picks a taunting fighter first. After that it picks whoever hasn't defended yet this turn, sat out last turn, or did the most damage this round. It never picks someone who is offline while a teammate is there.
+- The dragon picks whoever hasn't defended yet this turn, sat out last turn, or did the most damage this round. It never picks someone who is offline while a teammate is there.
 - When nobody takes any damage in a defense, the defenders strike back for 30.
 - The dragon has 190 health for each fighter. At half health it enrages, and its attacks get 12% faster and a little longer.
-- A taunt sends every attack at the taunter. Bumper car hits back once for each attack that hurts the carnie. Called shot makes the dragon skip its second attack. Anthem makes each ally's next minigame easier, on their turn or the dragon's. Dirge weakens both attacks of the dragon's next turn. Cleansing chord removes one debuff from everyone, and a crit removes them all.
+- Taunting is gone, at the owner's request on 2026-12-25. The tanks lower the damage other players take instead, until the dragon's turn ends. The troll's insult is now Trash talk, and everyone else takes 50% less damage. The carnie's Step right up gives everyone else a 25 point shield. Both amounts scale with the outcome's power, and neither covers the tank who used it, so both need a standing teammate. Guard stays the stronger choice for one ally, now at 80% instead of 60%.
+- Bumper car hits back once for each attack that hurts the carnie. Called shot makes the dragon skip its second attack. Anthem makes each ally's next minigame easier, on their turn or the dragon's. Dirge weakens both attacks of the dragon's next turn. Cleansing chord removes one debuff from everyone, and a crit removes them all.
 - Any fighter can revive a downed teammate on their turn, without standing next to them.
 - An attack starts once every defender's screen has shown the warning, or after 30 seconds. Each client and the server judge a defense from the same seed and the same timed inputs, and the server's verdict counts.
 - Practice mode has every dragon attack, played alone.
@@ -225,7 +225,7 @@ Phase two: the dragon knocks debris off the ceiling onto the party, and keeps al
 Details:
 
 - The dragon covers about 3 by 3 tiles of a hall roughly 12 by 12 tiles.
-- The big attack is a bite on one target. It hits hard and is what the troll's taunt pulls.
+- The big attack is a bite on one target. It hits hard.
 - The tail whip hits the tiles behind the dragon and knocks players back.
 - Flame breath is a cone in front of the dragon, marked on the grid one turn ahead. The smoke afterwards blinds anyone caught in it.
 - The adds are small imps that go after the surgeon and bard and cast confused.

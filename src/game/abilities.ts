@@ -49,14 +49,14 @@ const BARD_SONG = { leadInMs: 1600 };
 
 export const ABILITIES: readonly Ability[] = [
   {
-    id: "taunt",
-    name: "Taunt",
+    id: "trash-talk",
+    name: "Trash talk",
     classId: "troll",
     description:
-      "Insult the dragon so every attack goes for you. A crit holds it for an extra round.",
+      "Insult the dragon to put it off its aim. Everyone else takes less damage on its next turn.",
     instructions: "Type the insult. Speed counts, and every typo costs.",
     critThreshold: 0.9,
-    describeOutcome: (percent) => `Taunt pulls the dragon with ${percent}% of its base force.`,
+    describeOutcome: (percent) => `Trash talk protects the others at ${percent}% of its base.`,
     minigame: {
       kind: "typing-line",
       settings: {
@@ -71,7 +71,8 @@ export const ABILITIES: readonly Ability[] = [
     id: "guard",
     name: "Guard",
     classId: "troll",
-    description: "Shield an ally. Words fly at them, and each one you type is blocked.",
+    description:
+      "Strong protection for one ally. Words fly at them, and each one you type is blocked.",
     instructions: "Type each word before it reaches your ally on the left.",
     critThreshold: 0.9,
     describeOutcome: (percent) => `Guard blocks ${percent}% of its base damage for your ally.`,
@@ -108,12 +109,11 @@ export const ABILITIES: readonly Ability[] = [
     id: "step-right-up",
     name: "Step right up",
     classId: "carnie",
-    description:
-      "Heckle the dragon so every attack goes for you, behind a small shield. A crit holds it for an extra round.",
+    description: "Hand out prizes. Everyone else gets a small shield until the dragon's turn ends.",
     instructions:
       "Whack the moles with the numpad or QWE, ASD, ZXC. Helmets take two hits. Leave the bombs and bunnies alone.",
     critThreshold: 0.9,
-    describeOutcome: (percent) => `Step right up shields you with ${percent}% of its base amount.`,
+    describeOutcome: (percent) => `Step right up shields the others for ${percent}% of its base.`,
     minigame: {
       kind: "whack",
       settings: {

@@ -103,7 +103,6 @@ function statuses(fighter: Fighter): string {
     ...ALL_EFFECTS.filter((effect) => fighter.debuffs[effect] > 0).map(
       (effect) => `${DEBUFF_NAMES[effect]} (${fighter.debuffs[effect]})`,
     ),
-    fighter.taunting > 0 ? "Taunting" : "",
     fighter.block > 0 ? `Guarded ${Math.round(fighter.block * 100)}%` : "",
     fighter.shield > 0 ? `Shield ${fighter.shield}` : "",
     fighter.hitBack > 0 ? `Hits back ${fighter.hitBack}` : "",

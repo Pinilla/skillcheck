@@ -150,6 +150,11 @@ describe("choosing an ability", () => {
     assert.equal(abilityBlocker(alone, "t", "guard"), "There's no teammate left to help.");
   });
 
+  test("protecting everyone else is blocked when nobody else stands", () => {
+    const alone = fightOf(member("c", "carnie"));
+    assert.equal(abilityBlocker(alone, "c", "step-right-up"), "There's no teammate left to help.");
+  });
+
   test("every ability has a rule", () => {
     assert.deepEqual(
       ABILITIES.map(({ id }) => id).toSorted(),
@@ -198,14 +203,35 @@ describe("abilities", () => {
     assert.equal(damageTaken(0.5), damageTaken(0) / 2);
   });
 
-  test("a taunt sends every attack that needs one person at the taunter", () => {
-    const state = facing("bite", duoTaunted());
-    assert.deepEqual(state.defense?.defenderIds, ["t"]);
+  test("trash talk lowers the damage everyone but the troll takes", () => {
+    const state = resolveAbility(trioLedBy("troll"), "x", "trash-talk", undefined, STEADY).state;
+    assert.deepEqual(
+      blocksOf(state).map((block) => block > 0),
+      [false, true, true],
+    );
   });
 
-  test("a crit taunt lasts two rounds", () => {
-    const start = skip(duo());
-    assert.equal(fighter(critTaunt(start), "t").taunting, 2);
+  test("guard protects one ally more than trash talk does", () => {
+    const start = trioLedBy("troll");
+    const guarded = resolveAbility(start, "x", "guard", "g", STEADY).state;
+    const insulted = resolveAbility(start, "x", "trash-talk", undefined, STEADY).state;
+    assert.ok(fighter(guarded, "g").block > fighter(insulted, "g").block);
+  });
+
+  test("step right up shields everyone but the carnie", () => {
+    const start = trioLedBy("carnie");
+    const state = resolveAbility(start, "x", "step-right-up", undefined, STEADY).state;
+    assert.deepEqual(
+      state.fighters.map(({ shield }) => shield > 0),
+      [false, true, true],
+    );
+  });
+
+  test("trash talk covers both dragon attacks and then wears off", () => {
+    const start = resolveAbility(trioLedBy("troll"), "x", "trash-talk", undefined, STEADY).state;
+    const second = defendPerfectly(skipToDragon(start)).state;
+    assert.deepEqual(blocksOf(second), blocksOf(start));
+    assert.deepEqual(blocksOf(defendPerfectly(second).state), [0, 0, 0]);
   });
 
   test("bumper car hits the dragon back when an attack lands", () => {
@@ -257,16 +283,12 @@ describe("abilities", () => {
   });
 });
 
-function critTaunt(state: FightState): FightState {
-  const dragonBusy = changed(state, (draft) => (draft.fighters[1]!.taunting = 0));
-  return resolveAbility(dragonBusy, "t", "taunt", undefined, CRIT).state;
+function trioLedBy(classId: ClassId): FightState {
+  return fightOf(member("x", classId), member("g", "gunslinger"), member("s", "surgeon"));
 }
 
-function duoTaunted(): FightState {
-  return changed(duo(), (draft) => {
-    fighter(draft, "t").taunting = 1;
-    fighter(draft, "g").threat = 500;
-  });
+function blocksOf(state: FightState): number[] {
+  return state.fighters.map(({ block }) => block);
 }
 
 function debuffedPair(classId: ClassId): FightState {

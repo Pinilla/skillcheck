@@ -32,6 +32,7 @@ export function applyEffect(context: EffectContext) {
   const effect = context.rule.effect;
   const ally = livingFighters(draft).find((fighter) => fighter.id === context.targetId);
   const scaled = (base: number) => Math.round(base * outcome.power);
+  const scaledBlock = (base: number) => Math.min(FIGHT_SETTINGS.maxBlock, base * outcome.power);
   switch (effect.kind) {
     case "damage":
       damageDragon(
@@ -48,14 +49,17 @@ export function applyEffect(context: EffectContext) {
     case "heal-and-shield":
       healAndShield(context, ally, scaled(effect.base));
       return;
-    case "taunt":
-      taunt(context, scaled(effect.shield));
-      return;
     case "bumper":
       bumper(context, scaled(effect.shield), scaled(effect.hitBack));
       return;
     case "guard":
-      guard(context, ally, Math.min(FIGHT_SETTINGS.maxBlock, effect.baseBlock * outcome.power));
+      guard(context, ally, scaledBlock(effect.baseBlock));
+      return;
+    case "guard-others":
+      guardOthers(context, scaledBlock(effect.baseBlock));
+      return;
+    case "shield-others":
+      shieldOthers(context, scaled(effect.shield));
       return;
     case "inspire":
       inspire(context);
@@ -98,6 +102,14 @@ function helped(target: Fighter, popup: string, sound: FightSound): EventDetails
 
 function hops(fighters: readonly Fighter[]): Motion[] {
   return fighters.map(({ id }) => ({ who: id, how: "hop" }));
+}
+
+function othersStanding(draft: FightState, user: Fighter): Fighter[] {
+  return livingFighters(draft).filter((fighter) => fighter !== user);
+}
+
+function namesOf(fighters: readonly Fighter[]): string {
+  return fighters.map(({ name }) => name).join(", ");
 }
 
 function mend(
@@ -145,22 +157,30 @@ function raiseShield(target: Fighter, amount: number, fromId: string) {
   }
 }
 
-function taunt({ draft, note, user, outcome, label }: EffectContext, shield: number) {
-  const crit = outcome.tier === "crit";
-  for (const fighter of draft.fighters) {
-    fighter.taunting = 0;
+function guardOthers({ draft, note, user, label }: EffectContext, block: number) {
+  const others = othersStanding(draft, user);
+  for (const fighter of others) {
+    fighter.block = block;
+    fighter.guardedBy = user.id;
   }
-  user.taunting = crit ? 2 : 1;
-  raiseShield(user, shield, user.id);
-  statsOf(draft, user.id).taunts += 1;
-  const rounds = crit ? " for two rounds" : "";
-  const shielded = shield > 0 ? `, who has a ${shield} point shield` : "";
-  note(`${label}. Every attack will go for ${user.name}${rounds}${shielded}.`, {
+  note(`${label}. Next dragon turn, ${percent(block)}% less damage to ${namesOf(others)}.`, {
     tone: "gain",
     at: DRAGON_ID,
-    popup: "Taunted!",
+    popup: "Insulted!",
     sound: "jeer",
-    motions: [...hops([user]), { who: DRAGON_ID, how: "rear" }],
+    motions: [...hops([user, ...others]), { who: DRAGON_ID, how: "rear" }],
+  });
+}
+
+function shieldOthers({ draft, note, user, label }: EffectContext, shield: number) {
+  const others = othersStanding(draft, user);
+  for (const fighter of others) {
+    raiseShield(fighter, shield, user.id);
+  }
+  statsOf(draft, user.id).shielding += shield * others.length;
+  note(`${label}. Until the dragon's turn ends, a ${shield} point shield for ${namesOf(others)}.`, {
+    ...helped(user, "Shields up!", "shield"),
+    motions: hops([user, ...others]),
   });
 }
 
@@ -186,7 +206,7 @@ function guard({ note, label, user }: EffectContext, target: Fighter | undefined
 }
 
 function inspire({ draft, note, label, user, outcome }: EffectContext) {
-  const listeners = livingFighters(draft).filter((fighter) => fighter !== user);
+  const listeners = othersStanding(draft, user);
   for (const listener of listeners) {
     listener.boost = outcome.power;
   }
@@ -195,8 +215,7 @@ function inspire({ draft, note, label, user, outcome }: EffectContext) {
     note(`${label}, but nobody is left to hear it.`, { at: user.id });
     return;
   }
-  const names = listeners.map((listener) => listener.name).join(", ");
-  note(`${label}. ${names} will find their next minigame easier.`, {
+  note(`${label}. ${namesOf(listeners)} will find their next minigame easier.`, {
     ...helped(user, "Inspired", "cheer"),
     motions: hops([user, ...listeners]),
   });
@@ -248,11 +267,10 @@ function cleanse({ draft, note, label, user, outcome }: EffectContext) {
     }
   }
   statsOf(draft, user.id).cleanses += afflicted.length;
-  const names = afflicted.map((fighter) => fighter.name).join(", ");
   note(
     afflicted.length === 0
       ? `${label} rings out, but nobody has a debuff.`
-      : `${label} rings out and cleanses ${names}.`,
+      : `${label} rings out and cleanses ${namesOf(afflicted)}.`,
     { ...helped(user, "Cleansed", "cheer"), motions: hops([user, ...afflicted]) },
   );
 }
