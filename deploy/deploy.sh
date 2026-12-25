@@ -27,4 +27,4 @@ if [ "$code" != "200" ]; then
   echo "The game didn't answer after the restart (HTTP $code). Check: journalctl -u skillcheck -n 50" >&2
   exit 1
 fi
-echo "Deployed. https://skillcheck.pinillaweb.org"
+echo "Deployed."
