@@ -18,6 +18,7 @@ export type Fighter = {
   guardedBy: string | undefined;
   shield: number;
   shieldFrom: string | undefined;
+  hitBack: number;
   mending: Mending | undefined;
   boost: number;
   debuffs: Record<Effect, number>;
@@ -189,6 +190,7 @@ export function dropProtection(fighter: Fighter) {
   fighter.guardedBy = undefined;
   fighter.shield = 0;
   fighter.shieldFrom = undefined;
+  fighter.hitBack = 0;
 }
 
 export function healFighter(

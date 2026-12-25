@@ -312,6 +312,7 @@ function newFighter(member: FightMember, index: number): Fighter {
     guardedBy: undefined,
     shield: 0,
     shieldFrom: undefined,
+    hitBack: 0,
     mending: undefined,
     boost: 0,
     debuffs: noDebuffs(),

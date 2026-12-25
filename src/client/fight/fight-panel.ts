@@ -147,6 +147,7 @@ function statuses(fighter: Fighter): string {
     fighter.taunting > 0 ? "Taunting" : "",
     fighter.block > 0 ? `Guarded ${Math.round(fighter.block * 100)}%` : "",
     fighter.shield > 0 ? `Shield ${fighter.shield}` : "",
+    fighter.hitBack > 0 ? `Hits back ${fighter.hitBack}` : "",
     fighter.mending !== undefined
       ? `Stitched +${fighter.mending.perTurn} (${fighter.mending.turnsLeft})`
       : "",

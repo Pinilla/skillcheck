@@ -23,6 +23,7 @@ import { createRhythm, rhythmLayout } from "../game/minigames/rhythm.ts";
 import { createTypingBurst, typingBurstLayout } from "../game/minigames/typing-burst.ts";
 import { createTypingDefense, typingDefenseLayout } from "../game/minigames/typing-defense.ts";
 import { createTypingLine, typingLineLayout } from "../game/minigames/typing-line.ts";
+import { createWhack, whackLayout } from "../game/minigames/whack.ts";
 import { judge } from "../game/outcome.ts";
 import type { MinigamePlay } from "../game/protocol.ts";
 import { HEARTBEAT_THUMP, startMetronome } from "./metronome.ts";
@@ -36,6 +37,7 @@ import { createRhythmView } from "./minigame-views/rhythm-view.ts";
 import { createTypingBurstView } from "./minigame-views/typing-burst-view.ts";
 import { createTypingDefenseView } from "./minigame-views/typing-defense-view.ts";
 import { createTypingLineView } from "./minigame-views/typing-line-view.ts";
+import { createWhackView } from "./minigame-views/whack-view.ts";
 
 export type MinigameSession = {
   view: Container;
@@ -119,6 +121,11 @@ export function createMinigameSession(
           typingBurstLayout(minigame.settings, seed, effects),
           effects,
         ),
+      });
+    case "whack":
+      return bind(action, {
+        game: createWhack(minigame.settings, seed, effects, startMs),
+        stateView: createWhackView(whackLayout(minigame.settings, seed, effects), effects),
       });
     case "rhythm": {
       const layout = rhythmLayout(minigame.settings, seed, effects);

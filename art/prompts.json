@@ -38,6 +38,21 @@
       "count": 8
     },
     {
+      "name": "carnie",
+      "prompt": "a burly carnival worker with a big moustache, red and white striped shirt, straw boater hat, holding a giant wooden mallet",
+      "count": 8
+    },
+    {
+      "name": "mole",
+      "prompt": "a cute brown mole popping up, round body, big front teeth, small paws, pink nose, front view, upper body only",
+      "count": 8
+    },
+    {
+      "name": "bunny",
+      "prompt": "a cute white rabbit with long ears, happy, front view, upper body only",
+      "count": 8
+    },
+    {
       "name": "floor",
       "prompt": "a seamless square tile of dark grey dungeon flagstone floor, worn stone slabs, viewed straight from above, fills the whole image",
       "count": 6,

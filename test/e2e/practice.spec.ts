@@ -103,6 +103,19 @@ test("arrow keys play the anthem", async ({ page }) => {
   await expectResult(page, LANDED, /^\d+ perfect, \d+ missed\.$/, 15_000);
 });
 
+test("the numpad whacks moles even with num lock off", async ({ page }) => {
+  await openPracticeMenu(page);
+  await pickAbility(page, "High striker");
+  const holes = ["Numpad7", "Numpad8", "Numpad9", "Numpad4", "Numpad5", "Numpad6"];
+  await expect(async () => {
+    for (const hole of [...holes, "Numpad1", "Numpad2", "Numpad3"]) {
+      await page.keyboard.press(hole);
+    }
+    expect(await page.locator("body").getAttribute("data-phase")).toBe("finished");
+  }).toPass({ timeout: 20_000, intervals: [50] });
+  await expectResult(page, LANDED, /^Bonked \d+ of 14 moles/, 5000);
+});
+
 test("sitting out both halves of a practice revive leaves the teammate down", async ({ page }) => {
   test.setTimeout(60_000);
   await openPracticeMenu(page);

@@ -54,6 +54,15 @@ export function boostedMinigame(minigame: AbilityMinigame, power: number): Abili
           targetCharactersPerSecond: minigame.settings.targetCharactersPerSecond / ease,
         },
       };
+    case "whack":
+      return {
+        kind: "whack",
+        settings: {
+          ...minigame.settings,
+          upMs: minigame.settings.upMs * ease,
+          quickMs: minigame.settings.quickMs * ease,
+        },
+      };
     case "rhythm":
       return {
         kind: "rhythm",
