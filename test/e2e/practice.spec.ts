@@ -181,6 +181,14 @@ test("shooting before the signal is a misfire", async ({ page }) => {
   await expectResult(page, "FAILED", "Drew before the signal.");
 });
 
+test("a leftover key press doesn't close the result", async ({ page }) => {
+  await openPracticeMenu(page);
+  await startAbility(page, "Quick draw");
+  await page.mouse.click(640, 360);
+  await pressSpaceAsTheResultAppears(page);
+  await expectResult(page, "FAILED", "Drew before the signal.");
+});
+
 test("clicking before the start doesn't count", async ({ page }) => {
   await openPracticeMenu(page);
   await pickAbility(page, "Quick draw");
@@ -248,6 +256,11 @@ async function waitForTheStart(page: Page) {
   await expect(page.locator("body")).toHaveAttribute("data-phase", /^(?!intro$).+/, {
     timeout: 10_000,
   });
+}
+
+async function pressSpaceAsTheResultAppears(page: Page) {
+  await expect(page.locator("body")).toHaveAttribute("data-scene", "result");
+  await page.keyboard.press(" ");
 }
 
 async function traceOperationPath(page: Page, path: readonly Point[]) {

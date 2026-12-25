@@ -6,6 +6,7 @@ import {
   calledShotLayout,
   createCalledShot,
   weakSpotAt,
+  weakSpotRadiusAt,
   type CalledShotSettings,
 } from "../../src/game/minigames/called-shot.ts";
 
@@ -35,6 +36,12 @@ function shootWeakSpotAfter(game: ReturnType<typeof startCalledShot>, msAfterSta
 describe("called shot", () => {
   test("the weak spot moves over time", () => {
     assert.notDeepEqual(weakSpotAt(LAYOUT, 0), weakSpotAt(LAYOUT, 700));
+  });
+
+  test("the weak spot keeps growing and shrinking", () => {
+    const radii = [0, 1000, 2000, 3000].map((ms) => weakSpotRadiusAt(LAYOUT, ms));
+    const [small = 0, big = 0, smallAgain = 0, bigAgain = 0] = radii;
+    assert.ok(small < big && smallAgain < big && smallAgain < bigAgain);
   });
 
   test("a fast bullseye scores 1 and staggers the dragon", () => {

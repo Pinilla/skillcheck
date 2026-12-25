@@ -14,6 +14,7 @@ import {
   type ScoringEvent,
 } from "./minigame.ts";
 import {
+  approachingRadius,
   randomTargetPosition,
   ringHit,
   ringText,
@@ -34,6 +35,7 @@ export type QuickDrawLayout = {
   drawDelayMs: number;
   target: Point;
   targetRadius: number;
+  reactionWindowMs: number;
 };
 
 export type QuickDrawPhase = "steady" | "draw" | "finished";
@@ -44,7 +46,6 @@ export type QuickDrawState = {
   crosshair: Point | undefined;
   shot: Point | undefined;
   msSinceDraw: number;
-  reactionWindowMs: number;
   efficiency: number;
   events: readonly ScoringEvent[];
 };
@@ -57,7 +58,12 @@ export function quickDrawLayout(settings: QuickDrawSettings, seed: number): Quic
     drawDelayMs: random.between(settings.minDelayMs, settings.maxDelayMs),
     target: randomTargetPosition(random, DRAW_AREA),
     targetRadius: settings.targetRadius,
+    reactionWindowMs: settings.worstReactionMs,
   };
+}
+
+export function quickDrawRadius(layout: QuickDrawLayout, msSinceDraw: number): number {
+  return approachingRadius(layout.targetRadius, msSinceDraw, layout.reactionWindowMs);
 }
 
 export function createQuickDraw(
@@ -101,7 +107,7 @@ export function createQuickDraw(
     if (reactionMs > settings.worstReactionMs) {
       return tooSlow(atMs);
     }
-    const ring = ringHit(at, layout.target, layout.targetRadius);
+    const ring = ringHit(at, layout.target, quickDrawRadius(layout, reactionMs));
     if (ring === undefined) {
       scoring.add(atMs, "Missed!", "loss", at);
       return failure("Missed the target.");
@@ -159,7 +165,6 @@ export function createQuickDraw(
       crosshair,
       shot,
       msSinceDraw: Math.max(0, (finishedAtMs ?? latestMs) - drawAtMs),
-      reactionWindowMs: settings.worstReactionMs,
       efficiency: efficiency(),
       events: scoring.events(),
     }),

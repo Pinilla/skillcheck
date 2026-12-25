@@ -1,6 +1,10 @@
 import { Container, Graphics } from "pixi.js";
 import type { Effects } from "../../game/effects.ts";
-import type { CalledShotLayout, CalledShotState } from "../../game/minigames/called-shot.ts";
+import {
+  weakSpotRadiusAt,
+  type CalledShotLayout,
+  type CalledShotState,
+} from "../../game/minigames/called-shot.ts";
 import { PALETTE } from "../palette.ts";
 import { createHud } from "./hud.ts";
 import {
@@ -37,7 +41,7 @@ export function createCalledShotView(layout: CalledShotLayout, effects: Effects)
       hud.showCenterText("");
       weakSpot.clear();
       if (!blind || state.phase === "finished" || isBlinkOn(state.msSinceStart)) {
-        traceTarget(weakSpot, state.weakSpot, layout.weakSpotRadius);
+        traceTarget(weakSpot, state.weakSpot, weakSpotRadiusAt(layout, state.msSinceStart));
       }
       drawShotMarks(marks, state.shot === undefined ? [] : [state.shot], state.crosshair);
     },

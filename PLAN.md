@@ -182,6 +182,7 @@ The owner said the grid and tiles didn't work well and wasn't fluid. Three proto
 - Every minigame has a start, since the owner found them rushed (2026-12-25). An ability opens on a curtain with the hero, the name and the instructions, counts 3, 2, 1, and the curtain parts after 3.6 seconds. A dragon attack shows its warning for 2.4 seconds, then a title card and the same countdown over the scene for 2.8 seconds. It ends with a 1.4 second pause. Watchers see the same start. Input before the start does not count.
 - The minigames are also longer. Dragon attacks last about 11 to 13 seconds, up from 8 to 10. Most ability minigames last about 8 to 12 seconds, so part 2's limit of 10 seconds is now a rough guide.
 - Malpractice has a base of 50 damage and allows one wall touch.
+- The gunslinger's targets grow as if they rush at the screen, then shrink away, like an old aim trainer, at the owner's request on 2026-12-25. The size on screen is the size a shot has to hit, and the rings grow and shrink with it. Fan the hammer's targets live 1.5 seconds, up from 1.1. Quick draw's target rushes up once, at the signal. Called shot's weak spot grows and shrinks every 2 seconds.
 - Practice mode has every dragon attack, played alone.
 
 ### Status effects that distort minigames
