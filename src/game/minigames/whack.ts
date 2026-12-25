@@ -106,6 +106,8 @@ const POP_KIND_RULES: Record<PopKind, PopKindRule> = {
 const WHIFF_PENALTY = 0.03;
 const SLOW_VALUE = 0.6;
 const RISE_JITTER = 0.4;
+const RISE_MS = 240;
+const SINK_MS = 240;
 const HOLE_REST_MS = 150;
 const HOLE_GAP_X = HOLE_COLUMNS_X[1] - HOLE_COLUMNS_X[0];
 
@@ -130,6 +132,11 @@ export function holeCenter(hole: number): Point {
 
 export function isDecoy(kind: PopKind): boolean {
   return POP_KIND_RULES[kind].penalty > 0;
+}
+
+export function risenShare(pop: PopState, upMs: number): number {
+  const msOut = pop.msSinceRise - (pop.msSinceEnd ?? 0);
+  return clampToUnit(Math.min(msOut / RISE_MS, (upMs - msOut) / SINK_MS));
 }
 
 export function createWhack(

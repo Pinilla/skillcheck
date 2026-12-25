@@ -140,7 +140,7 @@ test("the numpad whacks moles even with num lock off", async ({ page }) => {
     }
     expect(await page.locator("body").getAttribute("data-scene")).toBe("result");
   }).toPass({ timeout: 25_000, intervals: [50] });
-  await expectResult(page, LANDED, /^Bonked \d+ of 22 moles/, 5000);
+  await expectResult(page, LANDED, /^Bonked \d+ of 25 moles/, 5000);
 });
 
 test("sitting out both halves of a practice revive leaves the teammate down", async ({ page }) => {

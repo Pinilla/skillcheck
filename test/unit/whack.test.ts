@@ -6,9 +6,11 @@ import { NO_EFFECTS, type Effects } from "../../src/game/effects.ts";
 import {
   createWhack,
   isDecoy,
+  risenShare,
   whackLayout,
   type Pop,
   type PopKind,
+  type PopState,
   type WhackLayout,
   type WhackSettings,
 } from "../../src/game/minigames/whack.ts";
@@ -97,6 +99,24 @@ describe("whack-a-mole layouts", () => {
   test("the holes match the numpad, with 7 at the top left and 3 at the bottom right", () => {
     assert.equal(digitFor(LAYOUT, 0), "7");
     assert.equal(digitFor(LAYOUT, 8), "3");
+  });
+});
+
+describe("a mole's height", () => {
+  const UP_MS = 1000;
+
+  function upFor(msSinceRise: number): PopState {
+    return { status: "up", helmetOff: false, msSinceRise, msSinceEnd: undefined };
+  }
+
+  test("climbs out of the hole and sinks back before the mole gets away", () => {
+    const heights = [0, 120, 500, 880, UP_MS].map((ms) => risenShare(upFor(ms), UP_MS));
+    assert.deepEqual(heights, [0, 0.5, 1, 0.5, 0]);
+  });
+
+  test("stays where the mallet caught it", () => {
+    const whacked: PopState = { ...upFor(220), status: "whacked", msSinceEnd: 100 };
+    assert.equal(risenShare(whacked, UP_MS), 0.5);
   });
 });
 
