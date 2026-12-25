@@ -238,7 +238,7 @@ export const ABILITIES: readonly Ability[] = [
     name: "Anthem",
     classId: "bard",
     description: "An upbeat song that makes every ally's next minigame easier.",
-    instructions: "Press D F J K as notes cross the line.",
+    instructions: "Press each arrow key as its arrow rises into the outline.",
     critThreshold: 0.9,
     describeOutcome: (percent) => `Anthem helps the party with ${percent}% of its base boost.`,
     minigame: {
@@ -258,7 +258,7 @@ export const ABILITIES: readonly Ability[] = [
     name: "Dirge",
     classId: "bard",
     description: "A slow, off-beat lament that weakens the dragon's next attack.",
-    instructions: "Press D F J K as notes cross the line. Watch the off-beats.",
+    instructions: "Press each arrow key as its arrow rises into the outline. Watch the off-beats.",
     critThreshold: 0.9,
     describeOutcome: (percent) => `Dirge weakens the dragon with ${percent}% of its base effect.`,
     minigame: {
@@ -278,7 +278,7 @@ export const ABILITIES: readonly Ability[] = [
     name: "Cleansing chord",
     classId: "bard",
     description: "Nearly every note is a chord. Removes debuffs from allies nearby.",
-    instructions: "Press both keys of each chord together as it crosses the line.",
+    instructions: "Press both arrow keys of each chord together as it rises into the outlines.",
     critThreshold: 0.9,
     describeOutcome: (percent) => `Cleansing chord cleanses with ${percent}% of its base reach.`,
     minigame: {

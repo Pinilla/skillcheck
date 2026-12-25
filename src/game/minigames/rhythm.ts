@@ -31,7 +31,7 @@ export type RhythmNote = {
 export type RhythmLayout = {
   notes: RhythmNote[];
   beatTimesMs: number[];
-  laneKeys: string[];
+  laneKeys: LaneKey[];
   endMs: number;
 };
 
@@ -47,9 +47,11 @@ export type RhythmState = {
   events: readonly ScoringEvent[];
 };
 
-export const LANE_KEYS = ["d", "f", "j", "k"] as const;
+export const LANE_KEYS = ["ArrowLeft", "ArrowDown", "ArrowUp", "ArrowRight"] as const;
+export type LaneKey = (typeof LANE_KEYS)[number];
 export const LANE_X = [330, 430, 530, 630] as const;
-export const HIT_LINE_Y = 440;
+export const HIT_LINE_Y = 140;
+export const NOTE_TRAVEL = 440;
 
 type JudgementRule = {
   judgement: Judgement;
@@ -112,7 +114,7 @@ export function createRhythm(
       return;
     }
     advanceTo(event.atMs);
-    const lane = layout.laneKeys.indexOf(event.key.toLowerCase());
+    const lane = layout.laneKeys.findIndex((key) => key === event.key);
     if (lane < 0 || result !== undefined) {
       return;
     }
@@ -210,8 +212,8 @@ export function laneX(lane: number): number {
 }
 
 export function laneNotePosition(note: RhythmNote, msIntoSong: number, approachMs: number): Point {
-  const progress = 1 - (note.atMs - msIntoSong) / approachMs;
-  return { x: laneX(note.lane), y: HIT_LINE_Y * progress };
+  const remaining = (note.atMs - msIntoSong) / approachMs;
+  return { x: laneX(note.lane), y: HIT_LINE_Y + NOTE_TRAVEL * remaining };
 }
 
 function chartNotes(settings: RhythmSettings, random: Random, beatMs: number): RhythmNote[] {
@@ -236,12 +238,12 @@ function lanesForStep(settings: RhythmSettings, random: Random): number[] {
   return lanes.slice(0, size).sort();
 }
 
-function confusedKeys(random: Random): string[] {
+function confusedKeys(random: Random): LaneKey[] {
   for (let attempt = 0; attempt < 10; attempt++) {
     const keys = shuffled(LANE_KEYS, random);
     if (keys.every((key, lane) => key !== LANE_KEYS[lane])) {
       return keys;
     }
   }
-  return ["k", "j", "f", "d"];
+  return [...LANE_KEYS].reverse();
 }

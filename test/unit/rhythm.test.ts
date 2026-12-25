@@ -4,7 +4,9 @@ import { abilityById } from "../../src/game/abilities.ts";
 import { NO_EFFECTS, type Effects } from "../../src/game/effects.ts";
 import {
   LANE_KEYS,
+  HIT_LINE_Y,
   createRhythm,
+  laneNotePosition,
   rhythmLayout,
   type RhythmSettings,
 } from "../../src/game/minigames/rhythm.ts";
@@ -51,6 +53,13 @@ describe("rhythm charts", () => {
     }
   });
 
+  test("a note rises from below and reaches the line exactly on time", () => {
+    const note = { atMs: 2000, lane: 1 };
+    const heights = [1000, 1500, 2000].map((nowMs) => laneNotePosition(note, nowMs, 1300).y);
+    assert.ok((heights[0] ?? 0) > (heights[1] ?? 0));
+    assert.equal(heights[2], HIT_LINE_Y);
+  });
+
   test("cleansing chord is mostly chords", () => {
     const layout = rhythmLayout(songSettings("cleansing-chord"), SEED, NO_EFFECTS);
     const times = layout.notes.map((note) => note.atMs);
@@ -74,7 +83,7 @@ describe("rhythm", () => {
 
   test("a press with no note nearby is ignored", () => {
     const game = startAnthem();
-    game.input({ kind: "key", atMs: START_MS + 10, key: "d" });
+    game.input({ kind: "key", atMs: START_MS + 10, key: LANE_KEYS[0] });
     assert.deepEqual(game.state().events, []);
   });
 

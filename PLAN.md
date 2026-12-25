@@ -147,6 +147,13 @@ The owner played milestone 6 and asked for these. They replace the matching rule
 - The class colours are troll green, surgeon blue, gunslinger orange and bard purple, chosen so colourblind players can tell them apart in charts.
 - After a fight, a stats screen shows an award for each player, damage per round as a line chart with phase two marked, bars for damage dealt, healing and shields, damage taken and damage prevented, and a table of every stat. Damage prevented credits whoever guarded, weakened or shielded.
 
+### Changes on 2026-12-24
+
+These replace the matching rules above.
+
+- The bard's songs work like DDR. Arrows rise from the bottom into four outlines at the top, in the order left, down, up, right, and the player uses the arrow keys. D, F, J and K no longer work. Confused shuffles which arrow each lane holds, and both the outline and the rising arrows show the key to press.
+- The dragon scales with the party. It has 275 health for each fighter who starts the fight: 550 for two, 825 for three and 1100 for four. It summons one imp for every two fighters, rounded up. Its damage per hit doesn't change.
+
 ### Status effects that distort minigames
 
 Negative effects change how the minigame plays, not only the numbers. An effect may hit each class differently.
@@ -223,7 +230,7 @@ No story. The only flavor is in the troll's insults and the names of the dragon'
 - Joining. One player creates a room and gets a link to share on Discord. Friends open the link, type a name and pick a class. There are no accounts or passwords.
 - Practice mode. Any player can play any class's minigame alone, outside a fight, to learn the controls. Claude also uses it to tune difficulty.
 
-Tabled for now: whether the dragon scales with party size, and whether two players may pick the same class. Until decided, the build assumes each class is picked at most once and the dragon is tuned for four players, with its health and damage kept as easy-to-change settings.
+Tabled for now: whether two players may pick the same class. Until decided, the build assumes each class is picked at most once.
 
 ## 9. Milestones
 
@@ -251,5 +258,5 @@ Each milestone ends with something the owner can play. Claude stops after every 
 
 - Melee movement. The ideas under "Melee movement" in part 1 apply to a future melee damage class.
 - Letting the party choose who goes next in the player phase, so players can set up combos. The owner is thinking about it.
-- Whether the dragon scales with party size, and whether two players may pick the same class.
+- Whether two players may pick the same class.
 - Revive. The owner doesn't like the heartbeat relay: it isn't clear what's happening and it doesn't work well. A redesign is on hold at the owner's request. Options raised on 2026-12-01: a solo CPR lane like the bard's songs, the relay shown as visible notes, or the defibrillator over voice from "Ideas for later". Until then the relay stays as built.

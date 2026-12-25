@@ -1,5 +1,7 @@
 import type { Application, Ticker } from "pixi.js";
 import type { MinigameResult, PointerInput } from "../game/minigames/minigame.ts";
+import { LANE_KEYS } from "../game/minigames/rhythm.ts";
+import { isTypedCharacter } from "../game/minigames/typing.ts";
 import { fitArena, viewToArena } from "./arena-layout.ts";
 import { mountArena } from "./arena-mount.ts";
 import type { MinigameSession } from "./minigame-session.ts";
@@ -25,7 +27,8 @@ export function runMinigame(
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    if (event.repeat || event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) {
+    const modified = event.ctrlKey || event.metaKey || event.altKey;
+    if (event.repeat || modified || !isMinigameKey(event.key)) {
       return;
     }
     event.preventDefault();
@@ -75,4 +78,8 @@ export function runMinigame(
   document.addEventListener("keydown", onKeyDown);
   app.ticker.add(onTick);
   return { stop };
+}
+
+function isMinigameKey(key: string): boolean {
+  return isTypedCharacter(key) || LANE_KEYS.some((laneKey) => laneKey === key);
 }

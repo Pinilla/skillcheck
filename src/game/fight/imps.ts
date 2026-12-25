@@ -16,9 +16,10 @@ const FAVORITE_PREY = ["surgeon", "bard"];
 
 export function summonImps(draft: FightState, note: Note) {
   const room = IMPS.maxAlive - draft.imps.length;
+  const wanted = Math.ceil(draft.fighters.length / IMPS.fightersPerImp);
   const summoned: Imp[] = [];
   for (const spawn of IMPS.spawnTiles) {
-    if (summoned.length >= Math.min(room, IMPS.perSummon)) {
+    if (summoned.length >= Math.min(room, wanted)) {
       break;
     }
     const tile = nearestStandable(draft, spawn);
