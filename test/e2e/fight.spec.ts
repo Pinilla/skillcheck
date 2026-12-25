@@ -1,7 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { abilityById } from "../../src/game/abilities.ts";
 import { biteLayout } from "../../src/game/defenses/bite.ts";
-import { DEFENSE_INTRO_MS } from "../../src/game/defenses/defense.ts";
 import { skipTurn, startFight } from "../../src/game/fight/fight.ts";
 import { FIGHT_SETTINGS } from "../../src/game/fight/rules.ts";
 import { quickDrawLayout } from "../../src/game/minigames/quick-draw.ts";
@@ -96,24 +95,26 @@ async function blockTheFirstBite(page: Page) {
   const snapTimes = biteLayout(defense)
     .snaps.filter(({ fake }) => !fake)
     .map(({ atMs }) => atMs);
-  await page.evaluate(
-    ({ times, introMs }) => {
-      const observer = new MutationObserver(() => {
-        if (document.body.dataset.attack !== "bite") {
-          return;
-        }
-        observer.disconnect();
-        for (const atMs of times) {
-          setTimeout(() => {
-            document.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", bubbles: true }));
-            document.dispatchEvent(new KeyboardEvent("keyup", { code: "Space", bubbles: true }));
-          }, atMs + introMs);
-        }
-      });
-      observer.observe(document.body, { attributes: true, attributeFilter: ["data-attack"] });
-    },
-    { times: snapTimes, introMs: DEFENSE_INTRO_MS },
-  );
+  await page.evaluate((times) => {
+    const pressSpaceAt = (timeStamp: number) => {
+      for (const type of ["keydown", "keyup"]) {
+        const event = new KeyboardEvent(type, { code: "Space", bubbles: true });
+        Object.defineProperty(event, "timeStamp", { value: timeStamp });
+        document.dispatchEvent(event);
+      }
+    };
+    const observer = new MutationObserver(() => {
+      if (document.body.dataset.attack !== "bite") {
+        return;
+      }
+      observer.disconnect();
+      const startMs = Number(document.body.dataset.attackStartMs);
+      for (const atMs of times) {
+        setTimeout(() => pressSpaceAt(startMs + atMs), startMs + atMs - performance.now());
+      }
+    });
+    observer.observe(document.body, { attributes: true, attributeFilter: ["data-attack"] });
+  }, snapTimes);
 }
 
 async function soloFight(browser: Browser): Promise<Page> {

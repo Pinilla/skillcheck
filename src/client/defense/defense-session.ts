@@ -184,6 +184,7 @@ export function startDefenseSession(options: DefenseSessionOptions): DefenseSess
   const arena = mountArena(app, view);
   hud.showLeftText(defending ? attack.title : watchingText(setup, cast));
   app.ticker.add(onTick);
+  document.body.dataset.attackStartMs = `${startedAtMs}`;
   document.body.dataset.attack = setup.attack;
   return {
     receive(defenderId, received) {
@@ -194,6 +195,7 @@ export function startDefenseSession(options: DefenseSessionOptions): DefenseSess
       controls?.stop();
       arena.unmount();
       delete document.body.dataset.attack;
+      delete document.body.dataset.attackStartMs;
     },
   };
 }

@@ -122,10 +122,14 @@ async function tapThroughTheHeartbeat(page: Page, beats: number) {
   const beatMs = 60_000 / heartbeatLeadLayout(revive(), SEED, NO_EFFECTS).beatsPerMinute;
   await expect(page.locator("body")).toHaveAttribute("data-phase", "tapping", { timeout: 15_000 });
   await page.waitForTimeout(150);
-  for (let beat = 0; beat < beats; beat++) {
+  for (let beat = 0; beat < beats && (await isTapping(page)); beat++) {
     await page.keyboard.press(" ");
     await page.waitForTimeout(beatMs);
   }
+}
+
+async function isTapping(page: Page): Promise<boolean> {
+  return (await page.locator("body").getAttribute("data-phase")) === "tapping";
 }
 
 async function expectSameResult(host: Page, guest: Page, timeout = 5000) {

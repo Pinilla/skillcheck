@@ -24,6 +24,8 @@ const TIER_LABELS: Record<Tier, string> = {
   crit: "CRIT!",
 };
 
+const LEFTOVER_KEYS_MS = 1000;
+
 export function renderResultPanel(ui: HTMLElement, options: ResultPanelOptions) {
   const primary = button(options.primary.label, options.primary.onClick);
   const panel = element("section", { className: "panel result" }, [
@@ -38,7 +40,11 @@ export function renderResultPanel(ui: HTMLElement, options: ResultPanelOptions) 
     element("div", { className: "actions" }, [primary, ...secondaryButton(options)]),
   ]);
   ui.replaceChildren(panel);
-  primary.focus();
+  focusOnceLeftoverKeysHavePassed(primary);
+}
+
+function focusOnceLeftoverKeysHavePassed(target: HTMLButtonElement) {
+  setTimeout(() => target.focus(), LEFTOVER_KEYS_MS);
 }
 
 function headingFor({ heading }: ResultPanelOptions): HTMLElement[] {
