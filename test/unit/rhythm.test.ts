@@ -54,10 +54,20 @@ describe("rhythm charts", () => {
   });
 
   test("a note rises from below and reaches the line exactly on time", () => {
-    const note = { atMs: 2000, lane: 1 };
+    const note = { atMs: 2000, lane: 1, onBeat: true };
     const heights = [1000, 1500, 2000].map((nowMs) => laneNotePosition(note, nowMs, 1300).y);
     assert.ok((heights[0] ?? 0) > (heights[1] ?? 0));
     assert.equal(heights[2], HIT_LINE_Y);
+  });
+
+  test("a note is on the beat only when it lands on one of the song's beats", () => {
+    const beatTimes = new Set(LAYOUT.beatTimesMs.map(Math.round));
+    const onBeat = LAYOUT.notes.map((note) => note.onBeat);
+    assert.deepEqual(
+      onBeat,
+      LAYOUT.notes.map((note) => beatTimes.has(Math.round(note.atMs))),
+    );
+    assert.deepEqual(new Set(onBeat), new Set([true, false]));
   });
 
   test("cleansing chord is mostly chords", () => {

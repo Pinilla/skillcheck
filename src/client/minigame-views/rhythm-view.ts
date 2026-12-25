@@ -37,7 +37,6 @@ export function createRhythmView(layout: RhythmLayout, effects: Effects): Rhythm
   const glow = new Graphics();
   const notes = new Graphics();
   const blind = effects.has("blind");
-  const chordTimes = chordStartTimes(layout.notes);
   const swapped = layout.laneKeys.some((key, lane) => key !== LANE_KEYS[lane]);
   view.addChild(drawArenaPanel(), drawTrack(), glow, drawOutlines(layout), notes, hud.view);
   return {
@@ -48,7 +47,7 @@ export function createRhythmView(layout: RhythmLayout, effects: Effects): Rhythm
       hud.showEfficiency(state.efficiency);
       hud.showCenterText(isBeforeFirstNote(layout, state) ? "Get ready..." : "");
       drawPressGlow(glow, layout, state);
-      drawNotes(notes, layout, state, chordTimes, blind);
+      drawNotes(notes, layout, state, blind);
     },
   };
 }
@@ -101,13 +100,7 @@ function drawPressGlow(glow: Graphics, layout: RhythmLayout, state: RhythmState)
   });
 }
 
-function drawNotes(
-  graphics: Graphics,
-  layout: RhythmLayout,
-  state: RhythmState,
-  chordTimes: ReadonlySet<number>,
-  blind: boolean,
-) {
+function drawNotes(graphics: Graphics, layout: RhythmLayout, state: RhythmState, blind: boolean) {
   const appearsAtY = blind ? SUDDEN_APPEARS_AT_Y : TRACK_BOTTOM - NOTE_HALF_SIZE;
   graphics.clear();
   layout.notes.forEach((note, index) => {
@@ -119,15 +112,10 @@ function drawNotes(
     if (position.y > appearsAtY || position.y < GONE_ABOVE_Y) {
       return;
     }
-    const color = chordTimes.has(note.atMs) ? PALETTE.noteChord : PALETTE.note;
-    traceArrow(graphics, key, position, NOTE_HALF_SIZE).fill(color);
+    traceArrow(graphics, key, position, NOTE_HALF_SIZE).fill(noteColor(note));
   });
 }
 
-function chordStartTimes(notes: readonly RhythmNote[]): Set<number> {
-  const counts = new Map<number, number>();
-  for (const note of notes) {
-    counts.set(note.atMs, (counts.get(note.atMs) ?? 0) + 1);
-  }
-  return new Set([...counts].filter(([, count]) => count > 1).map(([atMs]) => atMs));
+function noteColor(note: RhythmNote): number {
+  return note.onBeat ? PALETTE.noteOnBeat : PALETTE.noteOffBeat;
 }
