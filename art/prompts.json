@@ -1,77 +1,62 @@
 {
-  "style": "pixel, pixel art game sprite, seen from slightly above, three quarter top-down view, bold outline, limited palette, centered, single subject, plain flat white background",
-  "negative": "3d render, photo, realistic, blurry, soft shading, gradient background, scenery, text, watermark, signature, multiple characters, cropped, frame, border",
+  "style": "one single childlike hand drawn doodle, wobbly thick black marker outline, flat crayon colors, very simple blobby shapes, silly face, dot eyes, full body, centered, plain flat white background",
+  "negative": "character sheet, many poses, multiple characters, collection, pattern, stray marks, photo, realistic, 3d render, detailed texture, gritty, gradient background, scenery, text, watermark, signature, cropped, frame, border",
   "subjects": [
     {
       "name": "dragon",
-      "prompt": "a huge green dragon seen from above, wings folded, long tail curled, horned head, scales, menacing",
+      "prompt": "a big fat green dragon with tiny wings, yellow belly, horns, goofy toothy grin",
+      "count": 8
+    },
+    {
+      "name": "angry-dragon",
+      "prompt": "a big fat red dragon with tiny wings, yellow belly, horns, furious face, steam from its nose",
       "count": 8
     },
     {
       "name": "troll",
-      "prompt": "a hulking green-skinned troll warrior holding a big wooden club, leather armor, tusks",
-      "count": 8
-    },
-    {
-      "name": "surgeon",
-      "prompt": "a field surgeon in blue scrubs and a surgical mask, holding a scalpel, medical bag on the belt",
-      "count": 8
-    },
-    {
-      "name": "gunslinger",
-      "prompt": "a gunslinger in an orange-brown duster coat and a cowboy hat, holding a revolver",
-      "count": 8
-    },
-    {
-      "name": "bard",
-      "prompt": "a bard in a purple tunic and a feathered cap, playing a lute",
-      "count": 8
-    },
-    {
-      "name": "imp",
-      "prompt": "a small red imp demon with bat wings, horns and a pointed tail, mischievous grin",
-      "count": 8
-    },
-    {
-      "name": "rubble",
-      "prompt": "a pile of broken grey stone rubble and fallen ceiling blocks",
+      "prompt": "a chubby green troll with tusks holding a wooden club",
       "count": 8
     },
     {
       "name": "carnie",
-      "prompt": "a burly carnival worker with a big moustache, red and white striped shirt, straw boater hat, holding a giant wooden mallet",
+      "prompt": "a carnival man with a huge moustache, red and white striped shirt, straw hat, holding a big wooden mallet",
+      "count": 8
+    },
+    {
+      "name": "surgeon",
+      "prompt": "a surgeon in blue scrubs, blue cap and face mask, holding a giant sewing needle",
+      "count": 8
+    },
+    {
+      "name": "gunslinger",
+      "prompt": "a cowboy with an enormous orange hat, long orange coat and boots",
+      "count": 8
+    },
+    {
+      "name": "bard",
+      "prompt": "a bard in a purple tunic and a purple hat with a feather, playing a lute",
+      "count": 8
+    },
+    {
+      "name": "imp",
+      "prompt": "a tiny round red imp with horns, little bat wings and a pointed tail, naughty grin",
       "count": 8
     },
     {
       "name": "mole",
-      "prompt": "a cute brown mole popping up, round body, big front teeth, small paws, pink nose, front view, upper body only",
+      "prompt": "a round brown mole with big front teeth and a pink nose, front view",
       "count": 8
     },
     {
       "name": "bunny",
-      "prompt": "a cute white rabbit with long ears, happy, front view, upper body only",
+      "prompt": "a round white bunny with long floppy ears, happy, front view",
       "count": 8
     },
     {
-      "name": "boulders",
-      "prompt": "a low wide heap of chunky broken grey stone blocks and boulders, cracked masonry, game obstacle prop",
+      "name": "rubble",
+      "style": "one single childlike hand drawn doodle, wobbly thick black marker outline, flat crayon colors, very simple shapes, centered, plain flat white background",
+      "prompt": "a small pile of five big round grey rocks",
       "count": 8
-    },
-    {
-      "name": "title",
-      "prompt": "a huge green dragon rearing up in a dark stone castle hall lit by torches, a small party of four adventurers facing it from below, dramatic, wide scene",
-      "count": 6,
-      "width": 1344,
-      "height": 768,
-      "keepBackground": true,
-      "style": "pixel, pixel art game title screen, wide shot, moody purple shadows, limited palette, detailed background",
-      "negative": "3d render, photo, realistic, blurry, text, watermark, signature, frame, border, letters"
-    },
-    {
-      "name": "floor",
-      "prompt": "a seamless square tile of dark grey dungeon flagstone floor, worn stone slabs, viewed straight from above, fills the whole image",
-      "count": 6,
-      "keepBackground": true
     }
   ]
 }
