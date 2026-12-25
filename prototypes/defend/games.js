@@ -4,7 +4,7 @@ export const JUMP_SECONDS = 0.55;
 export const CLOTH = { start: [400, 600], shortest: 90, longest: 330, left: 70, right: 930 };
 export const ROCK_FALL_SECONDS = 1.7;
 
-const SNAP = { parry: 0.13, graze: 0.23, stun: 0.45, notice: 0.4 };
+const SNAP = { parry: 0.18, graze: 0.3, stun: 0.3, notice: 0.9, linger: 0.18 };
 const RUN_SPEED = 430;
 const CLOTH_MARGIN = 26;
 const FIRE_TICK_SECONDS = 0.4;
@@ -17,7 +17,7 @@ export const ATTACKS = {
     name: "Bite",
     people: 1,
     title: "Fend off the jaws!",
-    help: "Press the button as the jaws snap shut. Some snaps are fakes that stop halfway.",
+    help: "Press the button when the ring closes on you. If the ring breaks, it's a fake.",
     create: createBite,
   },
   tail: {
@@ -59,12 +59,12 @@ export function stepAttack(game, inputs, seconds) {
 
 function createBite([player], fierce) {
   const snaps = [];
-  let at = 1.1;
+  let at = 1.4;
   const total = fierce ? 6 : 5;
   for (let index = 0; index < total; index++) {
-    const fake = index > 0 && Math.random() < 0.35;
+    const fake = index > 0 && Math.random() < 0.3;
     snaps.push({ at, fake, settled: undefined });
-    at += (fake ? 0.75 : 0.95) + Math.random() * 0.55 - index * 0.04;
+    at += SNAP.notice + SNAP.graze + Math.random() * 0.45;
   }
   return {
     snaps,
@@ -74,7 +74,8 @@ function createBite([player], fierce) {
         this.press(events);
       }
       for (const snap of this.snaps) {
-        if (snap.settled === undefined && this.time > snap.at + SNAP.graze) {
+        const deadline = snap.at + SNAP.graze * this.kindness(player);
+        if (snap.settled === undefined && this.time > deadline) {
           snap.settled = snap.fake ? "fake" : "hit";
           if (!snap.fake) {
             events.push({ id: player, damage: 22, text: "Chomp!" });
@@ -106,7 +107,7 @@ function createBite([player], fierce) {
       }
       snap.plan ??= {
         fooled: Math.random() > skill,
-        late: (Math.random() - 0.5) * (1.1 - skill) * 0.9,
+        late: (Math.random() - 0.5) * (1.1 - skill) * 1.2,
       };
       const due = this.time >= snap.at + snap.plan.late;
       return { ...NOTHING, pressed: due && (!snap.fake || snap.plan.fooled) };
@@ -115,15 +116,26 @@ function createBite([player], fierce) {
 }
 
 export function jawGap(game) {
-  const snap = game.snaps.find(({ at }) => game.time < at + 0.18);
-  if (snap === undefined) {
+  const cue = snapCue(game);
+  if (cue === undefined) {
     return 1;
   }
-  const left = snap.at - game.time;
-  if (snap.fake) {
-    return Math.max(0.42, Math.min(1, Math.abs(left) / SNAP.notice));
+  return cue.broken ? 1 - cue.left : cue.left;
+}
+
+export function snapCue(game) {
+  const snap = game.snaps.find(({ at }) => game.time < at + SNAP.linger);
+  if (snap === undefined || game.time < snap.at - SNAP.notice) {
+    return undefined;
   }
-  return left < 0 ? 0 : Math.min(1, left / SNAP.notice);
+  const seconds = snap.at - game.time;
+  const left = Math.max(0, seconds / SNAP.notice);
+  return {
+    left,
+    broken: snap.fake && left < 0.5,
+    ready: !snap.fake && Math.abs(seconds) <= SNAP.parry,
+    settled: snap.settled !== undefined,
+  };
 }
 
 function createTail(players, fierce) {

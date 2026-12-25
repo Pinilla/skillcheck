@@ -6,6 +6,7 @@ import {
   jawGap,
   jumpHeight,
   nextBurst,
+  snapCue,
   tailPosition,
 } from "./games.js";
 
@@ -58,8 +59,32 @@ function paintBite(painter, game, { skin, paintDefender }) {
   paintJaw(painter, BITE_CENTER.y - reach, -1, skin);
   paintJaw(painter, BITE_CENTER.y + reach, 1, skin);
   if (recentlyBlocked(game)) {
-    painter.ring(BITE_CENTER.x, BITE_CENTER.y, 95, 80, 9, "rgba(127, 200, 248, 0.9)");
+    paintBiteRing(painter, 1, 14, "#7fc8f8");
+  } else {
+    paintSnapCue(painter, snapCue(game));
   }
+}
+
+function paintSnapCue(painter, cue) {
+  if (cue === undefined || cue.settled) {
+    return;
+  }
+  if (cue.broken) {
+    painter.pen.setLineDash([16, 22]);
+    paintBiteRing(painter, 1.8, 6, "#a99bbd");
+    painter.pen.setLineDash([]);
+    painter.label("FAKE!", BITE_CENTER.x, BITE_CENTER.y - 92, 34, "#a99bbd");
+    return;
+  }
+  paintBiteRing(painter, 1, 5, "#f4e3c1");
+  paintBiteRing(painter, 1 + cue.left * 1.6, 11, cue.ready ? "#7ddc8a" : "#f2c14e");
+  if (cue.ready) {
+    painter.label("NOW!", BITE_CENTER.x, BITE_CENTER.y - 92, 40, "#7ddc8a");
+  }
+}
+
+function paintBiteRing(painter, scale, width, color) {
+  painter.ring(BITE_CENTER.x, BITE_CENTER.y, 85 * scale, 80 * scale, width, color);
 }
 
 function easedGap(game) {
