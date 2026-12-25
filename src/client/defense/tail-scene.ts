@@ -48,6 +48,7 @@ export function createTailScene(setup: DefenseSetup, cast: Cast): DefenseScene {
   return {
     view,
     placeOf: ({ defenderId }) => defenders.headOf(defenderId),
+    hop: (clockMs) => defenders.hop(clockMs),
     react: (verdict, clockMs) => defenders.react(verdict, clockMs),
     render({ nowMs, clockMs, moves }) {
       for (const { id, x } of layout.jumpers) {

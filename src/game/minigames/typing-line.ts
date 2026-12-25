@@ -21,7 +21,7 @@ import {
   sameLetter,
   scrambledText,
 } from "./typing.ts";
-import { INSULTS } from "./word-lists.ts";
+import { INSULT_OPENERS, INSULTS } from "./word-lists.ts";
 
 export type TypingLineSettings = {
   parCharactersPerSecond: number;
@@ -57,7 +57,7 @@ export function typingLineLayout(
   effects: Effects,
 ): TypingLineLayout {
   const random = createRandom(seed);
-  const text = pickOne(INSULTS, random);
+  const text = `${pickOne(INSULT_OPENERS, random)}, ${pickOne(INSULTS, random)}`;
   const parTimeMs = Math.round((text.length / settings.parCharactersPerSecond) * 1000);
   return {
     text,

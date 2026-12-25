@@ -1,5 +1,10 @@
 import { startDefense } from "../game/defenses/attacks.ts";
-import type { DefenseMove, MovesByDefender } from "../game/defenses/defense.ts";
+import {
+  DEFENSE_INTRO_MS,
+  DEFENSE_OUTRO_MS,
+  type DefenseMove,
+  type MovesByDefender,
+} from "../game/defenses/defense.ts";
 import type { PendingDefense } from "../game/fight/state.ts";
 
 export type DefenseHost = {
@@ -65,7 +70,8 @@ export function createDefenseRun(defense: PendingDefense, host: DefenseHost): De
   function start() {
     clearTimeout(deadline);
     startedAtMs = performance.now();
-    deadline = stopWaitingAfter(startDefense(defense).durationMs + GRACE_AFTER_END_MS, done);
+    const shownMs = DEFENSE_INTRO_MS + startDefense(defense).durationMs + DEFENSE_OUTRO_MS;
+    deadline = stopWaitingAfter(shownMs + GRACE_AFTER_END_MS, done);
     host.onStart();
   }
 

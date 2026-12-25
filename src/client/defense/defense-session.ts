@@ -1,16 +1,19 @@
 import { Container, Graphics, type Application, type Ticker } from "pixi.js";
 import { ARENA } from "../../game/arena.ts";
-import { ATTACKS, startDefense } from "../../game/defenses/attacks.ts";
-import type {
-  AttackKind,
-  DefenseMove,
-  DefenseSetup,
-  MovesByDefender,
-  Verdict,
+import { ATTACKS, isPerfect, startDefense } from "../../game/defenses/attacks.ts";
+import {
+  DEFENSE_INTRO_MS,
+  DEFENSE_OUTRO_MS,
+  type AttackKind,
+  type DefenseMove,
+  type DefenseSetup,
+  type MovesByDefender,
+  type Verdict,
 } from "../../game/defenses/defense.ts";
 import type { ScoringEvent, ScoringTone } from "../../game/minigames/minigame.ts";
 import { mountArena } from "../arena-mount.ts";
 import { createFloatingText } from "../minigame-views/floating-text.ts";
+import { createSceneIntro } from "../minigame-views/get-ready.ts";
 import { createHud } from "../minigame-views/hud.ts";
 import { playSound, type SoundName } from "../sound/effects.ts";
 import { createBiteScene } from "./bite-scene.ts";
@@ -41,6 +44,7 @@ type VerdictSounds = Partial<Record<Verdict["tone"], SoundName>>;
 const SEND_EVERY_MS = 50;
 const WATCH_DELAY_MS = 250;
 const TEAMMATE_DELAY_MS = 200;
+const LAST_MOVES_ARRIVE_MS = 400;
 
 const TONES: Record<Verdict["tone"], ScoringTone> = {
   hit: "loss",
@@ -57,13 +61,22 @@ const SOUNDS: Record<AttackKind, VerdictSounds> = {
 };
 
 export function startDefenseSession(options: DefenseSessionOptions): DefenseSession {
-  const { app, setup, cast, startedAtMs } = options;
+  const { app, setup, cast } = options;
   const { myId } = cast;
+  const startedAtMs = options.startedAtMs + DEFENSE_INTRO_MS;
+  const attack = ATTACKS[setup.attack];
   const running = startDefense(setup);
   const moves: Record<string, DefenseMove[]> = copyMoves(options.moves);
   const scene = createScene(setup, cast);
   const hud = createHud();
   const floatingText = createFloatingText();
+  const intro = createSceneIntro({
+    title: attack.title,
+    text: attack.instructions,
+    introMs: DEFENSE_INTRO_MS,
+    startWord: "GO!",
+    onCount: () => scene.hop(performance.now()),
+  });
   const defending = myId !== undefined && setup.defenderIds.includes(myId);
   const controls = defending ? controlsFor(myId) : undefined;
   const announced = new Set<string>();
@@ -71,6 +84,8 @@ export function startDefenseSession(options: DefenseSessionOptions): DefenseSess
   let unsent: DefenseMove[] = [];
   let sentAtMs = 0;
   let ended = false;
+  let applauded = false;
+  let reported = false;
 
   function controlsFor(playerId: string): DefenseControls {
     return createDefenseControls({
@@ -124,34 +139,50 @@ export function startDefenseSession(options: DefenseSessionOptions): DefenseSess
     }
   }
 
-  function endOnce(nowMs: number) {
-    if (ended || nowMs < running.durationMs) {
-      return;
+  function wrapUp(nowMs: number, clockMs: number) {
+    const sinceEndMs = nowMs - running.durationMs;
+    if (!ended && sinceEndMs >= 0) {
+      sendUnsent(nowMs);
+      ended = true;
     }
-    sendUnsent(nowMs);
-    ended = true;
-    options.onEnd(running.judge(moves, Infinity));
+    if (!applauded && sinceEndMs >= LAST_MOVES_ARRIVE_MS) {
+      applauded = true;
+      applaudIfPerfect(clockMs);
+    }
+    if (!reported && sinceEndMs >= DEFENSE_OUTRO_MS) {
+      reported = true;
+      options.onEnd(running.judge(moves, Infinity));
+    }
+  }
+
+  function applaudIfPerfect(clockMs: number) {
+    if (isPerfect(running.judge(moves, Infinity))) {
+      floatingText.announce("PERFECT!", clockMs);
+      scene.hop(clockMs);
+      playSound("cheer");
+    }
   }
 
   function onTick(_ticker: Ticker) {
     const clockMs = performance.now();
     const nowMs = clockMs - startedAtMs;
     controls?.sample(nowMs);
-    const shownMs = defending ? nowMs : nowMs - WATCH_DELAY_MS;
+    const shownMs = Math.max(0, defending ? nowMs : nowMs - WATCH_DELAY_MS);
     const verdicts = running.judge(moves, shownMs).filter((verdict) => isCertain(verdict, shownMs));
     scene.render({ nowMs: shownMs, clockMs, moves, verdicts });
     verdicts.forEach((verdict) => announce(verdict, clockMs));
     hud.showTimeLeft(1 - shownMs / running.durationMs);
     floatingText.animate(clockMs);
+    intro.render(clockMs - options.startedAtMs);
     if (nowMs - sentAtMs >= SEND_EVERY_MS) {
       sendUnsent(nowMs);
     }
-    endOnce(nowMs);
+    wrapUp(nowMs, clockMs);
   }
 
-  const view = framed(scene.view, hud.view, floatingText.view);
+  const view = framed(scene.view, hud.view, floatingText.view, intro.view);
   const arena = mountArena(app, view);
-  hud.showLeftText(defending ? ATTACKS[setup.attack].title : watchingText(setup, cast));
+  hud.showLeftText(defending ? attack.title : watchingText(setup, cast));
   app.ticker.add(onTick);
   document.body.dataset.attack = setup.attack;
   return {

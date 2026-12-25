@@ -24,6 +24,7 @@ export type DefenseScene = {
   view: Container;
   render(frame: DefenseFrame): void;
   placeOf(verdict: Verdict): Point;
+  hop(clockMs: number): void;
   react(verdict: Verdict, clockMs: number): void;
 };
 
@@ -31,6 +32,7 @@ export type Defenders = {
   view: Container;
   stand(defenderId: string, at: Point, raised?: number): void;
   headOf(defenderId: string): Point;
+  hop(clockMs: number): void;
   react(verdict: Verdict, clockMs: number): void;
   animate(clockMs: number): void;
 };
@@ -80,6 +82,11 @@ export function createDefenders(setup: DefenseSetup, cast: Cast, size: number): 
     headOf(id) {
       const at = defenders.get(id)?.view.position;
       return { x: at?.x ?? ARENA.width / 2, y: (at?.y ?? ARENA.height / 2) - size };
+    },
+    hop(clockMs) {
+      for (const { puppet } of defenders.values()) {
+        puppet.play("hop", clockMs);
+      }
     },
     react(verdict, clockMs) {
       if (verdict.tone === "hit") {

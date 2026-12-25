@@ -53,7 +53,7 @@ type Shown = {
 };
 
 const EVENT_PAUSE_MS = 850;
-const WARNING_MS = 3000;
+const WARNING_MS = 2400;
 const LOG_LENGTH = 30;
 const PANEL_WIDTH = 320;
 

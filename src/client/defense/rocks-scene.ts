@@ -47,6 +47,7 @@ export function createRocksScene(setup: DefenseSetup, cast: Cast): DefenseScene 
   return {
     view,
     placeOf: ({ defenderId }) => defenders.headOf(defenderId),
+    hop: (clockMs) => defenders.hop(clockMs),
     react: (verdict, clockMs) => defenders.react(verdict, clockMs),
     render({ nowMs, clockMs, moves, verdicts }) {
       const held = blanketAt(layout, moves, nowMs);

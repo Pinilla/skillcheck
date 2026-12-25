@@ -19,7 +19,7 @@ const FADED_ALPHA = 0.06;
 export function createTypingLineView(layout: TypingLineLayout, effects: Effects): TypingLineView {
   const view = new Container();
   const hud = createHud();
-  const line = createTypedText(30);
+  const line = createTypedText(26);
   const blind = effects.has("blind");
   line.view.position.set(ARENA.width / 2, LINE_Y);
   view.addChild(drawArenaPanel(), line.view, hud.view);

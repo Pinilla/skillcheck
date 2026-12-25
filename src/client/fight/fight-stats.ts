@@ -57,7 +57,7 @@ const SOURCE_NAMES: Record<AttackKind, string> = {
 
 const STAT_LINES: readonly StatLine[] = [
   { label: "Damage to the dragon", value: (stats) => `${stats.damageDealt}` },
-  { label: "Attacks without a scratch", value: (stats) => `${stats.cleanDefenses}` },
+  { label: "Perfect defenses", value: (stats) => `${stats.perfectDefenses}` },
   { label: "Imps swatted", value: (stats) => `${stats.impsKilled}` },
   { label: "Healing", value: (stats) => `${stats.healing}` },
   { label: "Shields given", value: (stats) => `${stats.shielding}` },

@@ -1,5 +1,5 @@
 import { Container } from "pixi.js";
-import type { Action } from "../game/abilities.ts";
+import { abilityById, type Action } from "../game/abilities.ts";
 import { boostedMinigame } from "../game/boost.ts";
 import type { Effects } from "../game/effects.ts";
 import { calledShotLayout, createCalledShot } from "../game/minigames/called-shot.ts";
@@ -29,6 +29,7 @@ import type { MinigamePlay } from "../game/protocol.ts";
 import { createCalledShotView } from "./minigame-views/called-shot-view.ts";
 import { createFanTheHammerView } from "./minigame-views/fan-the-hammer-view.ts";
 import { createFloatingText } from "./minigame-views/floating-text.ts";
+import { createCurtainIntro } from "./minigame-views/get-ready.ts";
 import { createHeartbeatView } from "./minigame-views/heartbeat-view.ts";
 import { createOperationView } from "./minigame-views/operation-view.ts";
 import { createQuickDrawView } from "./minigame-views/quick-draw-view.ts";
@@ -72,7 +73,50 @@ type Pairing<State extends MinigameState> = {
   dispose?: () => void;
 };
 
+const INTRO_MS = 3600;
+
 export function createMinigameSession(
+  action: Action,
+  play: MinigamePlay,
+  clock: SessionClock,
+): MinigameSession {
+  const afterIntro = { ...clock, startMs: clock.startMs + INTRO_MS };
+  return withIntro(action, clock.startMs, createStartedSession(action, play, afterIntro));
+}
+
+function withIntro(action: Action, openedAtMs: number, session: MinigameSession): MinigameSession {
+  const startMs = openedAtMs + INTRO_MS;
+  const intro = createCurtainIntro(
+    {
+      title: action.name,
+      text: action.instructions,
+      introMs: INTRO_MS,
+      startWord: action.minigame.kind === "quick-draw" ? "STEADY" : "GO!",
+    },
+    abilityById(action.id)?.classId,
+  );
+  let latestMs = openedAtMs;
+  return {
+    ...session,
+    view: new Container({ children: [session.view, intro.view] }),
+    input(event) {
+      if (event.kind === "move" || event.atMs >= startMs) {
+        session.input(event);
+      }
+    },
+    advanceTo(nowMs) {
+      latestMs = Math.max(latestMs, nowMs);
+      session.advanceTo(nowMs);
+    },
+    phase: () => (latestMs < startMs ? "intro" : session.phase()),
+    render(nowMs) {
+      session.render(nowMs);
+      intro.render(nowMs - openedAtMs);
+    },
+  };
+}
+
+function createStartedSession(
   action: Action,
   play: MinigamePlay,
   clock: SessionClock,

@@ -88,12 +88,13 @@ Every player can also move and revive.
   - Smash: type a short burst of battle words as fast as possible. Typing speed sets the damage.
 - Carnie
   - Step right up: hand out prizes that give everyone else a small shield.
-  - Bumper car: a big shield, and each bite or tail whip that lands on the carnie hits the dragon back.
+  - Bumper car: a big shield, and each attack the carnie defends against hits the dragon back.
   - High striker: a fast rush of moles that sets the damage of a mallet swing.
 - Surgeon
   - Stitch: a small heal on a wide path that forgives a few wall touches.
   - Transplant: a big heal on a narrow path that fails on the first touch.
   - Extract: carry a debuff out of a teammate's body along a path, curing it.
+  - Malpractice: operate on the dragon for damage, so the surgeon has something to do when nobody is hurt.
 - Gunslinger
   - Quick draw: one target appears, and reaction time sets the damage.
   - Fan the hammer: many targets in a few seconds, with each hit counting as one bullet.
@@ -164,20 +165,23 @@ The owner said the grid and tiles didn't work well and wasn't fluid. Three proto
 
 | Attack | Players | How to defend | Damage |
 |---|---|---|---|
-| Bite | 1 | Press as the ring closes. A ring that breaks is a fake | 20 a snap, 7 for a graze |
-| Tail sweep | 2 | Jump as the tail reaches you | 14 a sweep |
-| Falling rocks | 2 | Each holds one end of a blanket. Move together to catch the rocks | 11 a rock, to both |
-| Imps | 2 | Click the imps before they land. Either player can swat any imp | 10 an imp, and Confused |
-| Fire breath | 3 | Hold to block while the fire points at you, and rest to get your breath back | 14 a burn, and Blind |
+| Bite | 1 | Press as the ring closes. A ring that breaks is a fake | 8, plus 14 a snap or 5 for a graze |
+| Tail sweep | 2 | Jump as the tail reaches you | 5, plus 10 a sweep |
+| Falling rocks | 2 | Each holds one end of a blanket. Move together to catch the rocks | 5, plus 8 a rock, to both |
+| Imps | 2 | Click the imps before they land. Either player can swat any imp | 5, plus 7 an imp and Confused |
+| Fire breath | 3 | Hold to block while the fire points at you, and rest to get your breath back | 5, plus 10 a burn and Blind |
 
-- A small party defends with everyone it has. A player who plays perfectly can always avoid all the damage, and the unit tests check this for every attack.
+- A small party defends with everyone it has. Every attack always does a little damage, at the owner's request on 2026-12-25. Defending well only lowers it. A player who makes no mistakes takes the first number in the table and no debuff, and the unit tests check this for every attack. That damage can knock someone out.
 - The dragon picks whoever hasn't defended yet this turn, sat out last turn, or did the most damage this round. It never picks someone who is offline while a teammate is there.
-- When nobody takes any damage in a defense, the defenders strike back for 30.
-- The dragon has 190 health for each fighter. At half health it enrages, and its attacks get 12% faster and a little longer.
+- When nobody makes a mistake in a defense, the defenders still standing strike back for 30.
+- The dragon has 140 health for each fighter, down from 190, because every attack now does damage and each round takes longer. At half health it enrages, and its attacks get 12% faster and a little longer.
 - Taunting is gone, at the owner's request on 2026-12-25. The tanks lower the damage other players take instead, until the dragon's turn ends. The troll's insult is now Trash talk, and everyone else takes 50% less damage. The carnie's Step right up gives everyone else a 25 point shield. Both amounts scale with the outcome's power, and neither covers the tank who used it, so both need a standing teammate. Guard stays the stronger choice for one ally, now at 80% instead of 60%.
-- Bumper car hits back once for each attack that hurts the carnie. Called shot makes the dragon skip its second attack. Anthem makes each ally's next minigame easier, on their turn or the dragon's. Dirge weakens both attacks of the dragon's next turn. Cleansing chord removes one debuff from everyone, and a crit removes them all.
+- Bumper car hits back for 30, down from 45, once for each attack the carnie defends against. Called shot makes the dragon skip its second attack. Anthem makes each ally's next minigame easier, on their turn or the dragon's. Dirge weakens both attacks of the dragon's next turn. Cleansing chord removes one debuff from everyone, and a crit removes them all.
 - Any fighter can revive a downed teammate on their turn, without standing next to them.
 - An attack starts once every defender's screen has shown the warning, or after 30 seconds. Each client and the server judge a defense from the same seed and the same timed inputs, and the server's verdict counts.
+- Every minigame has a start, since the owner found them rushed (2026-12-25). An ability opens on a curtain with the hero, the name and the instructions, counts 3, 2, 1, and the curtain parts after 3.6 seconds. A dragon attack shows its warning for 2.4 seconds, then a title card and the same countdown over the scene for 2.8 seconds. It ends with a 1.4 second pause. Watchers see the same start. Input before the start does not count.
+- The minigames are also longer. Dragon attacks last about 11 to 13 seconds, up from 8 to 10. Most ability minigames last about 8 to 12 seconds, so part 2's limit of 10 seconds is now a rough guide.
+- Malpractice has a base of 50 damage and allows one wall touch.
 - Practice mode has every dragon attack, played alone.
 
 ### Status effects that distort minigames

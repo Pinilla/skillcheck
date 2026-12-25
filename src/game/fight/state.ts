@@ -213,7 +213,7 @@ export function hurtFighter(
   note(`${describe(amount)}${soaked}`, {
     tone: "loss",
     at: fighter.id,
-    popup: `-${amount}`,
+    popup: amount === 0 ? "Blocked!" : `-${amount}`,
     sound: HARM_SOUNDS[harm.source],
     motions: [{ who: fighter.id, how: "flinch" }],
   });

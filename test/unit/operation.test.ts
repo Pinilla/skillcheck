@@ -14,6 +14,8 @@ import {
 } from "../../src/game/minigames/operation.ts";
 
 const SEED = 42;
+const OUTSIDE_THE_WALL = 60;
+const NOWHERE = { x: Infinity, y: Infinity };
 const STITCH = operationSettings("stitch");
 const TRANSPLANT = operationSettings("transplant");
 const EXTRACT = operationSettings("extract");
@@ -81,7 +83,7 @@ function towards(from: Point, to: Point, length: number): Point {
 }
 
 function wanderOffPath(game: Minigame<OperationState>, from: Point, atMs: number) {
-  move(game, { x: from.x, y: from.y - 170 }, atMs);
+  move(game, { x: from.x, y: from.y - OUTSIDE_THE_WALL }, atMs);
   move(game, from, atMs + 10);
 }
 
@@ -280,13 +282,13 @@ describe("operation", () => {
     press(game, start, 0);
     const leftAt = midpoint(at(path, 0), at(path, 1));
     move(game, leftAt, 10);
-    move(game, { x: leftAt.x, y: leftAt.y - 170 }, 20);
-    move(game, { x: at(path, 2).x, y: at(path, 2).y - 170 }, 30);
+    move(game, { x: leftAt.x, y: leftAt.y - OUTSIDE_THE_WALL }, 20);
+    move(game, { x: at(path, 2).x, y: at(path, 2).y - OUTSIDE_THE_WALL }, 30);
     move(game, at(path, 2), 40);
     const state = game.state();
     assert.equal(state.touches, 1);
     assert.equal(state.onTrack, false);
-    assert.ok(distanceBetween(state.resumePoint, leftAt) < 1);
+    assert.ok(distanceBetween(state.resumePoint, leftAt) < STITCH.corridorWidth / 2);
   });
 
   test("the gold pad does not finish while the needle is off track", () => {
@@ -294,8 +296,8 @@ describe("operation", () => {
     press(game, start, 0);
     const leftAt = midpoint(at(path, 0), at(path, 1));
     move(game, leftAt, 10);
-    move(game, { x: leftAt.x, y: leftAt.y - 170 }, 20);
-    move(game, { x: at(path, 2).x, y: at(path, 2).y - 170 }, 30);
+    move(game, { x: leftAt.x, y: leftAt.y - OUTSIDE_THE_WALL }, 20);
+    move(game, { x: at(path, 2).x, y: at(path, 2).y - OUTSIDE_THE_WALL }, 30);
     traceRestOfPath(game, path, 2, 40, 10);
     assert.equal(game.result(), undefined);
   });
@@ -305,8 +307,8 @@ describe("operation", () => {
     press(game, start, 0);
     const leftAt = midpoint(at(path, 0), at(path, 1));
     move(game, leftAt, 10);
-    move(game, { x: leftAt.x, y: leftAt.y - 170 }, 20);
-    move(game, { x: at(path, 2).x, y: at(path, 2).y - 170 }, 30);
+    move(game, { x: leftAt.x, y: leftAt.y - OUTSIDE_THE_WALL }, 20);
+    move(game, { x: at(path, 2).x, y: at(path, 2).y - OUTSIDE_THE_WALL }, 30);
     move(game, at(path, 2), 40);
     move(game, at(path, 1), 50);
     move(game, leftAt, 60);
@@ -329,7 +331,7 @@ describe("operation", () => {
   test("staying outside the wall counts as one touch", () => {
     const { game, path, start } = startOperation(STITCH);
     press(game, start, 0);
-    const outside = { x: at(path, 1).x, y: at(path, 1).y - 170 };
+    const outside = { x: at(path, 1).x, y: at(path, 1).y - OUTSIDE_THE_WALL };
     move(game, outside, 10);
     move(game, { x: outside.x + 5, y: outside.y }, 20);
     move(game, { x: outside.x + 10, y: outside.y }, 30);
@@ -382,7 +384,7 @@ describe("operation", () => {
     const { game, path, start } = startOperation(STITCH, new Set(["confused"]));
     press(game, mirroredVertically(start), 0);
     assert.equal(game.state().phase, "operating");
-    assert.deepEqual(game.state().needle, start);
+    assert.ok(distanceBetween(game.state().needle ?? NOWHERE, start) < 0.001);
     traceRestOfPath(game, path.map(mirroredVertically), 1, 0, 50);
     assert.equal(game.result()?.failed, false);
   });

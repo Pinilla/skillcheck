@@ -31,10 +31,10 @@ const BURN_MS = 400;
 const BREATH_USE_PER_MS = 0.5 / 1000;
 const BREATH_REST_PER_MS = 0.7 / 1000;
 const BREATH_TO_START = 0.15;
-const BURSTS = { calm: 6, fierce: 7 };
+const BURSTS = { calm: 8, fierce: 9 };
 const FIERCE_WALL = 3;
 const REST_MS = { afterBurst: 400, afterWall: 700, alone: 1300 };
-const DAMAGE = 14;
+const DAMAGE = 10;
 
 export const FLAME: DefenseGame<FlameLayout> = {
   layout: flameLayout,

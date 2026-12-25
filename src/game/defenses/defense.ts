@@ -33,6 +33,8 @@ export type DefenseGame<Layout> = {
 };
 
 export const DEFENSE_FLOOR = 440;
+export const DEFENSE_INTRO_MS = 2800;
+export const DEFENSE_OUTRO_MS = 1400;
 
 const FIERCE_PACE = 1 / 1.12;
 

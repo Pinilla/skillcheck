@@ -31,7 +31,7 @@ export const FIGHT_SETTINGS = {
     bard: 100,
   } satisfies Record<ClassId, number>,
   dragon: {
-    healthPerFighter: 190,
+    healthPerFighter: 140,
     phaseTwoAtFraction: 0.5,
     turns: [
       ["bite", "flame"],
@@ -58,11 +58,12 @@ export const ABILITY_RULES: Record<string, AbilityRule> = {
   guard: { target: "teammate", effect: { kind: "guard", baseBlock: 0.8 } },
   smash: { target: "dragon", effect: { kind: "damage", base: 60 } },
   "step-right-up": { target: "other-teammates", effect: { kind: "shield-others", shield: 25 } },
-  "bumper-car": { target: "nobody", effect: { kind: "bumper", shield: 50, hitBack: 45 } },
+  "bumper-car": { target: "nobody", effect: { kind: "bumper", shield: 50, hitBack: 30 } },
   "high-striker": { target: "dragon", effect: { kind: "damage", base: 60 } },
   stitch: { target: "ally", effect: { kind: "mend", perTurn: 15, turns: 3 } },
   transplant: { target: "ally", effect: { kind: "heal-and-shield", base: 65 } },
   extract: { target: "ally", effect: { kind: "cure" } },
+  malpractice: { target: "dragon", effect: { kind: "damage", base: 50 } },
   "quick-draw": { target: "dragon", effect: { kind: "damage", base: 45 } },
   "fan-the-hammer": { target: "dragon", effect: { kind: "damage", base: 65 } },
   "called-shot": { target: "dragon", effect: { kind: "stagger" } },

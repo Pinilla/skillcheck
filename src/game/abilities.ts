@@ -63,7 +63,7 @@ export const ABILITIES: readonly Ability[] = [
         parCharactersPerSecond: 9,
         timeLimitFactor: 1.5,
         typoPenalty: 0.05,
-        readingMs: 2000,
+        readingMs: 2500,
       },
     },
   },
@@ -79,9 +79,9 @@ export const ABILITIES: readonly Ability[] = [
     minigame: {
       kind: "typing-defense",
       settings: {
-        words: 12,
+        words: 17,
         leadInMs: 800,
-        spawnIntervalMs: 450,
+        spawnIntervalMs: 500,
         travelMs: 2200,
         typoPenalty: 0.05,
       },
@@ -91,7 +91,7 @@ export const ABILITIES: readonly Ability[] = [
     id: "smash",
     name: "Smash",
     classId: "troll",
-    description: "A big hit. Five seconds to type as many battle words as you can.",
+    description: "A big hit. Eight seconds to type as many battle words as you can.",
     instructions: "When SMASH appears, type the white word, then the next. No spaces needed.",
     critThreshold: 0.85,
     describeOutcome: (percent) => `Smash hits for ${percent}% of its base damage.`,
@@ -99,7 +99,7 @@ export const ABILITIES: readonly Ability[] = [
       kind: "typing-burst",
       settings: {
         readyMs: 1200,
-        durationMs: 5000,
+        durationMs: 8000,
         targetCharactersPerSecond: 9,
         typoPenalty: 0.05,
       },
@@ -117,12 +117,12 @@ export const ABILITIES: readonly Ability[] = [
     minigame: {
       kind: "whack",
       settings: {
-        moles: 9,
+        moles: 14,
         helmets: 3,
         bombs: 2,
         bunnies: 1,
         leadInMs: 1200,
-        popEveryMs: 400,
+        popEveryMs: 440,
         upMs: 1000,
         quickMs: 600,
       },
@@ -133,7 +133,7 @@ export const ABILITIES: readonly Ability[] = [
     name: "Bumper car",
     classId: "carnie",
     description:
-      "A big shield until the dragon's turn ends. Each attack that hits you hits the dragon back.",
+      "A big shield until the dragon's turn ends. Every attack you defend against hits the dragon back.",
     instructions:
       "Nearly half the moles wear helmets, and a helmet takes two hits. Skip the decoys.",
     critThreshold: 0.9,
@@ -141,12 +141,12 @@ export const ABILITIES: readonly Ability[] = [
     minigame: {
       kind: "whack",
       settings: {
-        moles: 6,
-        helmets: 5,
+        moles: 10,
+        helmets: 8,
         bombs: 2,
         bunnies: 1,
         leadInMs: 1200,
-        popEveryMs: 480,
+        popEveryMs: 500,
         upMs: 1150,
         quickMs: 650,
       },
@@ -163,12 +163,12 @@ export const ABILITIES: readonly Ability[] = [
     minigame: {
       kind: "whack",
       settings: {
-        moles: 14,
+        moles: 22,
         helmets: 0,
         bombs: 3,
         bunnies: 0,
         leadInMs: 1200,
-        popEveryMs: 310,
+        popEveryMs: 340,
         upMs: 850,
         quickMs: 520,
       },
@@ -188,7 +188,7 @@ export const ABILITIES: readonly Ability[] = [
       kind: "operation",
       settings: {
         corridorWidth: 48,
-        lanes: 2,
+        lanes: 3,
         wigglesPerLane: 8,
         route: "one-way",
         carryRadius: 0,
@@ -230,21 +230,45 @@ export const ABILITIES: readonly Ability[] = [
     description:
       "Cures a debuff. Go in, grab it and carry it back out. It is bulky, so the walls feel closer on the way back.",
     instructions:
-      "Click the green pad, reach the purple blob, then bring it back to the green pad. One touch allowed.",
+      "Click the green pad, reach the purple blob, then bring it back to the green pad. Two touches allowed.",
     critThreshold: 0.9,
     describeOutcome: (percent) => `Extract cures with ${percent}% of its base strength.`,
     minigame: {
       kind: "operation",
       settings: {
         corridorWidth: 52,
-        lanes: 1,
+        lanes: 2,
         wigglesPerLane: 6,
         route: "there-and-back",
         carryRadius: 12,
-        allowedTouches: 1,
-        touchPenalty: 0.25,
+        allowedTouches: 2,
+        touchPenalty: 0.2,
         parSpeed: 400,
         timeLimitFactor: 2,
+      },
+    },
+  },
+  {
+    id: "malpractice",
+    name: "Malpractice",
+    classId: "surgeon",
+    description:
+      "Operate on the dragon without asking. The cleaner and faster the cut, the more it hurts.",
+    instructions:
+      "Click the green pad, then cut along the path to the gold pad. One wall touch allowed.",
+    critThreshold: 0.85,
+    describeOutcome: (percent) => `Malpractice hits for ${percent}% of its base damage.`,
+    minigame: {
+      kind: "operation",
+      settings: {
+        corridorWidth: 40,
+        lanes: 3,
+        wigglesPerLane: 7,
+        route: "one-way",
+        carryRadius: 0,
+        allowedTouches: 1,
+        touchPenalty: 0.2,
+        ...SURGEON_PATH,
       },
     },
   },
@@ -261,8 +285,8 @@ export const ABILITIES: readonly Ability[] = [
       kind: "quick-draw",
       settings: {
         targetRadius: 36,
-        minDelayMs: 1200,
-        maxDelayMs: 3500,
+        minDelayMs: 1500,
+        maxDelayMs: 5000,
         bestReactionMs: 450,
         worstReactionMs: 1500,
       },
@@ -272,16 +296,16 @@ export const ABILITIES: readonly Ability[] = [
     id: "fan-the-hammer",
     name: "Fan the hammer",
     classId: "gunslinger",
-    description: "Six targets, six bullets. Each hit counts by the ring it lands in.",
+    description: "Ten targets, ten bullets. Each hit counts by the ring it lands in.",
     instructions: "Click each target before it vanishes. A miss wastes a bullet.",
     critThreshold: 0.85,
     describeOutcome: (percent) => `Fan the hammer hits for ${percent}% of its base damage.`,
     minigame: {
       kind: "fan-the-hammer",
       settings: {
-        targets: 6,
+        targets: 10,
         leadInMs: 900,
-        spawnIntervalMs: 550,
+        spawnIntervalMs: 600,
         targetLifetimeMs: 1100,
         targetRadius: 34,
       },
@@ -301,7 +325,7 @@ export const ABILITIES: readonly Ability[] = [
       settings: {
         weakSpotRadius: 18,
         fastHitMs: 1200,
-        windowMs: 4500,
+        windowMs: 6000,
         swingX: 220,
         swingY: 120,
         cyclesPerSecond: 0.35,
@@ -321,7 +345,7 @@ export const ABILITIES: readonly Ability[] = [
       kind: "rhythm",
       settings: {
         beatsPerMinute: 128,
-        beats: 12,
+        beats: 20,
         notesPerBeat: 2,
         noteChance: 0.7,
         chordChance: 0.1,
@@ -341,7 +365,7 @@ export const ABILITIES: readonly Ability[] = [
       kind: "rhythm",
       settings: {
         beatsPerMinute: 80,
-        beats: 8,
+        beats: 12,
         notesPerBeat: 2,
         noteChance: 0.5,
         chordChance: 0.3,
@@ -362,7 +386,7 @@ export const ABILITIES: readonly Ability[] = [
       kind: "rhythm",
       settings: {
         beatsPerMinute: 96,
-        beats: 10,
+        beats: 16,
         notesPerBeat: 1,
         noteChance: 1,
         chordChance: 0.9,

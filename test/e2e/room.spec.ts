@@ -53,7 +53,7 @@ test("a watcher sees the quick draw live and gets the player's result", async ({
 test("giving up with escape fails the turn for everyone", async ({ browser }) => {
   const { host, guest } = await partyOfTwo(browser);
   await host.getByRole("button", { name: /^Quick draw/ }).click();
-  await expect(host.locator("body")).toHaveAttribute("data-phase", "steady");
+  await expect(host.locator("body")).toHaveAttribute("data-phase", "intro");
   await expect(guest.locator("body")).toHaveAttribute("data-scene", "watching");
   await host.keyboard.press("Escape");
   await expect(guest.locator("body")).toHaveAttribute("data-scene", "result", { timeout: 5000 });
@@ -148,7 +148,7 @@ async function shootTargetOnSignal(page: Page) {
   }
   const target = quickDrawLayout(minigame.settings, SEED).target;
   await moveTo(page, { x: target.x, y: 100 });
-  await expect(page.locator("body")).toHaveAttribute("data-phase", "draw", { timeout: 6000 });
+  await expect(page.locator("body")).toHaveAttribute("data-phase", "draw", { timeout: 12_000 });
   await moveTo(page, target);
   await page.mouse.down();
   await page.mouse.up();

@@ -49,6 +49,7 @@ export function createImpsScene(setup: DefenseSetup, cast: Cast): DefenseScene {
         ? impPosition(layout, imp, atMs)
         : defenders.headOf(defenderId);
     },
+    hop: (clockMs) => defenders.hop(clockMs),
     react: (verdict, clockMs) => defenders.react(verdict, clockMs),
     render({ nowMs, clockMs, moves, verdicts }) {
       layout.imps.forEach((imp, beat) => {

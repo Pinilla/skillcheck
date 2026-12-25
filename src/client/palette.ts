@@ -68,6 +68,8 @@ export const PALETTE = {
   moleHoleEdge: 0x5b3a22,
   boothWood: 0x7a5230,
   boothEdge: 0x4a2f1b,
+  curtain: 0xa8323a,
+  curtainFold: 0x842530,
   awningRed: 0xc8433f,
   awningWhite: 0xf4e3c1,
 } as const;

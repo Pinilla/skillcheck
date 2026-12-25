@@ -1,6 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { ABILITIES, type ClassId } from "../../src/game/abilities.ts";
+import { ATTACKS } from "../../src/game/defenses/attacks.ts";
 import type { AttackKind } from "../../src/game/defenses/defense.ts";
 import {
   abilityBlocker,
@@ -168,6 +169,13 @@ describe("abilities", () => {
     const { state } = resolveAbility(duo(), "g", "quick-draw", undefined, STEADY);
     assert.ok(state.dragon.health < state.dragon.maxHealth);
     assert.equal(state.stats.g?.damageDealt, state.dragon.maxHealth - state.dragon.health);
+  });
+
+  test("the surgeon can hurt the dragon when nobody needs healing", () => {
+    const healthy = fightOf(member("s", "surgeon"));
+    assert.equal(abilityRefusal(healthy, "s", "malpractice", undefined), undefined);
+    const { state } = resolveAbility(healthy, "s", "malpractice", undefined, STEADY);
+    assert.ok(state.dragon.health < healthy.dragon.health);
   });
 
   test("a stitch heals at the start of the ally's turns", () => {
@@ -341,10 +349,40 @@ describe("the dragon's attacks", () => {
     assert.ok((after.stats.t?.damageTaken.bite ?? 0) > 0);
   });
 
-  test("a clean defense strikes back", () => {
+  test("a perfect defense still takes the attack's least damage", () => {
+    for (const attack of ["bite", "tail", "rocks", "imps", "flame"] as const) {
+      const state = facing(attack, fightOf(member("t", "troll")));
+      const after = defendPerfectly(state).state;
+      assert.equal(after.stats.t?.damageTaken[attack], ATTACKS[attack].leastDamage);
+    }
+  });
+
+  test("a perfect defense leaves no debuff", () => {
+    for (const attack of ["imps", "flame"] as const) {
+      const state = changed(facing(attack, fightOf(member("t", "troll"))), (draft) => {
+        draft.dragon.attacksLeft = [];
+      });
+      assert.deepEqual(debuffsOf(defendPerfectly(state).state, "t"), []);
+    }
+  });
+
+  test("a perfect defense counts towards the defender's stats", () => {
+    const after = defendPerfectly(skipToDragon(fightOf(member("t", "troll")))).state;
+    assert.equal(after.stats.t?.perfectDefenses, 1);
+  });
+
+  test("a defender the least damage knocks out doesn't strike back", () => {
+    const frail = changed(skipToDragon(fightOf(member("t", "troll"))), (draft) => {
+      fighter(draft, "t").health = 1;
+    });
+    const { state } = defendPerfectly(frail);
+    assert.equal(state.dragon.health, frail.dragon.health);
+  });
+
+  test("a perfect defense strikes back", () => {
     const state = skipToDragon(duo());
     const update = defendPerfectly(state);
-    assert.match(textsOf(update)[0] ?? "", /^Perfect defense!/);
+    assert.ok(textsOf(update).some((text) => text.startsWith("Perfect defense!")));
     assert.equal(
       state.dragon.health - update.state.dragon.health,
       FIGHT_SETTINGS.defense.counterattack,
