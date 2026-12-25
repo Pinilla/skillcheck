@@ -12,11 +12,15 @@ export function damageDragon(
   const dragon = draft.dragon;
   creditDamageDealt(draft, attacker.id, "dragon", Math.min(amount, dragon.health));
   dragon.health = Math.max(0, dragon.health - amount);
-  note(text, { tone: "gain", tile: dragonCenter(dragon), popup: `-${amount}` });
+  note(text, { tone: "gain", tile: dragonCenter(dragon), popup: `-${amount}`, sound: "hit" });
   if (dragon.health === 0) {
     draft.outcome = "won";
     draft.activeId = undefined;
-    note("The dragon falls. Victory!", { tone: "gain", tile: dragonCenter(dragon) });
+    note("The dragon falls. Victory!", {
+      tone: "gain",
+      tile: dragonCenter(dragon),
+      sound: "victory",
+    });
     return;
   }
   enrageAtHalfHealth(draft, note);
@@ -44,5 +48,6 @@ function enrageAtHalfHealth(draft: FightState, note: Note) {
     tone: "loss",
     tile: dragonCenter(dragon),
     popup: "ENRAGED",
+    sound: "roar",
   });
 }

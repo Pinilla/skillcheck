@@ -96,7 +96,7 @@ export function moveFighter(
     const walker = requireFighter(draft, playerId);
     walker.tile = to;
     draft.actionPoints -= cost;
-    note(`${walker.name} moves.`, { tile: to, brief: true });
+    note(`${walker.name} moves.`, { tile: to, brief: true, sound: "step" });
     endTurnIfSpent(draft, walker, note);
   });
 }
@@ -270,6 +270,7 @@ export function resolveRevive(
       tone: "gain",
       tile: downed.tile,
       popup: "Revived!",
+      sound: "revive",
     });
     afterOutcome(draft, reviver, outcome, note);
   });
@@ -337,7 +338,12 @@ function spendAbility(draft: FightState, user: Fighter) {
 }
 
 function noteFailure(note: Note, user: Fighter, actionName: string) {
-  note(`${user.name}'s ${actionName} fails.`, { tone: "loss", tile: user.tile, popup: "Failed" });
+  note(`${user.name}'s ${actionName} fails.`, {
+    tone: "loss",
+    tile: user.tile,
+    popup: "Failed",
+    sound: "fail",
+  });
 }
 
 function afterOutcome(draft: FightState, user: Fighter, outcome: Outcome, note: Note) {

@@ -23,6 +23,7 @@ export function primeFlame(draft: FightState, note: Note) {
     tone: "loss",
     tile: dragonCenter(dragon),
     popup: "Breath!",
+    sound: "breath",
   });
 }
 
@@ -43,10 +44,16 @@ export function breatheFire(draft: FightState, note: Note): boolean {
       tone: "gain",
       tile: dragonCenter(dragon),
       popup: "Choked!",
+      sound: "choke",
     });
     return false;
   }
-  note("The dragon breathes fire!", { tone: "loss", tile: dragonCenter(dragon), popup: "FIRE" });
+  note("The dragon breathes fire!", {
+    tone: "loss",
+    tile: dragonCenter(dragon),
+    popup: "FIRE",
+    sound: "flame",
+  });
   burnFighters(draft, flame, note);
   burnImps(draft, flame, note);
   return true;
@@ -83,7 +90,7 @@ export function dropDebris(draft: FightState, note: Note) {
   if (debris.length === 0) {
     return;
   }
-  note("Debris crashes down from the ceiling!", { tone: "loss", tile: debris[0] });
+  note("Debris crashes down from the ceiling!", { tone: "loss", tile: debris[0], sound: "debris" });
   for (const tile of debris) {
     crashOnto(draft, tile, note);
   }
@@ -98,6 +105,7 @@ export function markDebris(draft: FightState, note: Note) {
       tone: "loss",
       tile: targets[0]?.tile,
       popup: "Cracks!",
+      sound: "crack",
     });
   }
 }

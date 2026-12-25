@@ -227,7 +227,11 @@ Art comes from a mix of sources, in this order of preference:
 
 - First pass, 2026-12-02: SDXL with the Pixel Art XL add-on drew the dragon, the four classes, the imp, rubble and the floor. The owner went with Claude's picks from the candidates at list.pinillaweb.org/prototypes/skillcheck-art/. Fighters stand on a base in their class colour, so the board still matches the stats charts. `CREDITS.md` lists the models and their licenses and how to regenerate the art.
 
+- Second pass, 2026-12-24: a title scene from the same model. `art/build-sprites.py` recolors the dragon red for phase two and draws the rubble, because the model kept drawing walls instead of rock piles.
+
 Sound follows the same order. The bard's rhythm game needs songs with a known tempo, so its music must come with or be given a tempo map.
+
+- First pass, 2026-12-24: the browser synthesizes every sound, so there are no audio files. Fight events name their sound in the game rules, and `src/client/sound/effects.ts` holds the recipe for each one. Each bard ability has its own backing track, built from the beat times of its chart, so the music and the arrows can't drift apart. A hit arrow plucks a note of the current chord, and a missed arrow is silent. A button in the bottom left corner turns the sound off. It hides during a minigame, so a stray click can't mute the game.
 
 ## 7. Story and characters
 

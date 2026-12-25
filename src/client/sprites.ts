@@ -4,6 +4,7 @@ import bombUrl from "./sprites/bomb.png";
 import bunnyUrl from "./sprites/bunny.png";
 import carnieUrl from "./sprites/carnie.png";
 import dragonUrl from "./sprites/dragon.png";
+import enragedDragonUrl from "./sprites/enraged-dragon.png";
 import floorUrl from "./sprites/floor.png";
 import gunslingerUrl from "./sprites/gunslinger.png";
 import helmetMoleUrl from "./sprites/helmet-mole.png";
@@ -11,6 +12,7 @@ import impUrl from "./sprites/imp.png";
 import moleUrl from "./sprites/mole.png";
 import rubbleUrl from "./sprites/rubble.png";
 import surgeonUrl from "./sprites/surgeon.png";
+import titleUrl from "./sprites/title.png";
 import trollUrl from "./sprites/troll.png";
 
 const SPRITE_URLS = {
@@ -19,6 +21,7 @@ const SPRITE_URLS = {
   bunny: bunnyUrl,
   carnie: carnieUrl,
   dragon: dragonUrl,
+  "enraged-dragon": enragedDragonUrl,
   floor: floorUrl,
   gunslinger: gunslingerUrl,
   "helmet-mole": helmetMoleUrl,
@@ -26,6 +29,7 @@ const SPRITE_URLS = {
   mole: moleUrl,
   rubble: rubbleUrl,
   surgeon: surgeonUrl,
+  title: titleUrl,
   troll: trollUrl,
 };
 

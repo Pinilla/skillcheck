@@ -75,11 +75,38 @@ export type Harm = {
   source: DamageSource;
 };
 
+export type FightSound =
+  | "step"
+  | "stomp"
+  | "hit"
+  | "hurt"
+  | "bite"
+  | "whip"
+  | "roar"
+  | "breath"
+  | "flame"
+  | "choke"
+  | "crack"
+  | "debris"
+  | "heal"
+  | "shield"
+  | "cheer"
+  | "jeer"
+  | "weaken"
+  | "imps"
+  | "poof"
+  | "down"
+  | "revive"
+  | "fail"
+  | "victory"
+  | "defeat";
+
 export type FightEvent = {
   text: string;
   tone: ScoringTone;
   tile: Point | undefined;
   popup: string | undefined;
+  sound: FightSound | undefined;
   brief: boolean;
   after: FightState;
 };
@@ -95,10 +122,19 @@ export type EventDetails = {
   tone?: ScoringTone;
   tile?: Point;
   popup?: string;
+  sound?: FightSound;
   brief?: boolean;
 };
 
 export type Note = (text: string, details?: EventDetails) => void;
+
+const HARM_SOUNDS: Record<DamageSource, FightSound> = {
+  bite: "bite",
+  tail: "whip",
+  flame: "hurt",
+  debris: "hurt",
+  imps: "hurt",
+};
 
 export function dragonCenter(dragon: DragonState): Point {
   return { x: dragon.corner.x + 1, y: dragon.corner.y + 1 };
@@ -132,6 +168,7 @@ export function recordChanges(
       tone: details.tone ?? "neutral",
       tile: details.tile,
       popup: details.popup,
+      sound: details.sound,
       brief: details.brief ?? false,
       after: structuredClone(draft),
     });
@@ -148,11 +185,16 @@ export function knockOut(draft: FightState, fighter: Fighter, note: Note) {
   fighter.mending = undefined;
   dropProtection(fighter);
   statsOf(draft, fighter.id).timesDowned += 1;
-  note(`${fighter.name} is down!`, { tone: "loss", tile: fighter.tile, popup: "DOWN" });
+  note(`${fighter.name} is down!`, {
+    tone: "loss",
+    tile: fighter.tile,
+    popup: "DOWN",
+    sound: "down",
+  });
   if (livingFighters(draft).length === 0) {
     draft.outcome = "lost";
     draft.activeId = undefined;
-    note("Everyone is down. The dragon wins.", { tone: "loss" });
+    note("Everyone is down. The dragon wins.", { tone: "loss", sound: "defeat" });
   }
 }
 
@@ -179,7 +221,12 @@ export function hurtFighter(
   fighter.health = Math.max(0, fighter.health - amount);
   statsOf(draft, fighter.id).damageTaken[harm.source] += amount;
   const soaked = absorbed > 0 ? ` The shield soaks up ${absorbed}.` : "";
-  note(`${describe(amount)}${soaked}`, { tone: "loss", tile: fighter.tile, popup: `-${amount}` });
+  note(`${describe(amount)}${soaked}`, {
+    tone: "loss",
+    tile: fighter.tile,
+    popup: `-${amount}`,
+    sound: HARM_SOUNDS[harm.source],
+  });
   if (fighter.health === 0) {
     knockOut(draft, fighter, note);
   }

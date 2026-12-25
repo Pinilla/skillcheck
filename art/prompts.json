@@ -53,6 +53,21 @@
       "count": 8
     },
     {
+      "name": "boulders",
+      "prompt": "a low wide heap of chunky broken grey stone blocks and boulders, cracked masonry, game obstacle prop",
+      "count": 8
+    },
+    {
+      "name": "title",
+      "prompt": "a huge green dragon rearing up in a dark stone castle hall lit by torches, a small party of four adventurers facing it from below, dramatic, wide scene",
+      "count": 6,
+      "width": 1344,
+      "height": 768,
+      "keepBackground": true,
+      "style": "pixel, pixel art game title screen, wide shot, moody purple shadows, limited palette, detailed background",
+      "negative": "3d render, photo, realistic, blurry, text, watermark, signature, frame, border, letters"
+    },
+    {
       "name": "floor",
       "prompt": "a seamless square tile of dark grey dungeon flagstone floor, worn stone slabs, viewed straight from above, fills the whole image",
       "count": 6,

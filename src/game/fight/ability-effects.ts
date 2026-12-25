@@ -90,6 +90,7 @@ export function mendAtTurnStart(draft: FightState, fighter: Fighter, note: Note)
     tone: "gain",
     tile: fighter.tile,
     popup: `+${healed}`,
+    sound: "heal",
   });
 }
 
@@ -118,7 +119,7 @@ function mend(
   target.mending = { perTurn, turnsLeft: turns, from: user.id };
   note(
     `${label}. ${target.name} heals ${perTurn} at the start of each of their next ${turns} turns.`,
-    { tone: "gain", tile: target.tile, popup: "Stitched" },
+    { tone: "gain", tile: target.tile, popup: "Stitched", sound: "heal" },
   );
 }
 
@@ -137,6 +138,7 @@ function healAndShield(
       tone: "gain",
       tile: target.tile,
       popup: `+${healed}`,
+      sound: "heal",
     });
     return;
   }
@@ -144,7 +146,7 @@ function healAndShield(
   statsOf(draft, user.id).shielding += extra;
   note(
     `${label} heals ${target.name} for ${healed}, and the rest becomes a ${extra} point shield until the dragon's turn ends.`,
-    { tone: "gain", tile: target.tile, popup: `Shield ${extra}` },
+    { tone: "gain", tile: target.tile, popup: `Shield ${extra}`, sound: "shield" },
   );
 }
 
@@ -169,6 +171,7 @@ function taunt({ draft, note, user, outcome, label }: EffectContext, shield: num
     tone: "gain",
     tile: dragonCenter(draft.dragon),
     popup: "Taunted!",
+    sound: "jeer",
   });
 }
 
@@ -177,7 +180,7 @@ function bumper({ note, user, label }: EffectContext, shield: number, hitBack: n
   user.hitBack = hitBack;
   note(
     `${label}. ${user.name} has a ${shield} point shield and hits back for ${hitBack} until the dragon's turn ends.`,
-    { tone: "gain", tile: user.tile, popup: `Shield ${shield}` },
+    { tone: "gain", tile: user.tile, popup: `Shield ${shield}`, sound: "shield" },
   );
 }
 
@@ -191,6 +194,7 @@ function guard({ note, label, user }: EffectContext, target: Fighter | undefined
     tone: "gain",
     tile: target.tile,
     popup: "Guarded",
+    sound: "shield",
   });
 }
 
@@ -218,6 +222,7 @@ function inspire(
     tone: "gain",
     tile: user.tile,
     popup: "Inspired",
+    sound: "cheer",
   });
 }
 
@@ -228,6 +233,7 @@ function weaken({ draft, note, label, user }: EffectContext, weakening: number) 
     tone: "gain",
     tile: dragonCenter(draft.dragon),
     popup: "Weakened",
+    sound: "weaken",
   });
 }
 
@@ -238,6 +244,7 @@ function stagger({ draft, note, label, user }: EffectContext) {
     tone: "gain",
     tile: dragonCenter(draft.dragon),
     popup: "Staggered",
+    sound: "hit",
   });
 }
 
@@ -252,6 +259,7 @@ function cure({ draft, note, label, user }: EffectContext, target: Fighter | und
     tone: "gain",
     tile: target.tile,
     popup: "Cured",
+    sound: "cheer",
   });
 }
 
@@ -266,7 +274,7 @@ function cleanse({ draft, note, label, user }: EffectContext, radius: number) {
     cleansed.length === 0
       ? `${label} rings out ${radius} tiles, but nobody nearby has a debuff.`
       : `${label} rings out ${radius} tiles and cleanses ${names}.`,
-    { tone: "gain", tile: user.tile, popup: "Cleansed" },
+    { tone: "gain", tile: user.tile, popup: "Cleansed", sound: "cheer" },
   );
 }
 

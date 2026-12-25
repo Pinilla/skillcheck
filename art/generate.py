@@ -28,26 +28,28 @@ def image_path(out_dir: Path, name: str, seed: int) -> Path:
     return out_dir / f"{name}-{seed}.png"
 
 
-def render(pipeline, prompt: str, negative: str, seed: int):
+def render(pipeline, prompt: str, negative: str, seed: int, size: tuple[int, int]):
     generator = torch.Generator("cuda").manual_seed(seed)
     return pipeline(
         prompt=prompt,
         negative_prompt=negative,
         num_inference_steps=STEPS,
         guidance_scale=GUIDANCE,
-        width=SIZE,
-        height=SIZE,
+        width=size[0],
+        height=size[1],
         generator=generator,
     ).images[0]
 
 
 def render_subject(pipeline, prompts: dict, subject: dict, out_dir: Path):
-    prompt = f"{prompts['style']}, {subject['prompt']}"
+    prompt = f"{subject.get('style', prompts['style'])}, {subject['prompt']}"
+    size = (subject.get("width", SIZE), subject.get("height", SIZE))
+    negative = subject.get("negative", prompts["negative"])
     for seed in range(FIRST_SEED, FIRST_SEED + subject["count"]):
         path = image_path(out_dir, subject["name"], seed)
         if path.exists():
             continue
-        render(pipeline, prompt, prompts["negative"], seed).save(path)
+        render(pipeline, prompt, negative, seed, size).save(path)
         print(f"wrote {path.name}", flush=True)
 
 

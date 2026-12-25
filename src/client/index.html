@@ -42,6 +42,21 @@
       #ui > * {
         pointer-events: auto;
       }
+      .sound-toggle {
+        position: fixed;
+        left: 10px;
+        bottom: 10px;
+        padding: 4px 10px;
+        background: var(--panel);
+        color: var(--muted);
+        border: 2px solid var(--panel-edge);
+        border-radius: 6px;
+        font: 12px monospace;
+        cursor: pointer;
+      }
+      body[data-scene="minigame"] .sound-toggle {
+        display: none;
+      }
       .panel {
         background: var(--panel);
         border: 3px solid var(--panel-edge);
@@ -113,7 +128,7 @@
       }
       .title-actions {
         position: fixed;
-        top: calc(50% + 100px);
+        bottom: 24px;
         left: 50%;
         transform: translateX(-50%);
       }

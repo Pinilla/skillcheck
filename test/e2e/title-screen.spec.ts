@@ -1,5 +1,15 @@
 import { expect, test } from "@playwright/test";
 
+test("the sound button remembers its setting after a reload", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Sound on" }).click();
+  await expect(page.getByRole("button", { name: "Sound off" })).toBeVisible();
+
+  await page.reload();
+
+  await expect(page.getByRole("button", { name: "Sound off" })).toBeVisible();
+});
+
 test("the title screen draws on a full-window canvas without errors", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
