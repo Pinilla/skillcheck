@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Skill Check: dodge prototype</title>
+    <style>
+      :root {
+        --background: #1b1424;
+        --panel: #2a2038;
+        --edge: #4b3b63;
+        --text: #f4e3c1;
+        --muted: #a99bbd;
+        --accent: #f2c14e;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        height: 100vh;
+        overflow: hidden;
+        background: #120d19;
+        color: var(--text);
+        font: 14px/1.4 monospace;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        touch-action: none;
+      }
+      button {
+        font: inherit;
+        color: var(--text);
+        background: var(--background);
+        border: 2px solid var(--edge);
+        border-radius: 6px;
+        padding: 9px 14px;
+        cursor: pointer;
+      }
+      button:hover,
+      button:focus-visible {
+        border-color: var(--accent);
+        outline: none;
+      }
+      button small {
+        display: block;
+        color: var(--muted);
+      }
+      #choices {
+        position: fixed;
+        left: 50%;
+        bottom: 84px;
+        width: min(860px, calc(100vw - 24px));
+        padding: 14px 16px;
+        transform: translateX(-50%);
+        background: rgba(42, 32, 56, 0.95);
+        border: 3px solid var(--edge);
+        border-radius: 8px;
+      }
+      #choices h2 {
+        margin: 0 0 10px;
+        font-size: 17px;
+      }
+      #choices > div {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 8px;
+      }
+      #choices button {
+        text-align: left;
+      }
+      #menu {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        overflow-y: auto;
+        padding: 16px;
+        background: rgba(18, 13, 25, 0.85);
+      }
+      #menu > div {
+        max-width: 760px;
+        padding: 20px 26px;
+        background: var(--panel);
+        border: 3px solid var(--edge);
+        border-radius: 8px;
+      }
+      #menu h1 {
+        margin: 0;
+        font-size: 26px;
+      }
+      #menu h2 {
+        margin: 14px 0 8px;
+        font-size: 16px;
+        color: var(--accent);
+      }
+      #menu li {
+        margin: 4px 0;
+      }
+      #classes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      #classes img {
+        display: block;
+        height: 60px;
+        margin: 0 auto 4px;
+      }
+      .sound-toggle {
+        position: fixed;
+        right: 10px;
+        top: 34px;
+        padding: 3px 9px;
+        font-size: 12px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="hall"></canvas>
+    <div id="choices" hidden></div>
+    <div id="menu">
+      <div>
+        <h1 id="menu-title">Dodge the dragon</h1>
+        <p id="menu-text">
+          A throwaway prototype for Skill Check. Your turn is a menu with no walking. On the
+          dragon's turn, everyone dodges in real time for about nine seconds. Computer players fill
+          the rest of the party, and abilities work instantly instead of starting a minigame.
+        </p>
+        <ul>
+          <li><b>Move</b> with W A S D or the arrow keys, or hold the mouse button.</li>
+          <li><b>Bite:</b> a short red cone in front. Step to the side.</li>
+          <li><b>Fire:</b> follows whoever it's chasing. Run around the dragon, close in.</li>
+          <li><b>Tail:</b> a full spin. Get outside the circle.</li>
+          <li><b>Rocks:</b> fall on the shadows, from half health. The rubble blocks fire.</li>
+          <li><b>Taunt</b> makes it chase you. Otherwise it chases whoever hit it hardest.</li>
+          <li><b>Down?</b> A teammate who stands next to you for two seconds gets you up.</li>
+          <li><b>Not hit once?</b> Your next ability is 50% stronger.</li>
+        </ul>
+        <h2>Play as</h2>
+        <div id="classes"></div>
+      </div>
+    </div>
+    <script>
+      /*SCRIPT*/
+    </script>
+  </body>
+</html>
