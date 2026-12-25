@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Skill Check: cartoon style</title>
+    <style>
+      :root {
+        --panel: #2a2038;
+        --edge: #4b3b63;
+        --text: #f4e3c1;
+        --accent: #f2c14e;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: 12px;
+        background: #120d19;
+        color: var(--text);
+        font:
+          15px/1.4 "Trebuchet MS",
+          sans-serif;
+      }
+      canvas {
+        width: min(100%, calc((100vh - 150px) * 16 / 9), 1400px);
+        aspect-ratio: 16 / 9;
+        border-radius: 12px;
+        touch-action: manipulation;
+      }
+      body[data-scene="called-shot"] canvas {
+        cursor: none;
+        touch-action: none;
+      }
+      nav,
+      #acts {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+      }
+      body[data-scene="called-shot"] #acts {
+        visibility: hidden;
+      }
+      button {
+        font: inherit;
+        font-weight: bold;
+        color: var(--text);
+        background: var(--panel);
+        border: 2px solid var(--edge);
+        border-radius: 8px;
+        padding: 8px 14px;
+        cursor: pointer;
+      }
+      button:hover,
+      button:focus-visible {
+        border-color: var(--accent);
+        outline: none;
+      }
+      button[aria-pressed="true"],
+      button.main {
+        color: #1c1226;
+        background: var(--accent);
+        border-color: var(--accent);
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <button type="button" data-show="fight">The fight</button>
+      <button type="button" data-show="called-shot">Called shot</button>
+    </nav>
+    <canvas></canvas>
+    <div id="acts">
+      <button type="button" class="main" data-act="round">Play a round</button>
+      <button type="button" data-act="shoot">Quick draw</button>
+      <button type="button" data-act="smash">Smash</button>
+      <button type="button" data-act="bite">Dragon bite</button>
+      <button type="button" data-act="fire">Fire breath</button>
+      <button type="button" data-act="rage">Phase two</button>
+      <button type="button" data-act="knockout">Knock out / revive</button>
+    </div>
+    <script>
+      /*SCRIPT*/
+    </script>
+  </body>
+</html>
