@@ -1,6 +1,6 @@
 # Skill Check
 
-The game is called Skill Check. It lives at `skillcheck.pinillaweb.org`.
+The game is called Skill Check.
 
 This file collects the decisions from the planning talks on 2026-11-28. Claude builds the game from it, one milestone at a time.
 
@@ -45,7 +45,7 @@ The owner finds melee movement clumsy in tactics games. Melee has to walk up nex
 
 ## 3. Platform and tech
 
-- A browser game at a pinillaweb.org address, played in Chrome or Firefox on Windows and Linux desktops. Each player is on their own computer. Nobody installs anything, and a deploy reaches everyone on their next page load.
+- A browser game at a web address, played in Chrome or Firefox on Windows and Linux desktops. Each player is on their own computer. Nobody installs anything, and a deploy reaches everyone on their next page load.
 - Two to four players per fight.
 - Private game for the owner's friends. No Steam release planned.
 - The server runs on server1, so friends can join without the owner's desktop being on.
@@ -225,7 +225,7 @@ Art comes from a mix of sources, in this order of preference:
 - Camera: top-down, with characters drawn from slightly above. An isometric view like Final Fantasy Tactics can come later if the game proves fun.
 - Generated art: Claude runs an image model such as Flux or Stable Diffusion on the owner's desktop GPU over SSH, then cleans up and scales the output to match the pixel style.
 
-- First pass, 2026-12-02: SDXL with the Pixel Art XL add-on drew the dragon, the four classes, the imp, rubble and the floor. The owner went with Claude's picks from the candidates at list.pinillaweb.org/prototypes/skillcheck-art/. Fighters stand on a base in their class colour, so the board still matches the stats charts. `CREDITS.md` lists the models and their licenses and how to regenerate the art.
+- First pass, 2026-12-02: SDXL with the Pixel Art XL add-on drew the dragon, the four classes, the imp, rubble and the floor. The owner went with Claude's picks from the candidates. Fighters stand on a base in their class colour, so the board still matches the stats charts. `CREDITS.md` lists the models and their licenses and how to regenerate the art.
 
 - Second pass, 2026-12-24: a title scene from the same model. `art/build-sprites.py` recolors the dragon red for phase two and draws the rubble, because the model kept drawing walls instead of rock piles.
 
@@ -248,7 +248,7 @@ Tabled for now: whether two players may pick the same class. Until decided, the 
 
 Each milestone ends with something the owner can play. Claude stops after every milestone, and the owner plays it before the next one starts. The order tests the riskiest question first, which is whether the minigames are fun.
 
-1. Setup. The repo, lint and format scripts, the headless-browser test setup, and a deploy to `skillcheck.pinillaweb.org` that shows a placeholder page.
+1. Setup. The repo, lint and format scripts, the headless-browser test setup, and a deploy to the live site that shows a placeholder page.
 2. Two minigames in practice mode: the surgeon's operation game and the gunslinger's quick draw. Each has scoring, crit thresholds, and the confused and blind effects, and is playable alone. Placeholder art drawn in code.
 3. The other minigames in practice mode: the rest of the surgeon and gunslinger abilities, plus the troll's typing games and the bard's rhythm game.
 4. Watching over the network. Room links, joining with a name, picking a class, and watching another player's minigame live through seeds and input replay. This includes the two-player revive relay, since it is the first minigame that needs the network.
@@ -261,7 +261,7 @@ Each milestone ends with something the owner can play. Claude stops after every 
 
 - Skill Check follows the owner's app workflow, the `app-workflow` skill. It has a public GitHub repo with an MIT license, a deploy script, and a service page in `~/homelab/services/`. Claude merges its own PRs once all checks pass. The owner doesn't review PRs.
 - Milestone 1 adds Skill Check to the `app-workflow` skill's table of apps.
-- During the build, each milestone deploys to `skillcheck.pinillaweb.org` as soon as it passes its tests. Claude then tells the owner it's ready to play and stops until the owner has played it. This replaces the usual question about deploy strategy until the game reaches the owner's friends. After that, Skill Check joins the list of apps in the owner's CLAUDE.md and every change starts with that question.
+- During the build, each milestone deploys to the live site as soon as it passes its tests. Claude then tells the owner it's ready to play and stops until the owner has played it. This replaces the usual question about deploy strategy until the game reaches the owner's friends. After that, Skill Check joins the list of apps in the owner's CLAUDE.md and every change starts with that question.
 - Claude decides alone on code, numbers, tuning, which asset packs to use, and anything marked as Claude's call.
 - Claude asks before changing an agreed rule or adding something this plan doesn't mention.
 - Questions that come up mid-build go in the open-questions list below, each with the default Claude picked, and Claude keeps building on that default.
