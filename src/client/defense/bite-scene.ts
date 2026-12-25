@@ -61,7 +61,7 @@ export function createBiteScene(setup: DefenseSetup, cast: Cast): DefenseScene {
       return;
     }
     drawRing(ring, 1, 5, PALETTE.title);
-    drawRing(ring, 1 + cue.left * 1.6, 11, cue.ready ? PALETTE.goodRing : PALETTE.noteChord);
+    drawRing(ring, 1 + cue.left * 1.6, 11, cue.ready ? PALETTE.goodRing : PALETTE.closingRing);
     if (cue.ready) {
       now.show("NOW!", above);
     }

@@ -26,6 +26,7 @@ export type RhythmSettings = {
 export type RhythmNote = {
   atMs: number;
   lane: number;
+  onBeat: boolean;
 };
 
 export type RhythmLayout = {
@@ -225,8 +226,9 @@ function chartNotes(settings: RhythmSettings, random: Random, beatMs: number): R
       continue;
     }
     const atMs = settings.leadInMs + step * stepMs;
+    const onBeat = step % settings.notesPerBeat === 0;
     for (const lane of lanesForStep(settings, random)) {
-      notes.push({ atMs, lane });
+      notes.push({ atMs, lane, onBeat });
     }
   }
   return notes;
