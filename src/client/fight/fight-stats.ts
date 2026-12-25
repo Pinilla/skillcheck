@@ -73,7 +73,6 @@ const STAT_LINES: readonly StatLine[] = [
   { label: "Crits", value: (stats) => `${stats.crits}` },
   { label: "Longest crit streak", value: (stats) => `${stats.bestCritStreak}` },
   { label: "Fails", value: (stats) => `${stats.fails}` },
-  { label: "Taunts", value: (stats) => `${stats.taunts}` },
   { label: "Debuffs cured", value: (stats) => `${stats.cures + stats.cleanses}` },
   { label: "Dragon attacks prevented", value: (stats) => `${stats.chokes}` },
   { label: "Allies inspired", value: (stats) => `${stats.inspired}` },
