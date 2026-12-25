@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Skill Check: spots prototype</title>
+    <style>
+      :root {
+        --background: #1b1424;
+        --panel: #2a2038;
+        --edge: #4b3b63;
+        --text: #f4e3c1;
+        --muted: #a99bbd;
+        --accent: #f2c14e;
+        --good: #7ddc8a;
+        --bad: #ff7a70;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        height: 100vh;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 340px;
+        overflow: hidden;
+        background: var(--background);
+        color: var(--text);
+        font: 14px/1.4 monospace;
+      }
+      button {
+        font: inherit;
+        color: var(--text);
+        background: var(--background);
+        border: 2px solid var(--edge);
+        border-radius: 6px;
+        padding: 8px 12px;
+        cursor: pointer;
+        text-align: left;
+      }
+      button:hover:not(:disabled),
+      button:focus-visible {
+        border-color: var(--accent);
+        outline: none;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      button.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--background);
+        font-weight: bold;
+        text-align: center;
+      }
+      #hall {
+        position: relative;
+        overflow: hidden;
+        background: #120d19;
+      }
+      #stage {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 1000px;
+        height: 660px;
+        transform-origin: 0 0;
+      }
+      #stage.shake {
+        animation: shake 0.35s;
+      }
+      @keyframes shake {
+        25% {
+          margin: 6px 0 0 -8px;
+        }
+        50% {
+          margin: -5px 0 0 8px;
+        }
+        75% {
+          margin: 3px 0 0 -4px;
+        }
+      }
+      #floor {
+        position: absolute;
+        inset: -260px -500px;
+        background: url(sprite:floor) 0 0 / 480px;
+        opacity: 0.8;
+      }
+      svg {
+        position: absolute;
+        inset: 0;
+        overflow: visible;
+      }
+      .spot {
+        fill: rgba(159, 140, 190, 0.1);
+        stroke: rgba(244, 227, 193, 0.25);
+        stroke-width: 2;
+        transition: fill 0.2s;
+      }
+      .spot.open {
+        fill: rgba(127, 200, 248, 0.3);
+        stroke: #7fc8f8;
+        cursor: pointer;
+      }
+      .spot.open:hover {
+        fill: rgba(127, 200, 248, 0.55);
+      }
+      .spot.open.hot:not(:hover) {
+        fill: none;
+        pointer-events: all;
+      }
+      .spot.falling {
+        stroke: #d9bd8c;
+        stroke-width: 5;
+        stroke-dasharray: 14 9;
+      }
+      .overlay {
+        pointer-events: none;
+      }
+      #aim {
+        transition: transform 0.55s cubic-bezier(0.3, 1.4, 0.5, 1);
+      }
+      #aim-front {
+        fill: rgba(229, 83, 75, 0.4);
+      }
+      #aim-tail {
+        fill: rgba(242, 158, 76, 0.22);
+      }
+      .fire #aim-front,
+      .fire #aim-spill.on {
+        fill: rgba(255, 122, 26, 0.65);
+        animation: glow 0.7s infinite alternate;
+      }
+      #aim-spill {
+        fill: none;
+      }
+      @keyframes glow {
+        to {
+          opacity: 0.5;
+        }
+      }
+      #spin {
+        fill: none;
+        stroke: #e5534b;
+        stroke-width: 5;
+        stroke-dasharray: 12 10;
+      }
+      .flash {
+        animation: flash 0.65s forwards;
+      }
+      @keyframes flash {
+        0% {
+          opacity: 0;
+        }
+        25% {
+          opacity: 0.95;
+        }
+        100% {
+          opacity: 0;
+        }
+      }
+      .piece {
+        position: absolute;
+        left: 0;
+        top: 0;
+        transition: transform 0.45s cubic-bezier(0.35, 0, 0.25, 1);
+        pointer-events: none;
+      }
+      .piece > img {
+        position: absolute;
+        transform: translate(-50%, -100%);
+        image-rendering: pixelated;
+      }
+      .piece .base {
+        position: absolute;
+        width: 66px;
+        height: 24px;
+        margin: -16px 0 0 -33px;
+        border-radius: 50%;
+        opacity: 0.85;
+      }
+      .piece.active .base {
+        box-shadow: 0 0 0 4px var(--accent);
+      }
+      .piece.downed > img {
+        filter: grayscale(1);
+        opacity: 0.55;
+        transform: translate(-50%, -60%) rotate(80deg);
+      }
+      .piece.hop > img {
+        animation: hop 0.4s;
+      }
+      @keyframes hop {
+        50% {
+          margin-top: -22px;
+        }
+      }
+      .meter {
+        height: 7px;
+        border-radius: 4px;
+        background: #120d19;
+        overflow: hidden;
+      }
+      .meter i {
+        display: block;
+        height: 100%;
+        background: #5fb96b;
+        transition: width 0.4s;
+      }
+      .piece .meter {
+        position: absolute;
+        width: 66px;
+        left: -33px;
+        top: 11px;
+      }
+      .threats {
+        position: absolute;
+        left: 0;
+        top: -108px;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 3px;
+        white-space: nowrap;
+      }
+      .threats b {
+        padding: 1px 6px;
+        border-radius: 4px;
+        font-size: 13px;
+        color: #1b1424;
+        background: #ff8d84;
+      }
+      .threats b.fire {
+        background: #ff9d42;
+      }
+      .threats b.tail {
+        background: #f0bd7e;
+      }
+      .threats b.safe {
+        background: var(--good);
+      }
+      .threats b.rocks {
+        background: #d9c49d;
+      }
+      #dragon {
+        z-index: 330;
+        transition: transform 0.18s;
+      }
+      #dragon > img {
+        width: 250px;
+        transition: transform 0.3s;
+      }
+      .pop {
+        position: absolute;
+        z-index: 2000;
+        font-size: 24px;
+        font-weight: bold;
+        white-space: nowrap;
+        text-shadow:
+          0 0 4px #000,
+          0 2px 0 #000;
+        animation: rise 1.1s forwards;
+        pointer-events: none;
+      }
+      .pop.good {
+        color: var(--good);
+      }
+      .pop.bad {
+        color: var(--bad);
+      }
+      @keyframes rise {
+        from {
+          transform: translate(-50%, 0);
+        }
+        70% {
+          opacity: 1;
+        }
+        to {
+          transform: translate(-50%, -56px);
+          opacity: 0;
+        }
+      }
+      #headline {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        padding: 8px 16px;
+        background: rgba(18, 13, 25, 0.85);
+        z-index: 5;
+      }
+      #headline .meter {
+        height: 12px;
+        margin-top: 4px;
+      }
+      #headline .meter i {
+        background: #e5534b;
+      }
+      #telling {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        min-height: 38px;
+        padding: 9px 16px;
+        text-align: center;
+        background: rgba(18, 13, 25, 0.85);
+        z-index: 5;
+      }
+      #check {
+        position: absolute;
+        inset: 0;
+        display: none;
+        place-content: center;
+        justify-items: center;
+        gap: 14px;
+        background: rgba(18, 13, 25, 0.6);
+        z-index: 10;
+        cursor: pointer;
+      }
+      #check.open {
+        display: grid;
+      }
+      #check h2 {
+        margin: 0;
+      }
+      #track {
+        position: relative;
+        width: 460px;
+        height: 34px;
+        background: #3a2d4d;
+        border: 3px solid var(--edge);
+      }
+      #sweet,
+      #crit,
+      #needle {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+      }
+      #sweet {
+        background: #5fb96b;
+      }
+      #crit {
+        background: var(--accent);
+      }
+      #needle {
+        width: 5px;
+        top: -9px;
+        bottom: -9px;
+        background: #fff;
+      }
+      aside {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 14px;
+        overflow-y: auto;
+        background: var(--panel);
+        border-left: 3px solid var(--edge);
+      }
+      aside h2 {
+        margin: 4px 0 0;
+        font-size: 15px;
+        color: var(--accent);
+      }
+      aside p {
+        margin: 0;
+        color: var(--muted);
+      }
+      .fighter {
+        padding: 6px 8px;
+        border-left: 4px solid;
+        background: var(--background);
+      }
+      .fighter.active {
+        outline: 2px solid var(--accent);
+      }
+      .fighter.downed {
+        opacity: 0.5;
+      }
+      .fighter small {
+        display: block;
+        min-height: 17px;
+        color: var(--accent);
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+      }
+      .ability {
+        width: 100%;
+      }
+      .ability small {
+        display: block;
+        color: var(--muted);
+      }
+      #commands {
+        display: grid;
+        gap: 7px;
+      }
+      #log {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      #log li {
+        padding: 3px 0;
+        border-bottom: 1px solid var(--edge);
+      }
+      #menu {
+        position: fixed;
+        inset: 0;
+        z-index: 3000;
+        display: none;
+        place-items: center;
+        overflow-y: auto;
+        padding: 16px;
+        background: rgba(18, 13, 25, 0.88);
+      }
+      #menu.open {
+        display: grid;
+      }
+      #menu > div {
+        max-width: 780px;
+        padding: 22px 26px;
+        background: var(--panel);
+        border: 3px solid var(--edge);
+        border-radius: 8px;
+      }
+      #menu h1 {
+        margin: 0;
+        font-size: 26px;
+      }
+      #menu h2 {
+        margin: 18px 0 8px;
+        font-size: 16px;
+        color: var(--accent);
+      }
+      #menu ul {
+        margin: 8px 0;
+        padding-left: 20px;
+      }
+      #picks,
+      #scenarios {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      #picks button {
+        text-align: center;
+      }
+      #picks button.on {
+        border-color: var(--accent);
+        background: #493a1f;
+      }
+      #picks img {
+        display: block;
+        width: 60px;
+        margin: 0 auto;
+        image-rendering: pixelated;
+      }
+      #scenarios button {
+        flex: 1 1 210px;
+      }
+      #scenarios small {
+        display: block;
+        color: var(--muted);
+      }
+      @media (max-width: 860px) {
+        body {
+          grid-template-columns: 1fr;
+          grid-template-rows: 48vh 1fr;
+        }
+        aside {
+          border-left: 0;
+          border-top: 3px solid var(--edge);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="hall">
+      <div id="headline"></div>
+      <div id="stage">
+        <div id="floor"></div>
+        <svg viewBox="0 0 1000 660">
+          <g id="spots"></g>
+          <g class="overlay" transform="translate(500 290) scale(1 0.66)">
+            <path id="aim-spill" />
+            <g id="aim">
+              <path id="aim-front" />
+              <path id="aim-tail" />
+              <path id="arrow" fill="#e5534b" d="M108 -20 L146 0 L108 20 Z" />
+            </g>
+            <path id="spin" />
+            <g id="flashes"></g>
+          </g>
+        </svg>
+        <div id="pieces"></div>
+      </div>
+      <div id="telling" aria-live="polite"></div>
+      <div id="check">
+        <h2 id="check-title"></h2>
+        <div id="track">
+          <div id="sweet"></div>
+          <div id="crit"></div>
+          <div id="needle"></div>
+        </div>
+        <div>Space or click to stop it in the green. Gold is a crit.</div>
+      </div>
+    </main>
+    <aside>
+      <div class="row">
+        <button id="open-menu">New fight</button>
+        <label><input type="checkbox" id="auto" /> Skip the checks</label>
+      </div>
+      <div id="party"></div>
+      <h2 id="whose"></h2>
+      <p id="hint"></p>
+      <div id="commands"></div>
+      <h2>What happened</h2>
+      <ul id="log"></ul>
+    </aside>
+    <div id="menu" class="open">
+      <div>
+        <h1>Spots instead of tiles</h1>
+        <p>
+          A throwaway prototype for Skill Check. Does the fight flow better with a few big spots
+          around the dragon? You play the whole party yourself, and one quick skill check stands in
+          for every minigame.
+        </p>
+        <ul>
+          <li>
+            Each turn you get one free move to a neighboring spot and one ability, in either order.
+          </li>
+          <li>
+            The dragon bites or burns everyone on the red spot it faces. Its tail sweeps the spot
+            behind it.
+          </li>
+          <li>
+            A taunt turns the dragon to the tank right away, and it follows if the tank moves.
+          </li>
+          <li>
+            Without a taunt, it turns to whoever near it did the most damage that round. If nobody
+            is in front of it, it spins to the spot with the most people.
+          </li>
+          <li>Fire aimed at the bottom spot also burns everyone far back.</li>
+          <li>The labels over each fighter show what will hit them if nothing changes.</li>
+        </ul>
+        <h2>Pick two to four and fight</h2>
+        <div id="picks"></div>
+        <button id="start" class="primary">Start the fight</button>
+        <h2>Or jump into a situation</h2>
+        <div id="scenarios"></div>
+        <p>Keys: arrows move, 1 to 4 use abilities, E ends the turn, Space stops the needle.</p>
+      </div>
+    </div>
+    <script>
+      /*RULES*/
+    </script>
+    <script>
+      /*VIEW*/
+    </script>
+  </body>
+</html>
