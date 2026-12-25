@@ -1,21 +1,21 @@
 import { ALL_EFFECTS } from "../effects.ts";
 import type { Outcome } from "../outcome.ts";
-import { tileDistance } from "./board.ts";
 import { damageDragon } from "./dragon-health.ts";
-import { damageImp } from "./imps.ts";
 import { FIGHT_SETTINGS, type AbilityRule } from "./rules.ts";
 import {
-  dragonCenter,
+  DRAGON_ID,
+  activeDebuffs,
   healFighter,
   livingFighters,
   noDebuffs,
+  type EventDetails,
   type Fighter,
+  type FightSound,
   type FightState,
+  type Motion,
   type Note,
 } from "./state.ts";
-import { creditDamageDealt, statsOf } from "./stats.ts";
-
-export const DRAGON_TARGET_ID = "dragon";
+import { statsOf } from "./stats.ts";
 
 export type EffectContext = {
   draft: FightState;
@@ -31,31 +31,34 @@ export function applyEffect(context: EffectContext) {
   const { draft, note, user, outcome, label } = context;
   const effect = context.rule.effect;
   const ally = livingFighters(draft).find((fighter) => fighter.id === context.targetId);
+  const scaled = (base: number) => Math.round(base * outcome.power);
   switch (effect.kind) {
     case "damage":
-      damageEnemy(context, Math.round(effect.base * outcome.power));
+      damageDragon(
+        draft,
+        [user],
+        scaled(effect.base),
+        note,
+        `${label} for ${scaled(effect.base)} damage.`,
+      );
       return;
     case "mend":
-      mend(context, ally, Math.round(effect.perTurn * outcome.power), effect.turns);
+      mend(context, ally, scaled(effect.perTurn), effect.turns);
       return;
     case "heal-and-shield":
-      healAndShield(context, ally, Math.round(effect.base * outcome.power));
+      healAndShield(context, ally, scaled(effect.base));
       return;
     case "taunt":
-      taunt(context, Math.round(effect.shield * outcome.power));
+      taunt(context, scaled(effect.shield));
       return;
     case "bumper":
-      bumper(
-        context,
-        Math.round(effect.shield * outcome.power),
-        Math.round(effect.hitBack * outcome.power),
-      );
+      bumper(context, scaled(effect.shield), scaled(effect.hitBack));
       return;
     case "guard":
       guard(context, ally, Math.min(FIGHT_SETTINGS.maxBlock, effect.baseBlock * outcome.power));
       return;
     case "inspire":
-      inspire(draft, note, label, user, effect.radius, outcome.power);
+      inspire(context);
       return;
     case "weaken":
       weaken(context, Math.min(FIGHT_SETTINGS.maxWeakening, effect.baseWeakening * outcome.power));
@@ -67,7 +70,7 @@ export function applyEffect(context: EffectContext) {
       cure(context, ally);
       return;
     case "cleanse":
-      cleanse(context, Math.max(1, Math.round(effect.baseRadius * outcome.power)));
+      cleanse(context);
       return;
   }
 }
@@ -86,25 +89,15 @@ export function mendAtTurnStart(draft: FightState, fighter: Fighter, note: Note)
   if (healed === 0) {
     return;
   }
-  note(`The stitches heal ${fighter.name} for ${healed}.`, {
-    tone: "gain",
-    tile: fighter.tile,
-    popup: `+${healed}`,
-    sound: "heal",
-  });
+  note(`The stitches heal ${fighter.name} for ${healed}.`, helped(fighter, `+${healed}`, "heal"));
 }
 
-function damageEnemy(context: EffectContext, amount: number) {
-  const { draft, note, label, targetId, user } = context;
-  const imp = draft.imps.find((candidate) => candidate.id === targetId);
-  if (imp !== undefined) {
-    creditDamageDealt(draft, user.id, "imp", Math.min(amount, imp.health));
-    if (damageImp(draft, imp, amount, note, `${label} hits an imp for ${amount}.`)) {
-      statsOf(draft, user.id).impsKilled += 1;
-    }
-    return;
-  }
-  damageDragon(draft, user, amount, note, `${label} for ${amount} damage.`);
+function helped(target: Fighter, popup: string, sound: FightSound): EventDetails {
+  return { tone: "gain", at: target.id, popup, sound, motions: hops([target]) };
+}
+
+function hops(fighters: readonly Fighter[]): Motion[] {
+  return fighters.map(({ id }) => ({ who: id, how: "hop" }));
 }
 
 function mend(
@@ -119,7 +112,7 @@ function mend(
   target.mending = { perTurn, turnsLeft: turns, from: user.id };
   note(
     `${label}. ${target.name} heals ${perTurn} at the start of each of their next ${turns} turns.`,
-    { tone: "gain", tile: target.tile, popup: "Stitched", sound: "heal" },
+    helped(target, "Stitched", "heal"),
   );
 }
 
@@ -134,19 +127,14 @@ function healAndShield(
   const healed = healFighter(draft, user.id, target, amount);
   const extra = amount - healed;
   if (extra === 0) {
-    note(`${label} heals ${target.name} for ${healed}.`, {
-      tone: "gain",
-      tile: target.tile,
-      popup: `+${healed}`,
-      sound: "heal",
-    });
+    note(`${label} heals ${target.name} for ${healed}.`, helped(target, `+${healed}`, "heal"));
     return;
   }
   raiseShield(target, extra, user.id);
   statsOf(draft, user.id).shielding += extra;
   note(
     `${label} heals ${target.name} for ${healed}, and the rest becomes a ${extra} point shield until the dragon's turn ends.`,
-    { tone: "gain", tile: target.tile, popup: `Shield ${extra}`, sound: "shield" },
+    helped(target, `Shield ${extra}`, "shield"),
   );
 }
 
@@ -167,11 +155,12 @@ function taunt({ draft, note, user, outcome, label }: EffectContext, shield: num
   statsOf(draft, user.id).taunts += 1;
   const rounds = crit ? " for two rounds" : "";
   const shielded = shield > 0 ? `, who has a ${shield} point shield` : "";
-  note(`${label}. The dragon will go for ${user.name}${rounds}${shielded}.`, {
+  note(`${label}. Every attack will go for ${user.name}${rounds}${shielded}.`, {
     tone: "gain",
-    tile: dragonCenter(draft.dragon),
+    at: DRAGON_ID,
     popup: "Taunted!",
     sound: "jeer",
+    motions: [...hops([user]), { who: DRAGON_ID, how: "rear" }],
   });
 }
 
@@ -179,8 +168,8 @@ function bumper({ note, user, label }: EffectContext, shield: number, hitBack: n
   raiseShield(user, shield, user.id);
   user.hitBack = hitBack;
   note(
-    `${label}. ${user.name} has a ${shield} point shield and hits back for ${hitBack} until the dragon's turn ends.`,
-    { tone: "gain", tile: user.tile, popup: `Shield ${shield}`, sound: "shield" },
+    `${label}. ${user.name} has a ${shield} point shield, and each attack that hits them costs the dragon ${hitBack}.`,
+    helped(user, `Shield ${shield}`, "shield"),
   );
 }
 
@@ -190,39 +179,26 @@ function guard({ note, label, user }: EffectContext, target: Fighter | undefined
   }
   target.block = block;
   target.guardedBy = user.id;
-  note(`${label}. ${target.name} takes ${percent(block)}% less damage next dragon turn.`, {
-    tone: "gain",
-    tile: target.tile,
-    popup: "Guarded",
-    sound: "shield",
-  });
+  note(
+    `${label}. ${target.name} takes ${percent(block)}% less damage next dragon turn.`,
+    helped(target, "Guarded", "shield"),
+  );
 }
 
-function inspire(
-  draft: FightState,
-  note: Note,
-  label: string,
-  user: Fighter,
-  radius: number,
-  power: number,
-) {
-  const listeners = livingFighters(draft).filter(
-    (fighter) => fighter !== user && tileDistance(fighter.tile, user.tile) <= radius,
-  );
+function inspire({ draft, note, label, user, outcome }: EffectContext) {
+  const listeners = livingFighters(draft).filter((fighter) => fighter !== user);
   for (const listener of listeners) {
-    listener.boost = power;
+    listener.boost = outcome.power;
   }
   statsOf(draft, user.id).inspired += listeners.length;
   if (listeners.length === 0) {
-    note(`${label}, but nobody is close enough to hear it.`, { tile: user.tile });
+    note(`${label}, but nobody is left to hear it.`, { at: user.id });
     return;
   }
   const names = listeners.map((listener) => listener.name).join(", ");
   note(`${label}. ${names} will find their next minigame easier.`, {
-    tone: "gain",
-    tile: user.tile,
-    popup: "Inspired",
-    sound: "cheer",
+    ...helped(user, "Inspired", "cheer"),
+    motions: hops([user, ...listeners]),
   });
 }
 
@@ -231,20 +207,25 @@ function weaken({ draft, note, label, user }: EffectContext, weakening: number) 
   draft.dragon.weakenedBy = user.id;
   note(`${label}. The dragon's next attacks deal ${percent(weakening)}% less.`, {
     tone: "gain",
-    tile: dragonCenter(draft.dragon),
+    at: DRAGON_ID,
     popup: "Weakened",
     sound: "weaken",
+    motions: hops([user]),
   });
 }
 
 function stagger({ draft, note, label, user }: EffectContext) {
   draft.dragon.staggered = true;
   draft.dragon.staggeredBy = user.id;
-  note(`${label}. The dragon reels and will choke on its next flame.`, {
+  note(`${label}. The dragon reels and will skip its second attack.`, {
     tone: "gain",
-    tile: dragonCenter(draft.dragon),
+    at: DRAGON_ID,
     popup: "Staggered",
     sound: "hit",
+    motions: [
+      { who: user.id, how: "lunge" },
+      { who: DRAGON_ID, how: "flinch" },
+    ],
   });
 }
 
@@ -252,41 +233,35 @@ function cure({ draft, note, label, user }: EffectContext, target: Fighter | und
   if (target === undefined) {
     return;
   }
-  const removed = ALL_EFFECTS.filter((effect) => target.debuffs[effect] > 0).length;
+  statsOf(draft, user.id).cures += activeDebuffs(target).length;
   target.debuffs = noDebuffs();
-  statsOf(draft, user.id).cures += removed;
-  note(`${label} pulls every debuff out of ${target.name}.`, {
-    tone: "gain",
-    tile: target.tile,
-    popup: "Cured",
-    sound: "cheer",
-  });
+  note(`${label} pulls every debuff out of ${target.name}.`, helped(target, "Cured", "cheer"));
 }
 
-function cleanse({ draft, note, label, user }: EffectContext, radius: number) {
-  const reached = livingFighters(draft).filter(
-    (fighter) => tileDistance(fighter.tile, user.tile) <= radius,
-  );
-  const cleansed = reached.filter((fighter) => removeLongestDebuff(fighter));
-  statsOf(draft, user.id).cleanses += cleansed.length;
-  const names = cleansed.map((fighter) => fighter.name).join(", ");
+function cleanse({ draft, note, label, user, outcome }: EffectContext) {
+  const afflicted = livingFighters(draft).filter((fighter) => activeDebuffs(fighter).length > 0);
+  for (const fighter of afflicted) {
+    if (outcome.tier === "crit") {
+      fighter.debuffs = noDebuffs();
+    } else {
+      removeLongestDebuff(fighter);
+    }
+  }
+  statsOf(draft, user.id).cleanses += afflicted.length;
+  const names = afflicted.map((fighter) => fighter.name).join(", ");
   note(
-    cleansed.length === 0
-      ? `${label} rings out ${radius} tiles, but nobody nearby has a debuff.`
-      : `${label} rings out ${radius} tiles and cleanses ${names}.`,
-    { tone: "gain", tile: user.tile, popup: "Cleansed", sound: "cheer" },
+    afflicted.length === 0
+      ? `${label} rings out, but nobody has a debuff.`
+      : `${label} rings out and cleanses ${names}.`,
+    { ...helped(user, "Cleansed", "cheer"), motions: hops([user, ...afflicted]) },
   );
 }
 
-function removeLongestDebuff(fighter: Fighter): boolean {
+function removeLongestDebuff(fighter: Fighter) {
   const longest = ALL_EFFECTS.reduce((best, effect) =>
     fighter.debuffs[effect] > fighter.debuffs[best] ? effect : best,
   );
-  if (fighter.debuffs[longest] === 0) {
-    return false;
-  }
   fighter.debuffs[longest] = 0;
-  return true;
 }
 
 function percent(fraction: number): number {

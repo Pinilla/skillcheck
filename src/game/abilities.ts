@@ -52,7 +52,8 @@ export const ABILITIES: readonly Ability[] = [
     id: "taunt",
     name: "Taunt",
     classId: "troll",
-    description: "Insult the dragon so it attacks you. A crit holds it for an extra round.",
+    description:
+      "Insult the dragon so every attack goes for you. A crit holds it for an extra round.",
     instructions: "Type the insult. Speed counts, and every typo costs.",
     critThreshold: 0.9,
     describeOutcome: (percent) => `Taunt pulls the dragon with ${percent}% of its base force.`,
@@ -108,7 +109,7 @@ export const ABILITIES: readonly Ability[] = [
     name: "Step right up",
     classId: "carnie",
     description:
-      "Heckle the dragon so it attacks you, behind a small shield. A crit holds it for an extra round.",
+      "Heckle the dragon so every attack goes for you, behind a small shield. A crit holds it for an extra round.",
     instructions:
       "Whack the moles with the numpad or QWE, ASD, ZXC. Helmets take two hits. Leave the bombs and bunnies alone.",
     critThreshold: 0.9,
@@ -132,7 +133,7 @@ export const ABILITIES: readonly Ability[] = [
     name: "Bumper car",
     classId: "carnie",
     description:
-      "A big shield until the dragon's turn ends. Each bite or tail whip that lands on you hits the dragon back.",
+      "A big shield until the dragon's turn ends. Each attack that hits you hits the dragon back.",
     instructions:
       "Nearly half the moles wear helmets, and a helmet takes two hits. Skip the decoys.",
     critThreshold: 0.9,
@@ -155,7 +156,7 @@ export const ABILITIES: readonly Ability[] = [
     id: "high-striker",
     name: "High striker",
     classId: "carnie",
-    description: "Swing the mallet at an enemy next to you. A fast rush of moles sets the damage.",
+    description: "Swing the mallet at the dragon. A fast rush of moles sets the damage.",
     instructions: "No helmets, just speed. Watch for the bombs.",
     critThreshold: 0.85,
     describeOutcome: (percent) => `High striker hits for ${percent}% of its base damage.`,
@@ -290,7 +291,8 @@ export const ABILITIES: readonly Ability[] = [
     id: "called-shot",
     name: "Called shot",
     classId: "gunslinger",
-    description: "One bullet at a moving weak spot. A hit staggers the dragon and stops its flame.",
+    description:
+      "One bullet at a moving weak spot. A hit staggers the dragon, so it skips its second attack.",
     instructions: "Track the weak spot and click it. Faster and closer to center scores more.",
     critThreshold: 0.85,
     describeOutcome: (percent) => `Called shot staggers with ${percent}% of its base force.`,
@@ -310,7 +312,8 @@ export const ABILITIES: readonly Ability[] = [
     id: "anthem",
     name: "Anthem",
     classId: "bard",
-    description: "An upbeat song that makes every ally's next minigame easier.",
+    description:
+      "An upbeat song that makes every ally's next minigame easier, on their turn or the dragon's.",
     instructions: "Press each arrow key as its arrow rises into the outline.",
     critThreshold: 0.9,
     describeOutcome: (percent) => `Anthem helps the party with ${percent}% of its base boost.`,
@@ -330,7 +333,7 @@ export const ABILITIES: readonly Ability[] = [
     id: "dirge",
     name: "Dirge",
     classId: "bard",
-    description: "A slow, off-beat lament that weakens the dragon's next attack.",
+    description: "A slow, off-beat lament that weakens the dragon's next two attacks.",
     instructions: "Press each arrow key as its arrow rises into the outline. Watch the off-beats.",
     critThreshold: 0.9,
     describeOutcome: (percent) => `Dirge weakens the dragon with ${percent}% of its base effect.`,
@@ -350,10 +353,11 @@ export const ABILITIES: readonly Ability[] = [
     id: "cleansing-chord",
     name: "Cleansing chord",
     classId: "bard",
-    description: "Nearly every note is a chord. Removes debuffs from allies nearby.",
+    description:
+      "Nearly every note is a chord. Removes a debuff from the whole party. A crit removes them all.",
     instructions: "Press both arrow keys of each chord together as it rises into the outlines.",
     critThreshold: 0.9,
-    describeOutcome: (percent) => `Cleansing chord cleanses with ${percent}% of its base reach.`,
+    describeOutcome: (percent) => `Cleansing chord cleanses with ${percent}% of its base force.`,
     minigame: {
       kind: "rhythm",
       settings: {

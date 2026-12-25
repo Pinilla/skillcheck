@@ -1,18 +1,19 @@
 import type { ClassId } from "../abilities.ts";
+import type { AttackKind, DefenseSetup } from "../defenses/defense.ts";
 import { ALL_EFFECTS, type Effect } from "../effects.ts";
-import type { Point } from "../geometry.ts";
 import type { ScoringTone } from "../minigames/minigame.ts";
-import type { Facing } from "./board.ts";
-import { creditPrevention, statsOf, type DamageSource, type FighterStats } from "./stats.ts";
+import { creditPrevention, statsOf, type FighterStats } from "./stats.ts";
+
+export const DRAGON_ID = "dragon";
 
 export type Fighter = {
   id: string;
   name: string;
   classId: ClassId;
-  tile: Point;
   health: number;
   maxHealth: number;
   downed: boolean;
+  away: boolean;
   taunting: number;
   block: number;
   guardedBy: string | undefined;
@@ -23,6 +24,9 @@ export type Fighter = {
   boost: number;
   debuffs: Record<Effect, number>;
   revived: boolean;
+  threat: number;
+  defendedThisTurn: boolean;
+  satOutLastTurn: boolean;
 };
 
 export type Mending = {
@@ -31,40 +35,30 @@ export type Mending = {
   from: string;
 };
 
-export type Imp = {
-  id: string;
-  tile: Point;
-  health: number;
-  maxHealth: number;
-};
-
 export type DragonState = {
-  corner: Point;
-  facing: Facing;
   health: number;
   maxHealth: number;
   weakening: number;
   weakenedBy: string | undefined;
-  flame: Point[];
   staggered: boolean;
   staggeredBy: string | undefined;
   turnsTaken: number;
+  attacksLeft: AttackKind[];
   enraged: boolean;
 };
+
+export type PendingDefense = DefenseSetup & { id: number };
 
 export type FightOutcome = "won" | "lost";
 
 export type FightState = {
+  seed: number;
   round: number;
   activeId: string | undefined;
-  actionPoints: number;
-  abilityUsed: boolean;
   fighters: Fighter[];
   dragon: DragonState;
-  imps: Imp[];
-  nextImpNumber: number;
-  rubble: Point[];
-  debris: Point[];
+  defense: PendingDefense | undefined;
+  defensesStarted: number;
   outcome: FightOutcome | undefined;
   stats: Record<string, FighterStats>;
   enragedAtRound: number | undefined;
@@ -72,42 +66,42 @@ export type FightState = {
 
 export type Harm = {
   base: number;
-  source: DamageSource;
+  source: AttackKind;
 };
 
 export type FightSound =
-  | "step"
   | "stomp"
   | "hit"
   | "hurt"
   | "bite"
   | "whip"
   | "roar"
-  | "breath"
-  | "flame"
   | "choke"
-  | "crack"
   | "debris"
   | "heal"
   | "shield"
   | "cheer"
   | "jeer"
   | "weaken"
-  | "imps"
-  | "poof"
   | "down"
   | "revive"
   | "fail"
+  | "crit"
   | "victory"
   | "defeat";
+
+export type Motion = {
+  who: string;
+  how: "lunge" | "flinch" | "hop" | "rear";
+};
 
 export type FightEvent = {
   text: string;
   tone: ScoringTone;
-  tile: Point | undefined;
+  at: string | undefined;
   popup: string | undefined;
   sound: FightSound | undefined;
-  brief: boolean;
+  motions: Motion[];
   after: FightState;
 };
 
@@ -120,25 +114,21 @@ export type FightRefusal = { refused: string };
 
 export type EventDetails = {
   tone?: ScoringTone;
-  tile?: Point;
+  at?: string;
   popup?: string;
   sound?: FightSound;
-  brief?: boolean;
+  motions?: Motion[];
 };
 
 export type Note = (text: string, details?: EventDetails) => void;
 
-const HARM_SOUNDS: Record<DamageSource, FightSound> = {
+const HARM_SOUNDS: Record<AttackKind, FightSound> = {
   bite: "bite",
   tail: "whip",
   flame: "hurt",
-  debris: "hurt",
+  rocks: "debris",
   imps: "hurt",
 };
-
-export function dragonCenter(dragon: DragonState): Point {
-  return { x: dragon.corner.x + 1, y: dragon.corner.y + 1 };
-}
 
 export function livingFighters(state: FightState): Fighter[] {
   return state.fighters.filter((fighter) => !fighter.downed);
@@ -166,10 +156,10 @@ export function recordChanges(
     events.push({
       text,
       tone: details.tone ?? "neutral",
-      tile: details.tile,
+      at: details.at,
       popup: details.popup,
       sound: details.sound,
-      brief: details.brief ?? false,
+      motions: details.motions ?? [],
       after: structuredClone(draft),
     });
   });
@@ -187,13 +177,14 @@ export function knockOut(draft: FightState, fighter: Fighter, note: Note) {
   statsOf(draft, fighter.id).timesDowned += 1;
   note(`${fighter.name} is down!`, {
     tone: "loss",
-    tile: fighter.tile,
+    at: fighter.id,
     popup: "DOWN",
     sound: "down",
   });
   if (livingFighters(draft).length === 0) {
     draft.outcome = "lost";
     draft.activeId = undefined;
+    draft.defense = undefined;
     note("Everyone is down. The dragon wins.", { tone: "loss", sound: "defeat" });
   }
 }
@@ -205,7 +196,7 @@ export function hurtFighter(
   note: Note,
   describe: (amount: number) => string,
 ) {
-  const weakening = harm.source === "imps" ? 0 : draft.dragon.weakening;
+  const weakening = draft.dragon.weakening;
   const afterWeakening = harm.base * (1 - weakening);
   const afterBlock = Math.round(afterWeakening * (1 - fighter.block));
   const absorbed = Math.min(fighter.shield, afterBlock);
@@ -223,9 +214,10 @@ export function hurtFighter(
   const soaked = absorbed > 0 ? ` The shield soaks up ${absorbed}.` : "";
   note(`${describe(amount)}${soaked}`, {
     tone: "loss",
-    tile: fighter.tile,
+    at: fighter.id,
     popup: `-${amount}`,
     sound: HARM_SOUNDS[harm.source],
+    motions: [{ who: fighter.id, how: "flinch" }],
   });
   if (fighter.health === 0) {
     knockOut(draft, fighter, note);

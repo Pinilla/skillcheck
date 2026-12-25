@@ -1,6 +1,6 @@
 # Skill Check
 
-A browser game for two to four friends. The party fights one boss together in turn-based combat on a grid. Every action is a short skill minigame, and how well you play it sets how strong the action is. The other players watch your minigame live.
+A browser game for two to four friends. The party fights one boss together in turn-based combat. Every action is a short skill minigame, and how well you play it sets how strong the action is. When the boss attacks, one to three of you defend together in another minigame. The other players watch live.
 
 The full design is in [PLAN.md](PLAN.md). The game is built one milestone at a time, and the plan lists them.
 
@@ -31,7 +31,7 @@ npm run test:e2e
 
 | Path | Contents |
 |---|---|
-| `src/game` | Game rules with no drawing: abilities, scoring, and each minigame as a state machine fed timestamped mouse input. Minigames are built from a seed, so the same seed and input give the same result anywhere |
+| `src/game` | Game rules with no drawing: abilities, scoring, and each minigame as a state machine fed timestamped mouse input. Minigames are built from a seed, so the same seed and input give the same result anywhere. `defenses` holds the dragon's attacks, and `fight` the turns and damage |
 | `src/server` | The Node server. It serves the client and answers `/healthz` |
 | `src/client` | The browser game, drawn with PixiJS. Menus and result panels are HTML over the canvas |
 | `scripts/build.ts` | Bundles the client. Bundles get a content hash in their name and are cached for a year, and `index.html` is always revalidated |

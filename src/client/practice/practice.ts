@@ -5,17 +5,23 @@ import type { MinigameResult } from "../../game/minigames/minigame.ts";
 import { judge } from "../../game/outcome.ts";
 import type { MinigamePlay } from "../../game/protocol.ts";
 import { randomSeed } from "../../game/random.ts";
+import { ATTACKS } from "../../game/defenses/attacks.ts";
+import type { AttackKind, Verdict } from "../../game/defenses/defense.ts";
+import { startDefenseSession, type DefenseSession } from "../defense/defense-session.ts";
 import { showScene } from "../dom.ts";
 import { runMinigame, type RunningMinigame } from "../minigame-runner.ts";
 import { createMinigameSession, type MinigameSession } from "../minigame-session.ts";
 import { fixedSeed } from "../page-options.ts";
+import { renderMessagePanel } from "../room/room-panels.ts";
 import { renderPracticeMenu } from "./practice-menu.ts";
 import { renderResultPanel } from "./result-panel.ts";
+
+const PLAYER_ID = "you";
 
 export function openPractice(app: Application, ui: HTMLElement, onExit: () => void) {
   const effects = new Set<Effect>();
   let onEscape = exit;
-  let running: RunningMinigame | undefined;
+  let running: RunningMinigame | DefenseSession | undefined;
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.key === "Escape") {
@@ -30,6 +36,7 @@ export function openPractice(app: Application, ui: HTMLElement, onExit: () => vo
       effects,
       onToggleEffect: toggleEffect,
       onPick: play,
+      onDefend: defend,
       onBack: exit,
     });
   }
@@ -48,6 +55,48 @@ export function openPractice(app: Application, ui: HTMLElement, onExit: () => vo
       return;
     }
     run(action, playFor(action), (result) => showResult(action, result));
+  }
+
+  function defend(attack: AttackKind) {
+    ui.replaceChildren();
+    showScene("defense");
+    onEscape = abandonMinigame;
+    running = startDefenseSession({
+      app,
+      setup: {
+        attack,
+        seed: fixedSeed() ?? randomSeed(),
+        defenderIds: [PLAYER_ID],
+        eases: {},
+        fierce: false,
+      },
+      cast: { myId: PLAYER_ID, classOf: () => "gunslinger", nameOf: () => "You" },
+      startedAtMs: performance.now(),
+      moves: {},
+      sendMoves: () => {},
+      onEnd: (verdicts) => {
+        running?.stop();
+        showDefenseResult(attack, verdicts);
+      },
+    });
+  }
+
+  function showDefenseResult(attack: AttackKind, verdicts: readonly Verdict[]) {
+    const damage = verdicts.reduce((sum, verdict) => sum + verdict.damage, 0);
+    running = undefined;
+    showScene("result");
+    onEscape = showMenu;
+    renderMessagePanel(ui, {
+      title: damage === 0 ? "Perfect defense!" : `You took ${damage} damage`,
+      text:
+        damage === 0
+          ? "In a fight, everyone who defended would strike back."
+          : `${ATTACKS[attack].name}: ${ATTACKS[attack].instructions}`,
+      actions: [
+        { label: "Again", onClick: () => defend(attack) },
+        { label: "Back to practice", onClick: showMenu },
+      ],
+    });
   }
 
   function playReviveLead() {

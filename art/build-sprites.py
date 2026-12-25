@@ -1,184 +1,161 @@
+import json
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageEnhance
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 
-OUT_DIR = Path(__file__).resolve().parent.parent / "src" / "client" / "sprites"
-CLEAN_DIR = Path(__file__).resolve().parent / "clean"
-RAW_DIR = Path(__file__).resolve().parent / "raw"
-SCALE = 2
-TILE = 40
-BOARD_TILES = 12
-ALPHA_CUTOFF = 128
-FLOOR_BRIGHTNESS = 0.55
-FLOOR_COLORS = 32
-FLOOR_CONTRAST = 0.6
+ART_DIR = Path(__file__).resolve().parent
+DRAWINGS_DIR = ART_DIR / "drawings"
+MASKS_DIR = ART_DIR / "masks"
+OUT_DIR = ART_DIR.parent / "src" / "client" / "sprites"
+OUTLINES = json.loads((ART_DIR / "outlines.json").read_text())
+INSIDE_POINTS = json.loads((ART_DIR / "cutouts.json").read_text())
+
+SIZE = 1024
+PAPER = (251, 247, 236)
+PAPER_EDGE = 21
+GAP_CLOSING = 9
+MASK_CUTOFF = 110
+CHOSEN = 128
+MARGIN = 24
+
+INK = (24, 22, 28, 255)
+STEEL = (150, 162, 184, 255)
+STEEL_SHINE = (222, 230, 241, 255)
+BOMB_BODY = (58, 66, 104, 255)
+BOMB_SHINE = (164, 176, 220, 255)
+FUSE = (196, 150, 92, 255)
+SPARK = (243, 126, 44, 255)
+SPARK_CORE = (255, 226, 110, 255)
+INK_WIDTH = 15
 
 SPRITES = {
-    "dragon": ("dragon-1007", 3 * TILE),
-    "troll": ("troll-1000", 42),
-    "surgeon": ("surgeon-1003", 42),
-    "gunslinger": ("gunslinger-1000", 42),
-    "bard": ("bard-1000", 42),
-    "imp": ("imp-1002", 30),
-    "carnie": ("carnie-1002", 42),
-    "mole": ("mole-1001", 92),
-    "bunny": ("bunny-1002", 92),
+    "dragon": ("dragon-1005", 680),
+    "enraged-dragon": ("angry-dragon-1005", 680),
+    "troll": ("troll-1002", 330),
+    "carnie": ("carnie-1000", 330),
+    "surgeon": ("surgeon-1002", 330),
+    "gunslinger": ("gunslinger-1002", 330),
+    "bard": ("bard-1002", 330),
+    "imp": ("imp-1004", 220),
+    "mole": ("mole-1004", 220),
+    "bunny": ("bunny-1004", 220),
+    "rubble": ("rubble-1004", 200),
 }
-FLOOR = "floor-1003"
-HELMET_MOLE_SIZE = 92
-BOMB_SIZE = 92
-BOMB_GRID = 46
-RUBBLE_SIZE = 38
-RUBBLE_GRID = 38
-TITLE = "title-1001"
-TITLE_GRID = (336, 192)
-TITLE_SCALE = 4
-TITLE_COLORS = 48
-GREEN_HUES = range(45, 125)
-RED_HUE = 252
-RAGE_SATURATION = 1.7
-RAGE_BRIGHTNESS = 1.35
-
-STONE_OUTLINE = (38, 34, 46, 255)
-STONE_DARK = (92, 86, 104, 255)
-STONE = (134, 127, 146, 255)
-STONE_LIGHT = (184, 177, 193, 255)
-
-STEEL_OUTLINE = (47, 52, 64, 255)
-STEEL = (146, 156, 176, 255)
-STEEL_SHINE = (214, 222, 235, 255)
-BOMB_OUTLINE = (18, 18, 24, 255)
-BOMB_BODY = (52, 54, 70, 255)
-BOMB_SHINE = (150, 156, 184, 255)
-FUSE = (201, 168, 112, 255)
-SPARK = (242, 120, 46, 255)
-SPARK_CORE = (255, 232, 130, 255)
+CAVE = "cave-1005"
+CAVE_BRIGHTNESS = 0.62
+CAVE_COLORS = 128
 
 
-def with_hard_edges(sprite: Image.Image) -> Image.Image:
-    alpha = sprite.getchannel("A").point(lambda value: 255 if value >= ALPHA_CUTOFF else 0)
-    sprite.putalpha(alpha)
-    return sprite
+def cut_from_paper(name: str) -> Image.Image:
+    drawing = Image.open(DRAWINGS_DIR / f"{name}.webp").convert("RGB")
+    return with_paper_edge(drawing.convert("RGBA"), silhouette(name))
 
 
-def open_clean(source: str) -> Image.Image:
-    return Image.open(CLEAN_DIR / f"{source}.png").convert("RGBA")
+def silhouette(name: str) -> Image.Image:
+    if name in OUTLINES:
+        return traced_silhouette(OUTLINES[name])
+    mask = Image.open(MASKS_DIR / f"{name}.png").convert("L")
+    solid = mask.point(lambda level: 255 if level >= MASK_CUTOFF else 0)
+    closed = solid.filter(ImageFilter.MaxFilter(GAP_CLOSING)).filter(
+        ImageFilter.MinFilter(GAP_CLOSING)
+    )
+    filled = without_holes(closed)
+    if name not in INSIDE_POINTS:
+        return filled
+    return only_part_at(filled, tuple(INSIDE_POINTS[name]["inside"][0]))
 
 
-def at_board_size(sprite: Image.Image, size: int) -> Image.Image:
-    pixels = size * SCALE
-    return with_hard_edges(sprite.resize((pixels, pixels), Image.Resampling.LANCZOS))
+def traced_silhouette(points: list) -> Image.Image:
+    mask = Image.new("L", (SIZE, SIZE), 0)
+    ImageDraw.Draw(mask).polygon([tuple(point) for point in points], fill=255)
+    return mask
 
 
-def build_sprite(source: str, size: int) -> Image.Image:
-    return at_board_size(open_clean(source), size)
+def without_holes(mask: Image.Image) -> Image.Image:
+    framed = Image.new("L", (SIZE + 2, SIZE + 2), 0)
+    framed.paste(mask, (1, 1))
+    ImageDraw.floodfill(framed, (0, 0), CHOSEN)
+    filled = framed.point(lambda level: 0 if level == CHOSEN else 255)
+    return filled.crop((1, 1, SIZE + 1, SIZE + 1))
+
+
+def only_part_at(mask: Image.Image, point: tuple[int, int]) -> Image.Image:
+    marked = mask.copy()
+    ImageDraw.floodfill(marked, point, CHOSEN)
+    return marked.point(lambda level: 255 if level == CHOSEN else 0)
+
+
+def with_paper_edge(drawing: Image.Image, shape: Image.Image) -> Image.Image:
+    paper_shape = shape.filter(ImageFilter.MaxFilter(PAPER_EDGE)).filter(
+        ImageFilter.GaussianBlur(3)
+    )
+    paper = Image.new("RGBA", drawing.size, (*PAPER, 255))
+    paper.paste(drawing, (0, 0), shape.filter(ImageFilter.GaussianBlur(1)))
+    paper.putalpha(paper_shape)
+    return paper
+
+
+def standing_in_square(cutout: Image.Image, size: int) -> Image.Image:
+    trimmed = cutout.crop(cutout.getchannel("A").getbbox())
+    side = max(trimmed.size) + MARGIN
+    square = Image.new("RGBA", (side, side), (*PAPER, 0))
+    square.paste(trimmed, ((side - trimmed.width) // 2, side - trimmed.height))
+    return square.resize((size, size), Image.Resampling.LANCZOS)
 
 
 def build_helmet_mole() -> Image.Image:
-    mole = open_clean(SPRITES["mole"][0])
-    helmet = Image.new("RGBA", mole.size, (0, 0, 0, 0))
+    name, size = SPRITES["mole"]
+    drawing = Image.open(DRAWINGS_DIR / f"{name}.webp").convert("RGBA")
+    helmet = Image.new("RGBA", drawing.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(helmet)
-    draw.ellipse((22, 0, 82, 44), fill=STEEL, outline=STEEL_OUTLINE, width=3)
-    draw.ellipse((32, 5, 48, 15), fill=STEEL_SHINE)
-    draw.rectangle((0, 20, mole.width, mole.height), fill=(0, 0, 0, 0))
-    draw.rectangle((49, 1, 55, 19), fill=STEEL_SHINE, outline=STEEL_OUTLINE)
-    draw.rectangle((17, 17, 87, 24), fill=STEEL, outline=STEEL_OUTLINE, width=2)
-    mole.alpha_composite(helmet)
-    return at_board_size(mole, HELMET_MOLE_SIZE)
+    draw.pieslice((262, 30, 782, 470), 180, 360, fill=STEEL, outline=INK, width=INK_WIDTH)
+    draw.ellipse((350, 90, 450, 150), fill=STEEL_SHINE)
+    draw.rounded_rectangle((212, 236, 832, 296), 30, fill=STEEL, outline=INK, width=INK_WIDTH)
+    draw.rounded_rectangle((492, 10, 552, 246), 24, fill=STEEL_SHINE, outline=INK, width=INK_WIDTH)
+    drawing.alpha_composite(helmet)
+    shape = ImageChops.lighter(silhouette(name), helmet.getchannel("A"))
+    return standing_in_square(with_paper_edge(drawing, shape), size)
 
 
 def build_bomb() -> Image.Image:
-    bomb = Image.new("RGBA", (BOMB_GRID, BOMB_GRID), (0, 0, 0, 0))
+    bomb = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
     draw = ImageDraw.Draw(bomb)
-    draw.line((25, 12, 29, 6, 35, 6), fill=FUSE, width=2)
-    draw.ellipse((6, 13, 38, 45), fill=BOMB_BODY, outline=BOMB_OUTLINE, width=2)
-    draw.rectangle((19, 10, 27, 15), fill=BOMB_BODY, outline=BOMB_OUTLINE)
-    draw.ellipse((12, 19, 18, 26), fill=BOMB_SHINE)
-    draw.polygon((37, 0, 39, 4, 44, 6, 39, 8, 37, 12, 35, 8, 31, 6, 35, 4), fill=SPARK)
-    draw.rectangle((36, 5, 38, 7), fill=SPARK_CORE)
-    pixels = BOMB_SIZE * SCALE
-    return bomb.resize((pixels, pixels), Image.Resampling.NEAREST)
+    fuse = [(560, 330), (600, 230), (690, 190), (770, 215)]
+    draw.line(fuse, fill=INK, width=46, joint="curve")
+    draw.line(fuse, fill=FUSE, width=20, joint="curve")
+    draw.ellipse((190, 330, 830, 965), fill=BOMB_BODY, outline=INK, width=22)
+    draw.rounded_rectangle((440, 285, 640, 380), 20, fill=BOMB_BODY, outline=INK, width=20)
+    draw.ellipse((290, 450, 400, 590), fill=BOMB_SHINE)
+    spark = [
+        (790, 70), (825, 150), (910, 130), (860, 205), (930, 265), (840, 270),
+        (825, 360), (775, 285), (695, 310), (735, 235), (680, 160), (765, 165),
+    ]
+    draw.polygon(spark, fill=SPARK, outline=INK, width=12)
+    draw.ellipse((765, 180, 835, 250), fill=SPARK_CORE)
+    shape = bomb.getchannel("A").point(lambda level: 255 if level > 0 else 0)
+    return standing_in_square(with_paper_edge(bomb, shape), SPRITES["mole"][1])
 
 
-def build_enraged_dragon() -> Image.Image:
-    source, size = SPRITES["dragon"]
-    dragon = open_clean(source)
-    hue, saturation, value = dragon.convert("RGB").convert("HSV").split()
-    green = hue.point(lambda level: 255 if level in GREEN_HUES else 0)
-    red_hue = Image.composite(Image.new("L", hue.size, RED_HUE), hue, green)
-    richer = saturation.point(lambda level: min(255, round(level * RAGE_SATURATION)))
-    red_saturation = Image.composite(richer, saturation, green)
-    brighter = value.point(lambda level: min(255, round(level * RAGE_BRIGHTNESS)))
-    red_value = Image.composite(brighter, value, green)
-    enraged = Image.merge("HSV", (red_hue, red_saturation, red_value)).convert("RGBA")
-    enraged.putalpha(dragon.getchannel("A"))
-    return at_board_size(enraged, size)
-
-
-def draw_stone(draw: ImageDraw.ImageDraw, left: int, top: int, right: int, bottom: int):
-    silhouette = (
-        (left + 3, top),
-        (right - 4, top),
-        (right, top + 4),
-        (right, bottom - 2),
-        (right - 2, bottom),
-        (left + 1, bottom),
-        (left, bottom - 2),
-        (left, top + 3),
-    )
-    draw.polygon(silhouette, fill=STONE, outline=STONE_OUTLINE)
-    draw.rectangle((left + 2, bottom - 3, right - 2, bottom - 1), fill=STONE_DARK)
-    draw.rectangle((right - 3, top + 5, right - 1, bottom - 1), fill=STONE_DARK)
-    draw.line((left + 4, top + 1, right - 5, top + 1), fill=STONE_LIGHT)
-    draw.line((left + 1, top + 4, left + 1, bottom - 4), fill=STONE_LIGHT)
-
-
-def build_rubble() -> Image.Image:
-    rubble = Image.new("RGBA", (RUBBLE_GRID, RUBBLE_GRID), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(rubble)
-    draw_stone(draw, 11, 3, 25, 17)
-    draw_stone(draw, 3, 13, 16, 26)
-    draw_stone(draw, 20, 11, 34, 26)
-    draw_stone(draw, 11, 18, 24, 31)
-    draw_stone(draw, 1, 24, 13, 36)
-    draw_stone(draw, 23, 23, 37, 36)
-    draw_stone(draw, 13, 28, 24, 37)
-    pixels = RUBBLE_SIZE * SCALE
-    return rubble.resize((pixels, pixels), Image.Resampling.NEAREST)
-
-
-def build_title() -> Image.Image:
-    scene = Image.open(RAW_DIR / f"{TITLE}.png").convert("RGB")
-    size = (TITLE_GRID[0] * TITLE_SCALE, TITLE_GRID[1] * TITLE_SCALE)
-    small = scene.resize(TITLE_GRID, Image.Resampling.BOX)
-    limited = small.quantize(TITLE_COLORS, method=Image.Quantize.FASTOCTREE)
-    return limited.resize(size, Image.Resampling.NEAREST)
-
-
-def build_floor() -> Image.Image:
-    pixels = BOARD_TILES * TILE * SCALE
-    floor = Image.open(RAW_DIR / f"{FLOOR}.png").convert("RGB")
-    floor = floor.resize((pixels, pixels), Image.Resampling.LANCZOS)
-    softened = ImageEnhance.Contrast(floor).enhance(FLOOR_CONTRAST)
-    darkened = ImageEnhance.Brightness(softened).enhance(FLOOR_BRIGHTNESS)
-    return darkened.quantize(FLOOR_COLORS, method=Image.Quantize.MEDIANCUT)
+def build_cave() -> Image.Image:
+    cave = Image.open(DRAWINGS_DIR / f"{CAVE}.webp").convert("RGB")
+    darkened = ImageEnhance.Brightness(cave).enhance(CAVE_BRIGHTNESS)
+    return darkened.quantize(CAVE_COLORS, method=Image.Quantize.MEDIANCUT)
 
 
 def main():
-    OUT_DIR.mkdir(exist_ok=True)
-    for name, (source, size) in SPRITES.items():
-        build_sprite(source, size).save(OUT_DIR / f"{name}.png", optimize=True)
-    drawn = {
-        "floor": build_floor(),
-        "helmet-mole": build_helmet_mole(),
-        "bomb": build_bomb(),
-        "enraged-dragon": build_enraged_dragon(),
-        "rubble": build_rubble(),
-        "title": build_title(),
-    }
-    for name, sprite in drawn.items():
-        sprite.save(OUT_DIR / f"{name}.png", optimize=True)
-    print(f"wrote {len(SPRITES) + len(drawn)} sprites to {OUT_DIR}")
+    for name, (drawing, size) in SPRITES.items():
+        save(name, standing_in_square(cut_from_paper(drawing), size))
+    save("helmet-mole", build_helmet_mole())
+    save("bomb", build_bomb())
+    save("cave", build_cave())
+
+
+def save(name: str, sprite: Image.Image):
+    path = OUT_DIR / f"{name}.png"
+    if sprite.mode == "RGBA":
+        sprite = sprite.quantize(256, method=Image.Quantize.FASTOCTREE)
+    sprite.save(path, optimize=True)
+    print(f"{path.name} {path.stat().st_size // 1024} KB")
 
 
 if __name__ == "__main__":

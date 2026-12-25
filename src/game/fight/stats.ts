@@ -1,20 +1,19 @@
+import type { AttackKind } from "../defenses/defense.ts";
 import type { Tier } from "../outcome.ts";
 import type { FightState } from "./state.ts";
 
-export type DamageSource = "bite" | "tail" | "flame" | "debris" | "imps";
-
-export const DAMAGE_SOURCES: readonly DamageSource[] = ["bite", "tail", "flame", "debris", "imps"];
+export const DAMAGE_SOURCES: readonly AttackKind[] = ["bite", "tail", "flame", "rocks", "imps"];
 
 export type FighterStats = {
-  damageToDragon: number;
-  damageToImps: number;
+  damageDealt: number;
   damageByRound: number[];
   impsKilled: number;
   healing: number;
   overhealing: number;
   shielding: number;
-  damageTaken: Record<DamageSource, number>;
+  damageTaken: Record<AttackKind, number>;
   damagePrevented: number;
+  cleanDefenses: number;
   minigamesPlayed: number;
   scoreTotal: number;
   bestScore: number;
@@ -31,19 +30,17 @@ export type FighterStats = {
   timesDowned: number;
 };
 
-export type DamageTarget = "dragon" | "imp";
-
 export function emptyStats(): FighterStats {
   return {
-    damageToDragon: 0,
-    damageToImps: 0,
+    damageDealt: 0,
     damageByRound: [],
     impsKilled: 0,
     healing: 0,
     overhealing: 0,
     shielding: 0,
-    damageTaken: { bite: 0, tail: 0, flame: 0, debris: 0, imps: 0 },
+    damageTaken: { bite: 0, tail: 0, flame: 0, rocks: 0, imps: 0 },
     damagePrevented: 0,
+    cleanDefenses: 0,
     minigamesPlayed: 0,
     scoreTotal: 0,
     bestScore: 0,
@@ -71,18 +68,9 @@ export function statsOf(state: FightState, fighterId: string): FighterStats {
   return created;
 }
 
-export function creditDamageDealt(
-  draft: FightState,
-  fighterId: string,
-  target: DamageTarget,
-  amount: number,
-) {
+export function creditDamageDealt(draft: FightState, fighterId: string, amount: number) {
   const stats = statsOf(draft, fighterId);
-  if (target === "dragon") {
-    stats.damageToDragon += amount;
-  } else {
-    stats.damageToImps += amount;
-  }
+  stats.damageDealt += amount;
   while (stats.damageByRound.length < draft.round) {
     stats.damageByRound.push(0);
   }
@@ -111,10 +99,6 @@ export function creditMinigame(draft: FightState, fighterId: string, tier: Tier,
 
 export function averageScore(stats: FighterStats): number {
   return stats.minigamesPlayed === 0 ? 0 : stats.scoreTotal / stats.minigamesPlayed;
-}
-
-export function totalDamageDealt(stats: FighterStats): number {
-  return stats.damageToDragon + stats.damageToImps;
 }
 
 export function totalDamageTaken(stats: FighterStats): number {

@@ -1,8 +1,7 @@
 import type { ClassId } from "../abilities.ts";
-import type { Point } from "../geometry.ts";
-import type { Facing } from "./board.ts";
+import type { AttackKind } from "../defenses/defense.ts";
 
-export type AbilityTarget = "dragon" | "enemy" | "ally" | "teammate" | "nobody";
+export type AbilityTarget = "dragon" | "ally" | "teammate" | "nobody";
 
 export type AbilityEffect =
   | { kind: "damage"; base: number }
@@ -11,22 +10,18 @@ export type AbilityEffect =
   | { kind: "taunt"; shield: number }
   | { kind: "bumper"; shield: number; hitBack: number }
   | { kind: "guard"; baseBlock: number }
-  | { kind: "inspire"; radius: number }
+  | { kind: "inspire" }
   | { kind: "weaken"; baseWeakening: number }
   | { kind: "stagger" }
   | { kind: "cure" }
-  | { kind: "cleanse"; baseRadius: number };
+  | { kind: "cleanse" };
 
 export type AbilityRule = {
   target: AbilityTarget;
-  range: number;
   effect: AbilityEffect;
 };
 
 export const FIGHT_SETTINGS = {
-  actionPoints: 4,
-  abilityCost: 2,
-  critRefund: 1,
   maxHealth: {
     troll: 160,
     carnie: 140,
@@ -34,52 +29,23 @@ export const FIGHT_SETTINGS = {
     gunslinger: 100,
     bard: 100,
   } satisfies Record<ClassId, number>,
-  startTiles: [
-    { x: 3, y: 10 },
-    { x: 5, y: 10 },
-    { x: 7, y: 10 },
-    { x: 9, y: 10 },
-  ] satisfies Point[],
   dragon: {
-    healthPerFighter: 275,
-    corner: { x: 4, y: 1 } satisfies Point,
-    facing: "south" as Facing,
-    stepsPerTurn: 2,
-    bite: 35,
-    tailWhip: 20,
-    knockback: 2,
+    healthPerFighter: 190,
     phaseTwoAtFraction: 0.5,
+    turns: [
+      ["bite", "flame"],
+      ["tail", "rocks"],
+      ["flame", "bite"],
+      ["imps", "tail"],
+      ["rocks", "imps"],
+    ] satisfies AttackKind[][],
   },
-  flame: {
-    firstTurn: 2,
-    everyTurns: 3,
-    depth: 4,
-    damage: 30,
-    blindTurns: 2,
-  },
-  imps: {
-    firstTurn: 3,
-    everyTurns: 4,
-    fightersPerImp: 2,
-    maxAlive: 4,
-    health: 30,
-    steps: 3,
-    scratch: 5,
-    confusedTurns: 2,
-    spawnTiles: [
-      { x: 0, y: 0 },
-      { x: 11, y: 0 },
-      { x: 0, y: 6 },
-      { x: 11, y: 6 },
-    ] satisfies Point[],
-  },
-  debris: {
-    damage: 25,
-    perTurn: 3,
-    maxRubble: 14,
+  defense: {
+    counterattack: 30,
+    easePerBoost: 0.45,
+    debuffTurns: 2,
   },
   revive: {
-    range: 1,
     baseHealthFraction: 0.4,
   },
   maxBlock: 0.9,
@@ -87,19 +53,19 @@ export const FIGHT_SETTINGS = {
 };
 
 export const ABILITY_RULES: Record<string, AbilityRule> = {
-  taunt: { target: "dragon", range: 5, effect: { kind: "taunt", shield: 0 } },
-  guard: { target: "teammate", range: 3, effect: { kind: "guard", baseBlock: 0.6 } },
-  smash: { target: "enemy", range: 1, effect: { kind: "damage", base: 60 } },
-  "step-right-up": { target: "dragon", range: 5, effect: { kind: "taunt", shield: 25 } },
-  "bumper-car": { target: "nobody", range: 0, effect: { kind: "bumper", shield: 50, hitBack: 45 } },
-  "high-striker": { target: "enemy", range: 1, effect: { kind: "damage", base: 60 } },
-  stitch: { target: "ally", range: 3, effect: { kind: "mend", perTurn: 15, turns: 3 } },
-  transplant: { target: "ally", range: 2, effect: { kind: "heal-and-shield", base: 65 } },
-  extract: { target: "ally", range: 2, effect: { kind: "cure" } },
-  "quick-draw": { target: "enemy", range: 8, effect: { kind: "damage", base: 45 } },
-  "fan-the-hammer": { target: "enemy", range: 5, effect: { kind: "damage", base: 65 } },
-  "called-shot": { target: "dragon", range: 10, effect: { kind: "stagger" } },
-  anthem: { target: "nobody", range: 0, effect: { kind: "inspire", radius: 4 } },
-  dirge: { target: "dragon", range: 6, effect: { kind: "weaken", baseWeakening: 0.4 } },
-  "cleansing-chord": { target: "nobody", range: 0, effect: { kind: "cleanse", baseRadius: 4 } },
+  taunt: { target: "dragon", effect: { kind: "taunt", shield: 0 } },
+  guard: { target: "teammate", effect: { kind: "guard", baseBlock: 0.6 } },
+  smash: { target: "dragon", effect: { kind: "damage", base: 60 } },
+  "step-right-up": { target: "dragon", effect: { kind: "taunt", shield: 25 } },
+  "bumper-car": { target: "nobody", effect: { kind: "bumper", shield: 50, hitBack: 45 } },
+  "high-striker": { target: "dragon", effect: { kind: "damage", base: 60 } },
+  stitch: { target: "ally", effect: { kind: "mend", perTurn: 15, turns: 3 } },
+  transplant: { target: "ally", effect: { kind: "heal-and-shield", base: 65 } },
+  extract: { target: "ally", effect: { kind: "cure" } },
+  "quick-draw": { target: "dragon", effect: { kind: "damage", base: 45 } },
+  "fan-the-hammer": { target: "dragon", effect: { kind: "damage", base: 65 } },
+  "called-shot": { target: "dragon", effect: { kind: "stagger" } },
+  anthem: { target: "nobody", effect: { kind: "inspire" } },
+  dirge: { target: "dragon", effect: { kind: "weaken", baseWeakening: 0.4 } },
+  "cleansing-chord": { target: "nobody", effect: { kind: "cleanse" } },
 };

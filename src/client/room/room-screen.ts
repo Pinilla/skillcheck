@@ -120,6 +120,12 @@ export function openRoom(
         fightScreen.receive(message.fight, message.events);
         refreshHome();
         return;
+      case "defense-start":
+        fightScreen.startDefense(message);
+        return;
+      case "defense-moves":
+        fightScreen.receiveMoves(message.defenseId, message.defenderId, message.moves);
+        return;
       case "error":
         notice = message.message;
         fightScreen.stopWaiting();
@@ -208,7 +214,7 @@ export function openRoom(
           seed: fixedSeed(),
         });
       },
-      onStartFight: () => connection.send({ type: "start-fight" }),
+      onStartFight: () => connection.send({ type: "start-fight", seed: fixedSeed() }),
       onLeave: leave,
     });
   }
