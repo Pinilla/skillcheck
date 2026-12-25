@@ -15,6 +15,7 @@
         --accent: #f2c14e;
         --good: #5fb96b;
         --bad: #e5534b;
+        --shield: #7fc8f8;
       }
       html,
       body {
@@ -120,6 +121,32 @@
       .button.ability .instructions {
         font-size: 12px;
         font-style: italic;
+      }
+      .button.ability .impacts {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0 14px;
+      }
+      .button.ability .impacts .impact {
+        font-size: 13px;
+        font-weight: bold;
+      }
+      .button.ability .impacts .impact strong {
+        font-size: 24px;
+        line-height: 1.1;
+      }
+      .button.ability .impacts .impact-damage {
+        color: var(--bad);
+      }
+      .button.ability .impacts .impact-healing {
+        color: var(--good);
+      }
+      .button.ability .impacts .impact-protection {
+        color: var(--shield);
+      }
+      .button.ability .impacts .impact-support {
+        color: var(--accent);
       }
       .effects {
         border: 2px solid var(--panel-edge);

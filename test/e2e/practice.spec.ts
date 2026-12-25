@@ -44,6 +44,11 @@ test("the title screen leads to a practice menu with every ability", async ({ pa
   }
 });
 
+test("an ability's card shows its base damage", async ({ page }) => {
+  await openPracticeMenu(page);
+  await expect(abilityButton(page, "Quick draw").getByText("45 damage")).toBeVisible();
+});
+
 for (const classId of Object.keys(CLASS_NAMES)) {
   test(`every ${classId} ability starts and escape returns to the menu`, async ({ page }) => {
     test.setTimeout(60_000);
