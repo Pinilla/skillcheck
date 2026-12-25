@@ -6,6 +6,7 @@ import { NO_EFFECTS, type Effects } from "../../src/game/effects.ts";
 import type { Point } from "../../src/game/geometry.ts";
 import {
   createFanTheHammer,
+  fanTargetRadius,
   fanTheHammerLayout,
   type FanTheHammerSettings,
 } from "../../src/game/minigames/fan-the-hammer.ts";
@@ -30,7 +31,7 @@ function shootAt(game: ReturnType<typeof startFan>, position: Point, atMs: numbe
 }
 
 function whileShowing(index: number): number {
-  return START_MS + (LAYOUT.targets[index]?.appearAfterMs ?? 0) + 100;
+  return START_MS + (LAYOUT.targets[index]?.appearAfterMs ?? 0) + SETTINGS.targetLifetimeMs / 2;
 }
 
 function targetPosition(index: number): Point {
@@ -70,6 +71,23 @@ describe("fan the hammer", () => {
       shootAt(game, { x: position.x + offset, y: position.y }, whileShowing(index));
     });
     assert.equal(game.result()?.score, (SETTINGS.targets - 1 + 0.85) / SETTINGS.targets);
+  });
+
+  test("a target grows until halfway through its life, then shrinks", () => {
+    const [target] = LAYOUT.targets;
+    assert.ok(target);
+    const radiusAfter = (share: number) =>
+      fanTargetRadius(LAYOUT, target, target.appearAfterMs + SETTINGS.targetLifetimeMs * share);
+    assert.ok(radiusAfter(0) < radiusAfter(0.25) && radiusAfter(0.25) < radiusAfter(0.5));
+    assert.ok(radiusAfter(0.5) > radiusAfter(0.75) && radiusAfter(0.75) > radiusAfter(1));
+  });
+
+  test("a shot that would hit a full-size target misses one that has just appeared", () => {
+    const game = startFan();
+    const { x, y } = targetPosition(0);
+    const justAppeared = START_MS + (LAYOUT.targets[0]?.appearAfterMs ?? 0);
+    shootAt(game, { x: x + SETTINGS.targetRadius * 0.9, y }, justAppeared);
+    assert.deepEqual(texts(game), ["Miss"]);
   });
 
   test("a shot at empty space wastes a bullet and is logged as a miss", () => {

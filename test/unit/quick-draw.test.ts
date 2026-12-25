@@ -7,6 +7,7 @@ import {
   DRAW_AREA,
   createQuickDraw,
   quickDrawLayout,
+  quickDrawRadius,
   type QuickDrawSettings,
 } from "../../src/game/minigames/quick-draw.ts";
 
@@ -27,7 +28,8 @@ function texts(game: ReturnType<typeof startQuickDraw>): string[] {
 }
 
 function offTarget(radiusFraction: number) {
-  return { x: LAYOUT.target.x + SETTINGS.targetRadius * radiusFraction, y: LAYOUT.target.y };
+  const radius = quickDrawRadius(LAYOUT, SETTINGS.bestReactionMs);
+  return { x: LAYOUT.target.x + radius * radiusFraction, y: LAYOUT.target.y };
 }
 
 function startQuickDraw(effects: Effects = NO_EFFECTS) {
@@ -107,6 +109,13 @@ describe("quick draw", () => {
     const halfway = (SETTINGS.bestReactionMs + SETTINGS.worstReactionMs) / 2;
     game.input({ kind: "press", atMs: DRAW_AT_MS + halfway, position: LAYOUT.target });
     assert.equal(game.result()?.score, 0.5);
+  });
+
+  test("the target rushes up after the signal and then falls away", () => {
+    const radiusAfter = (share: number) =>
+      quickDrawRadius(LAYOUT, SETTINGS.worstReactionMs * share);
+    assert.ok(radiusAfter(0) < radiusAfter(0.5));
+    assert.ok(radiusAfter(0.5) > radiusAfter(1));
   });
 
   test("a shot outside the target misses", () => {

@@ -1,4 +1,4 @@
-import { distanceBetween, type Point } from "../geometry.ts";
+import { clampToUnit, distanceBetween, type Point } from "../geometry.ts";
 import type { Random } from "../random.ts";
 
 export type TargetArea = { left: number; right: number; top: number; bottom: number };
@@ -23,6 +23,13 @@ export const TARGET_RINGS: readonly TargetRing[] = [
   { name: "Middle ring", radiusFraction: 2 / 3, multiplier: 0.85 },
   { name: "Outer ring", radiusFraction: 1, multiplier: 0.7 },
 ];
+
+const FARTHEST_SIZE = 0.25;
+
+export function approachingRadius(nearestRadius: number, ageMs: number, lifetimeMs: number) {
+  const nearness = Math.sin(clampToUnit(ageMs / lifetimeMs) * Math.PI);
+  return nearestRadius * (FARTHEST_SIZE + (1 - FARTHEST_SIZE) * nearness);
+}
 
 export function ringHit(shot: Point, center: Point, radius: number): TargetRing | undefined {
   const distanceFraction = distanceBetween(shot, center) / radius;

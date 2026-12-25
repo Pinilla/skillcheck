@@ -12,7 +12,14 @@ import {
   type MinigameResult,
   type ScoringEvent,
 } from "./minigame.ts";
-import { WHOLE_RANGE, randomTargetPosition, ringHit, ringText, ringTone } from "./targets.ts";
+import {
+  WHOLE_RANGE,
+  approachingRadius,
+  randomTargetPosition,
+  ringHit,
+  ringText,
+  ringTone,
+} from "./targets.ts";
 
 export type FanTheHammerSettings = {
   targets: number;
@@ -66,6 +73,15 @@ export function fanTheHammerLayout(
   };
 }
 
+export function fanTargetRadius(
+  layout: FanTheHammerLayout,
+  target: FanTarget,
+  msSinceStart: number,
+): number {
+  const ageMs = msSinceStart - target.appearAfterMs;
+  return approachingRadius(layout.targetRadius, ageMs, layout.targetLifetimeMs);
+}
+
 export function createFanTheHammer(
   settings: FanTheHammerSettings,
   seed: number,
@@ -108,14 +124,18 @@ export function createFanTheHammer(
   function targetUnder(at: Point, atMs: number): number | undefined {
     const candidates = layout.targets
       .map((target, index) => ({ index, distance: distanceBetween(at, target.position) }))
-      .filter(({ index, distance }) => isShowing(index, atMs) && distance <= layout.targetRadius)
+      .filter(({ index, distance }) => isShowing(index, atMs) && distance <= radiusOf(index, atMs))
       .sort((first, second) => first.distance - second.distance);
     return candidates[0]?.index;
   }
 
+  function radiusOf(index: number, atMs: number): number {
+    return fanTargetRadius(layout, targetAt(index), atMs - startMs);
+  }
+
   function scoreHit(index: number, at: Point, atMs: number) {
     const target = targetAt(index);
-    const ring = ringHit(at, target.position, layout.targetRadius);
+    const ring = ringHit(at, target.position, radiusOf(index, atMs));
     if (ring === undefined) {
       return;
     }

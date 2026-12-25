@@ -284,7 +284,7 @@ export const ABILITIES: readonly Ability[] = [
     minigame: {
       kind: "quick-draw",
       settings: {
-        targetRadius: 36,
+        targetRadius: 44,
         minDelayMs: 1500,
         maxDelayMs: 5000,
         bestReactionMs: 450,
@@ -297,7 +297,8 @@ export const ABILITIES: readonly Ability[] = [
     name: "Fan the hammer",
     classId: "gunslinger",
     description: "Ten targets, ten bullets. Each hit counts by the ring it lands in.",
-    instructions: "Click each target before it vanishes. A miss wastes a bullet.",
+    instructions:
+      "Targets rush up, then shrink away. Click each one before it's gone. A miss wastes a bullet.",
     critThreshold: 0.85,
     describeOutcome: (percent) => `Fan the hammer hits for ${percent}% of its base damage.`,
     minigame: {
@@ -306,8 +307,8 @@ export const ABILITIES: readonly Ability[] = [
         targets: 10,
         leadInMs: 900,
         spawnIntervalMs: 600,
-        targetLifetimeMs: 1100,
-        targetRadius: 34,
+        targetLifetimeMs: 1500,
+        targetRadius: 48,
       },
     },
   },
@@ -317,13 +318,14 @@ export const ABILITIES: readonly Ability[] = [
     classId: "gunslinger",
     description:
       "One bullet at a moving weak spot. A hit staggers the dragon, so it skips its second attack.",
-    instructions: "Track the weak spot and click it. Faster and closer to center scores more.",
+    instructions:
+      "Track the weak spot and click it. It grows and shrinks. Faster and closer to center scores more.",
     critThreshold: 0.85,
     describeOutcome: (percent) => `Called shot staggers with ${percent}% of its base force.`,
     minigame: {
       kind: "called-shot",
       settings: {
-        weakSpotRadius: 18,
+        weakSpotRadius: 22,
         fastHitMs: 1200,
         windowMs: 6000,
         swingX: 220,

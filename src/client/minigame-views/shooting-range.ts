@@ -22,12 +22,6 @@ export function drawRangeDarkness(): Graphics {
   });
 }
 
-export function drawTarget(center: Point, radius: number): Graphics {
-  const target = new Graphics();
-  traceTarget(target, center, radius);
-  return target;
-}
-
 export function traceTarget(graphics: Graphics, center: Point, radius: number): Graphics {
   const outermostFirst = [...TARGET_RINGS].reverse();
   outermostFirst.forEach((ring, index) => {

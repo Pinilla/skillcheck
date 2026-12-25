@@ -14,7 +14,7 @@ import {
   type ScoringEvent,
 } from "./minigame.ts";
 import { aimPoint } from "../arena.ts";
-import { ringHit, ringText, ringTone, type TargetRing } from "./targets.ts";
+import { approachingRadius, ringHit, ringText, ringTone, type TargetRing } from "./targets.ts";
 
 export type CalledShotSettings = {
   weakSpotRadius: number;
@@ -49,6 +49,7 @@ export type CalledShotState = {
 };
 
 const MINIMUM_HIT_SCORE = 0.5;
+const APPROACH_MS = 2000;
 
 export function calledShotLayout(settings: CalledShotSettings, seed: number): CalledShotLayout {
   const random = createRandom(seed);
@@ -77,6 +78,10 @@ export function weakSpotAt(layout: CalledShotLayout, msSinceStart: number): Poin
       layout.center.y +
       layout.swingY * Math.sin(Math.PI * 2 * layout.frequencyY * seconds + layout.phaseY),
   };
+}
+
+export function weakSpotRadiusAt(layout: CalledShotLayout, msSinceStart: number): number {
+  return approachingRadius(layout.weakSpotRadius, msSinceStart % APPROACH_MS, APPROACH_MS);
 }
 
 export function createCalledShot(
@@ -112,7 +117,7 @@ export function createCalledShot(
       result = tooSlow(atMs);
       return;
     }
-    const ring = ringHit(at, weakSpotAt(layout, takenMs), layout.weakSpotRadius);
+    const ring = ringHit(at, weakSpotAt(layout, takenMs), weakSpotRadiusAt(layout, takenMs));
     if (ring === undefined) {
       scoring.add(atMs, "Missed!", "loss", at);
       result = failure("Missed the weak spot.");

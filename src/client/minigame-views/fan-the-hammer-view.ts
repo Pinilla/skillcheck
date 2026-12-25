@@ -1,9 +1,10 @@
 import { Container, Graphics } from "pixi.js";
 import type { Effects } from "../../game/effects.ts";
-import type {
-  FanTheHammerLayout,
-  FanTheHammerState,
-  FanTarget,
+import {
+  fanTargetRadius,
+  type FanTheHammerLayout,
+  type FanTheHammerState,
+  type FanTarget,
 } from "../../game/minigames/fan-the-hammer.ts";
 import { createHud } from "./hud.ts";
 import {
@@ -59,7 +60,7 @@ function drawVisibleTargets(
   targets.clear();
   layout.targets.forEach((target, index) => {
     if (state.statuses[index] === "showing" && isVisible(target, state, blind)) {
-      traceTarget(targets, target.position, layout.targetRadius);
+      traceTarget(targets, target.position, fanTargetRadius(layout, target, state.msSinceStart));
     }
   });
 }
