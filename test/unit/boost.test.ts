@@ -34,6 +34,12 @@ describe("anthem boost", () => {
     assert.ok(Number(settingsOf("guard", 1).travelMs) > Number(settingsOf("guard", 0).travelMs));
   });
 
+  test("an inspired carnie gets moles that stay up longer", () => {
+    assert.ok(
+      Number(settingsOf("step-right-up", 1).upMs) > Number(settingsOf("step-right-up", 0).upMs),
+    );
+  });
+
   test("a boost of zero leaves every minigame as it was", () => {
     for (const ability of [...ABILITIES, REVIVE]) {
       assert.deepEqual(boostedMinigame(ability.minigame, 0), ability.minigame);

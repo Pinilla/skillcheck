@@ -7,8 +7,9 @@ import type { RhythmSettings } from "./minigames/rhythm.ts";
 import type { TypingBurstSettings } from "./minigames/typing-burst.ts";
 import type { TypingDefenseSettings } from "./minigames/typing-defense.ts";
 import type { TypingLineSettings } from "./minigames/typing-line.ts";
+import type { WhackSettings } from "./minigames/whack.ts";
 
-export type ClassId = "troll" | "surgeon" | "gunslinger" | "bard";
+export type ClassId = "troll" | "carnie" | "surgeon" | "gunslinger" | "bard";
 
 export type AbilityMinigame =
   | { kind: "operation"; settings: OperationSettings }
@@ -18,6 +19,7 @@ export type AbilityMinigame =
   | { kind: "typing-line"; settings: TypingLineSettings }
   | { kind: "typing-defense"; settings: TypingDefenseSettings }
   | { kind: "typing-burst"; settings: TypingBurstSettings }
+  | { kind: "whack"; settings: WhackSettings }
   | { kind: "rhythm"; settings: RhythmSettings }
   | { kind: "heartbeat"; settings: HeartbeatSettings };
 
@@ -35,6 +37,7 @@ export type Ability = Action & { classId: ClassId };
 
 export const CLASS_NAMES: Record<ClassId, string> = {
   troll: "Troll",
+  carnie: "Carnie",
   surgeon: "Surgeon",
   gunslinger: "Gunslinger",
   bard: "Bard",
@@ -97,6 +100,76 @@ export const ABILITIES: readonly Ability[] = [
         durationMs: 5000,
         targetCharactersPerSecond: 9,
         typoPenalty: 0.05,
+      },
+    },
+  },
+  {
+    id: "step-right-up",
+    name: "Step right up",
+    classId: "carnie",
+    description:
+      "Heckle the dragon so it attacks you, behind a small shield. A crit holds it for an extra round.",
+    instructions:
+      "Whack the moles with the numpad or QWE, ASD, ZXC. Helmets take two hits. Leave the bombs and bunnies alone.",
+    critThreshold: 0.9,
+    describeOutcome: (percent) => `Step right up shields you with ${percent}% of its base amount.`,
+    minigame: {
+      kind: "whack",
+      settings: {
+        moles: 9,
+        helmets: 3,
+        bombs: 2,
+        bunnies: 1,
+        leadInMs: 1200,
+        popEveryMs: 400,
+        upMs: 1000,
+        quickMs: 600,
+      },
+    },
+  },
+  {
+    id: "bumper-car",
+    name: "Bumper car",
+    classId: "carnie",
+    description:
+      "A big shield until the dragon's turn ends. Each bite or tail whip that lands on you hits the dragon back.",
+    instructions:
+      "Nearly half the moles wear helmets, and a helmet takes two hits. Skip the decoys.",
+    critThreshold: 0.9,
+    describeOutcome: (percent) => `Bumper car shields and hits back at ${percent}% of its base.`,
+    minigame: {
+      kind: "whack",
+      settings: {
+        moles: 6,
+        helmets: 5,
+        bombs: 2,
+        bunnies: 1,
+        leadInMs: 1200,
+        popEveryMs: 480,
+        upMs: 1150,
+        quickMs: 650,
+      },
+    },
+  },
+  {
+    id: "high-striker",
+    name: "High striker",
+    classId: "carnie",
+    description: "Swing the mallet at an enemy next to you. A fast rush of moles sets the damage.",
+    instructions: "No helmets, just speed. Watch for the bombs.",
+    critThreshold: 0.85,
+    describeOutcome: (percent) => `High striker hits for ${percent}% of its base damage.`,
+    minigame: {
+      kind: "whack",
+      settings: {
+        moles: 14,
+        helmets: 0,
+        bombs: 3,
+        bunnies: 0,
+        leadInMs: 1200,
+        popEveryMs: 310,
+        upMs: 850,
+        quickMs: 520,
       },
     },
   },

@@ -52,6 +52,7 @@ const DOWNED_ALPHA = 0.6;
 
 const CLASS_COLORS: Record<ClassId, number> = {
   troll: PALETTE.troll,
+  carnie: PALETTE.carnie,
   surgeon: PALETTE.surgeon,
   gunslinger: PALETTE.gunslinger,
   bard: PALETTE.bard,

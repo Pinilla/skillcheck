@@ -48,6 +48,7 @@ export const PALETTE = {
   activeRing: 0xf2c14e,
   downed: 0x6b6475,
   troll: 0x7aaa48,
+  carnie: 0xd84f7a,
   surgeon: 0x2f9fd0,
   gunslinger: 0xc98040,
   bard: 0xa06fd0,
@@ -60,4 +61,10 @@ export const PALETTE = {
   mendCross: 0x5fb96b,
   debrisMark: 0xc9b38f,
   imp: 0xd6453d,
+  moleHole: 0x1a0f12,
+  moleHoleEdge: 0x5b3a22,
+  boothWood: 0x7a5230,
+  boothEdge: 0x4a2f1b,
+  awningRed: 0xc8433f,
+  awningWhite: 0xf4e3c1,
 } as const;

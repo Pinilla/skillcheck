@@ -1,19 +1,29 @@
 import { Assets, Sprite, Texture } from "pixi.js";
 import bardUrl from "./sprites/bard.png";
+import bombUrl from "./sprites/bomb.png";
+import bunnyUrl from "./sprites/bunny.png";
+import carnieUrl from "./sprites/carnie.png";
 import dragonUrl from "./sprites/dragon.png";
 import floorUrl from "./sprites/floor.png";
 import gunslingerUrl from "./sprites/gunslinger.png";
+import helmetMoleUrl from "./sprites/helmet-mole.png";
 import impUrl from "./sprites/imp.png";
+import moleUrl from "./sprites/mole.png";
 import rubbleUrl from "./sprites/rubble.png";
 import surgeonUrl from "./sprites/surgeon.png";
 import trollUrl from "./sprites/troll.png";
 
 const SPRITE_URLS = {
   bard: bardUrl,
+  bomb: bombUrl,
+  bunny: bunnyUrl,
+  carnie: carnieUrl,
   dragon: dragonUrl,
   floor: floorUrl,
   gunslinger: gunslingerUrl,
+  "helmet-mole": helmetMoleUrl,
   imp: impUrl,
+  mole: moleUrl,
   rubble: rubbleUrl,
   surgeon: surgeonUrl,
   troll: trollUrl,

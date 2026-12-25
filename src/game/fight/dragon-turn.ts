@@ -12,6 +12,7 @@ import {
   step,
   tailZone,
 } from "./board.ts";
+import { hitBackAtDragon } from "./dragon-health.ts";
 import { breatheFire, dropDebris, markDebris, primeFlame } from "./hazards.ts";
 import { impsAct, summonImps } from "./imps.ts";
 import { isRoomForDragon, isStandable } from "./occupancy.ts";
@@ -83,10 +84,14 @@ function whipTail(draft: FightState, note: Note) {
     zone.some((tile) => sameTile(tile, fighter.tile)),
   );
   for (const fighter of struck) {
+    if (draft.outcome !== undefined) {
+      return;
+    }
     knockBack(draft, fighter);
     hurtFighter(draft, fighter, { base: DRAGON.tailWhip, source: "tail" }, note, (amount) => {
       return `Tail whip! ${fighter.name} takes ${amount} and is knocked back.`;
     });
+    hitBackAtDragon(draft, fighter, note);
   }
 }
 
@@ -169,6 +174,7 @@ function bite(draft: FightState, target: Fighter, note: Note) {
   hurtFighter(draft, target, { base: DRAGON.bite, source: "bite" }, note, (amount) => {
     return `The dragon bites ${target.name} for ${amount}.`;
   });
+  hitBackAtDragon(draft, target, note);
 }
 
 function wearDebuffs(draft: FightState) {

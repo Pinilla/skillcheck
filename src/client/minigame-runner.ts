@@ -28,11 +28,12 @@ export function runMinigame(
 
   function onKeyDown(event: KeyboardEvent) {
     const modified = event.ctrlKey || event.metaKey || event.altKey;
-    if (event.repeat || modified || !isMinigameKey(event.key)) {
+    const key = playedKey(event);
+    if (event.repeat || modified || !isMinigameKey(key)) {
       return;
     }
     event.preventDefault();
-    session.input({ kind: "key", atMs: event.timeStamp, key: event.key });
+    session.input({ kind: "key", atMs: event.timeStamp, key });
   }
 
   function onPointerMove(event: PointerEvent) {
@@ -78,6 +79,11 @@ export function runMinigame(
   document.addEventListener("keydown", onKeyDown);
   app.ticker.add(onTick);
   return { stop };
+}
+
+function playedKey(event: KeyboardEvent): string {
+  const numpadDigit = /^Numpad(\d)$/.exec(event.code)?.[1];
+  return numpadDigit ?? event.key;
 }
 
 function isMinigameKey(key: string): boolean {

@@ -65,7 +65,7 @@ The owner finds melee movement clumsy in tactics games. Melee has to walk up nex
 
 ### Classes and their minigames
 
-The first version has four classes, one per player: troll, surgeon, gunslinger and bard. A melee damage class may come later, once playtests show whether charge-and-strike abilities fix clumsy melee movement.
+There are five classes, and each player picks a different one: troll, carnie, surgeon, gunslinger and bard. The owner asked for more tanks, and the carnie is the first. A melee damage class may come later, once playtests show whether charge-and-strike abilities fix clumsy melee movement.
 
 Each class has its own kind of minigame. The minigame should feel like doing the thing the class does, so a surgeon operates and a gunslinger shoots.
 
@@ -73,6 +73,7 @@ Each ability changes the settings of its class's minigame. A bigger heal might m
 
 - Troll. The tank, and a troll in both senses. Its main job is holding the boss's attention by insulting it. The taunt minigame shows an insult, such as "Your mother was a lizard and your father smelled of lava", and the player types it fast and without mistakes. The score sets how long the taunt holds or how many boss attacks it pulls onto the troll. Confused could scramble the letters and blind could fade them out.
   - Guard. The troll picks a teammate. Words move across the screen toward that teammate, and the player types each word to destroy it before it arrives. Every word that gets through lets damage through to the teammate during the next enemy phase. This keeps the troll to one kind of minigame, which is typing.
+- Carnie. The second tank, a carnival worker with a giant mallet. The troll protects others, and the carnie wants to be hit: it shields itself and hits back. Its minigame is whack-a-mole on a 3 by 3 grid played on the numpad, in the style of Tontie. Moles take one hit, moles in helmets take two, and bombs and bunnies must be left alone.
 - Surgeon. A game like the board game Operation. The player guides the mouse along a narrow path, sometimes carrying an object, and touching the walls is a failure.
 - Gunslinger. An aim-trainer game. Targets appear and the player clicks them with the mouse.
 - Bard. A rhythm game in the style of StepMania. Notes scroll toward a line and the player hits keys in time.
@@ -94,6 +95,10 @@ Every player can also move and revive.
   - Taunt: type an insult. The score sets how long the dragon stays on the troll, with a crit holding it an extra enemy phase.
   - Guard: type the words flying at a chosen ally before they arrive.
   - Smash: type a short burst of battle words as fast as possible. Typing speed sets the damage.
+- Carnie
+  - Step right up: heckle the dragon so it attacks the carnie, behind a small shield. A crit holds it an extra enemy phase.
+  - Bumper car: a big shield, and each bite or tail whip that lands on the carnie hits the dragon back.
+  - High striker: a fast rush of moles that sets the damage of a mallet swing.
 - Surgeon
   - Stitch: a small heal on a wide path that forgives a few wall touches.
   - Transplant: a big heal on a narrow path that fails on the first touch.
@@ -153,6 +158,9 @@ These replace the matching rules above.
 
 - The bard's songs work like DDR. Arrows rise from the bottom into four outlines at the top, in the order left, down, up, right, and the player uses the arrow keys. D, F, J and K no longer work. Confused shuffles which arrow each lane holds, and both the outline and the rising arrows show the key to press.
 - The dragon scales with the party. It has 275 health for each fighter who starts the fight: 550 for two, 825 for three and 1100 for four. It summons one imp for every two fighters, rounded up. Its damage per hit doesn't change.
+- The carnie has 140 health and the class colour pink. Step right up has range 5 and a shield of 25. Bumper car has a shield of 50 and hits back for 45, until the dragon's turn ends. High striker has range 1 and does 60 damage, to the dragon or an imp. All of them scale with the outcome's power.
+- When both tanks taunt, the last taunt wins.
+- Whack-a-mole works on the numpad with num lock on or off, on the number row, and on QWE, ASD and ZXC. A quick hit is worth full marks and a slow one 60%. A bomb costs 15 points, a bunny 10 and an empty hole 3. Confused turns the grid upside down, with the right keys still shown under each hole. Blind hides each mole 0.35 seconds after it pops up. An inspired carnie's moles stay up longer.
 
 ### Status effects that distort minigames
 

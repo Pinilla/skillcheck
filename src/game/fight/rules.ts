@@ -8,7 +8,8 @@ export type AbilityEffect =
   | { kind: "damage"; base: number }
   | { kind: "mend"; perTurn: number; turns: number }
   | { kind: "heal-and-shield"; base: number }
-  | { kind: "taunt" }
+  | { kind: "taunt"; shield: number }
+  | { kind: "bumper"; shield: number; hitBack: number }
   | { kind: "guard"; baseBlock: number }
   | { kind: "inspire"; radius: number }
   | { kind: "weaken"; baseWeakening: number }
@@ -26,10 +27,13 @@ export const FIGHT_SETTINGS = {
   actionPoints: 4,
   abilityCost: 2,
   critRefund: 1,
-  maxHealth: { troll: 160, surgeon: 100, gunslinger: 100, bard: 100 } satisfies Record<
-    ClassId,
-    number
-  >,
+  maxHealth: {
+    troll: 160,
+    carnie: 140,
+    surgeon: 100,
+    gunslinger: 100,
+    bard: 100,
+  } satisfies Record<ClassId, number>,
   startTiles: [
     { x: 3, y: 10 },
     { x: 5, y: 10 },
@@ -83,9 +87,12 @@ export const FIGHT_SETTINGS = {
 };
 
 export const ABILITY_RULES: Record<string, AbilityRule> = {
-  taunt: { target: "dragon", range: 5, effect: { kind: "taunt" } },
+  taunt: { target: "dragon", range: 5, effect: { kind: "taunt", shield: 0 } },
   guard: { target: "teammate", range: 3, effect: { kind: "guard", baseBlock: 0.6 } },
   smash: { target: "enemy", range: 1, effect: { kind: "damage", base: 60 } },
+  "step-right-up": { target: "dragon", range: 5, effect: { kind: "taunt", shield: 25 } },
+  "bumper-car": { target: "nobody", range: 0, effect: { kind: "bumper", shield: 50, hitBack: 45 } },
+  "high-striker": { target: "enemy", range: 1, effect: { kind: "damage", base: 60 } },
   stitch: { target: "ally", range: 3, effect: { kind: "mend", perTurn: 15, turns: 3 } },
   transplant: { target: "ally", range: 2, effect: { kind: "heal-and-shield", base: 65 } },
   extract: { target: "ally", range: 2, effect: { kind: "cure" } },

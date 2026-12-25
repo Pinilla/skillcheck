@@ -1,6 +1,7 @@
 import { ALL_EFFECTS } from "../effects.ts";
 import type { Outcome } from "../outcome.ts";
 import { tileDistance } from "./board.ts";
+import { damageDragon } from "./dragon-health.ts";
 import { damageImp } from "./imps.ts";
 import { FIGHT_SETTINGS, type AbilityRule } from "./rules.ts";
 import {
@@ -41,7 +42,14 @@ export function applyEffect(context: EffectContext) {
       healAndShield(context, ally, Math.round(effect.base * outcome.power));
       return;
     case "taunt":
-      taunt(context);
+      taunt(context, Math.round(effect.shield * outcome.power));
+      return;
+    case "bumper":
+      bumper(
+        context,
+        Math.round(effect.shield * outcome.power),
+        Math.round(effect.hitBack * outcome.power),
+      );
       return;
     case "guard":
       guard(context, ally, Math.min(FIGHT_SETTINGS.maxBlock, effect.baseBlock * outcome.power));
@@ -95,36 +103,7 @@ function damageEnemy(context: EffectContext, amount: number) {
     }
     return;
   }
-  creditDamageDealt(draft, user.id, "dragon", Math.min(amount, draft.dragon.health));
-  damageDragon(draft, note, label, amount);
-}
-
-function damageDragon(draft: FightState, note: Note, label: string, amount: number) {
-  const dragon = draft.dragon;
-  dragon.health = Math.max(0, dragon.health - amount);
-  note(`${label} for ${amount} damage.`, {
-    tone: "gain",
-    tile: dragonCenter(dragon),
-    popup: `-${amount}`,
-  });
-  if (dragon.health === 0) {
-    draft.outcome = "won";
-    draft.activeId = undefined;
-    note("The dragon falls. Victory!", { tone: "gain", tile: dragonCenter(dragon) });
-    return;
-  }
-  if (
-    !dragon.enraged &&
-    dragon.health <= dragon.maxHealth * FIGHT_SETTINGS.dragon.phaseTwoAtFraction
-  ) {
-    dragon.enraged = true;
-    draft.enragedAtRound = draft.round;
-    note("The dragon roars and the ceiling starts to crack. Phase two!", {
-      tone: "loss",
-      tile: dragonCenter(dragon),
-      popup: "ENRAGED",
-    });
-  }
+  damageDragon(draft, user, amount, note, `${label} for ${amount} damage.`);
 }
 
 function mend(
@@ -161,8 +140,7 @@ function healAndShield(
     });
     return;
   }
-  target.shield = Math.max(target.shield, extra);
-  target.shieldFrom = user.id;
+  raiseShield(target, extra, user.id);
   statsOf(draft, user.id).shielding += extra;
   note(
     `${label} heals ${target.name} for ${healed}, and the rest becomes a ${extra} point shield until the dragon's turn ends.`,
@@ -170,15 +148,37 @@ function healAndShield(
   );
 }
 
-function taunt({ draft, note, user, outcome, label }: EffectContext) {
+function raiseShield(target: Fighter, amount: number, fromId: string) {
+  if (amount > target.shield) {
+    target.shield = amount;
+    target.shieldFrom = fromId;
+  }
+}
+
+function taunt({ draft, note, user, outcome, label }: EffectContext, shield: number) {
   const crit = outcome.tier === "crit";
+  for (const fighter of draft.fighters) {
+    fighter.taunting = 0;
+  }
   user.taunting = crit ? 2 : 1;
+  raiseShield(user, shield, user.id);
   statsOf(draft, user.id).taunts += 1;
-  note(`${label}. The dragon will go for ${user.name}${crit ? " for two rounds" : ""}.`, {
+  const rounds = crit ? " for two rounds" : "";
+  const shielded = shield > 0 ? `, who has a ${shield} point shield` : "";
+  note(`${label}. The dragon will go for ${user.name}${rounds}${shielded}.`, {
     tone: "gain",
     tile: dragonCenter(draft.dragon),
     popup: "Taunted!",
   });
+}
+
+function bumper({ note, user, label }: EffectContext, shield: number, hitBack: number) {
+  raiseShield(user, shield, user.id);
+  user.hitBack = hitBack;
+  note(
+    `${label}. ${user.name} has a ${shield} point shield and hits back for ${hitBack} until the dragon's turn ends.`,
+    { tone: "gain", tile: user.tile, popup: `Shield ${shield}` },
+  );
 }
 
 function guard({ note, label, user }: EffectContext, target: Fighter | undefined, block: number) {

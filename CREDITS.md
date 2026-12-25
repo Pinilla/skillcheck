@@ -2,7 +2,7 @@
 
 ## Art
 
-Every sprite in `src/client/sprites/` was generated for Skill Check on the owner's desktop GPU, then cleaned up and scaled by the scripts in `art/`. `art/prompts.json` holds the prompts, and each source image's seed is in its name in `art/build-sprites.py`.
+Every sprite in `src/client/sprites/` was generated for Skill Check on the owner's desktop GPU, then cleaned up and scaled by the scripts in `art/`, except the bomb and the mole's helmet, which `art/build-sprites.py` draws itself. `art/prompts.json` holds the prompts, and each source image's seed is in its name in `art/build-sprites.py`.
 
 | Model | Author | License |
 |---|---|---|

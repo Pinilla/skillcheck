@@ -30,6 +30,7 @@ import {
 } from "../../src/game/fight/state.ts";
 
 const TROLL: FightMember = { id: "t", name: "Tom", classId: "troll" };
+const CARNIE: FightMember = { id: "c", name: "Cal", classId: "carnie" };
 const SURGEON: FightMember = { id: "s", name: "Sue", classId: "surgeon" };
 const GUNSLINGER: FightMember = { id: "g", name: "Gus", classId: "gunslinger" };
 const BARD: FightMember = { id: "b", name: "Bea", classId: "bard" };
@@ -253,6 +254,19 @@ describe("the dragon's turn", () => {
     assert.equal(fighter(after, "g").health, 100);
   });
 
+  test("the last taunt wins when both tanks taunt", () => {
+    const fight = placed(startFight([TROLL, CARNIE]), { t: { x: 7, y: 5 }, c: { x: 3, y: 5 } });
+    const byTroll = resolveAbility(fight, "t", "taunt", undefined, SOLID).state;
+    const carniesTurn = updated(endTurn(byTroll, "t")).state;
+    const byBoth = resolveAbility(carniesTurn, "c", "step-right-up", undefined, SOLID).state;
+    const after = endEveryTurn(byBoth).state;
+    assert.equal(fighter(after, "t").health, FIGHT_SETTINGS.maxHealth.troll);
+    assert.equal(
+      fighter(after, "c").health,
+      FIGHT_SETTINGS.maxHealth.carnie - (FIGHT_SETTINGS.dragon.bite - 20),
+    );
+  });
+
   test("a guarded ally takes less from the bite", () => {
     const fight = placed(startFight([TROLL, GUNSLINGER]), {
       t: { x: 3, y: 6 },
@@ -363,6 +377,45 @@ function primedFlame(state: FightState): FightState {
   assert.ok(primed.dragon.flame.length > 0);
   return primed;
 }
+
+describe("the bumper car", () => {
+  const HIT_BACK = Math.round(45 * 0.8);
+  const inFrontOfDragon = { c: { x: 5, y: 5 } };
+
+  function inBumperCar(state: FightState): FightState {
+    return resolveAbility(state, "c", "bumper-car", undefined, SOLID).state;
+  }
+
+  test("soaks up the bite and hits the dragon back", () => {
+    const fight = placed(startFight([CARNIE]), inFrontOfDragon);
+    const after = dragonTurn(inBumperCar(fight)).state;
+    assert.equal(fighter(after, "c").health, FIGHT_SETTINGS.maxHealth.carnie);
+    assert.equal(after.dragon.health, fight.dragon.maxHealth - HIT_BACK);
+    assert.equal(after.stats.c?.damageToDragon, HIT_BACK);
+    assert.equal(after.stats.c?.damagePrevented, FIGHT_SETTINGS.dragon.bite);
+  });
+
+  test("hits back after a tail whip too", () => {
+    const fight = placed(startFight([CARNIE]), { c: { x: 5, y: 0 } });
+    const after = dragonTurn(inBumperCar(fight));
+    const hits = after.events.filter((event) => event.text.includes("hits back"));
+    assert.equal(hits[0]?.after.dragon.health, fight.dragon.maxHealth - HIT_BACK);
+  });
+
+  test("wears off when the dragon's turn ends", () => {
+    const fight = placed(startFight([CARNIE]), inFrontOfDragon);
+    const after = dragonTurn(inBumperCar(fight)).state;
+    assert.equal(fighter(after, "c").shield, 0);
+    assert.equal(fighter(after, "c").hitBack, 0);
+  });
+
+  test("wins the fight when it hits back for the last of the dragon's health", () => {
+    const fight = withChanges(placed(startFight([CARNIE]), inFrontOfDragon), (draft) => {
+      draft.dragon.health = 5;
+    });
+    assert.equal(dragonTurn(inBumperCar(fight)).state.outcome, "won");
+  });
+});
 
 describe("flame breath", () => {
   test("on its second turn the dragon marks a cone of fire for next turn", () => {
