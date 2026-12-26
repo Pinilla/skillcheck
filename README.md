@@ -60,7 +60,7 @@ npm run test:e2e
 |---|---|
 | `src/game` | Game rules with no drawing: abilities, scoring, and each minigame as a state machine fed timestamped mouse input. Minigames are built from a seed, so the same seed and input give the same result anywhere. `defenses` holds the dragon's attacks, and `fight` the turns and damage |
 | `src/server` | The Node server. It serves the client and answers `/healthz` |
-| `src/client` | The browser game, drawn with PixiJS. Menus and result panels are HTML over the canvas |
+| `src/client` | The browser game, drawn with code on a 2D canvas. Menus and result panels are HTML over the canvas |
 | `scripts/build.ts` | Bundles the client. Bundles get a content hash in their name and are cached for a year, and `index.html` is always revalidated |
 | `deploy` | Example systemd unit, nginx block and deploy script for a Linux server |
 

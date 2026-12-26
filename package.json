@@ -19,7 +19,6 @@
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
-    "pixi.js": "^8.23.0",
     "ws": "8.23.0"
   },
   "devDependencies": {

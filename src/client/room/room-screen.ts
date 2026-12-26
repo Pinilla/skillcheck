@@ -1,4 +1,3 @@
-import type { Application } from "pixi.js";
 import { actionById, type Action, type ClassId } from "../../game/abilities.ts";
 import type { Effect } from "../../game/effects.ts";
 import { failure, type MinigameResult } from "../../game/minigames/minigame.ts";
@@ -12,6 +11,7 @@ import { renderResultPanel } from "../practice/result-panel.ts";
 import { recordSteps } from "../recording-session.ts";
 import { createFightScreen } from "../fight/fight-screen.ts";
 import { watchClock, watchMinigame, type WatchedMinigame } from "../watch-runner.ts";
+import type { Screen } from "../screen.ts";
 import { openConnection } from "./connection.ts";
 import {
   renderJoinForm,
@@ -51,7 +51,7 @@ type Stage =
 const LOST_CONNECTION = "Lost the connection. Reconnecting...";
 
 export function openRoom(
-  app: Application,
+  screen: Screen,
   ui: HTMLElement,
   code: string | undefined,
   onExit: () => void,
@@ -64,7 +64,7 @@ export function openRoom(
   let stage: Stage = { kind: "home" };
   let pendingTurn: Turn | undefined;
   const effects = new Set<Effect>();
-  const fightScreen = createFightScreen(app, ui, {
+  const fightScreen = createFightScreen(screen, ui, {
     myId: () => myId,
     send: (message) => connection.send(message),
     onBackToRoom: () => {
@@ -272,7 +272,7 @@ export function openRoom(
       (steps) => connection.send({ type: "steps", turnId: turn.turnId, steps }),
     );
     connection.send({ type: "begin", turnId: turn.turnId, startMs });
-    const running = runMinigame(app, session, (result) =>
+    const running = runMinigame(screen, session, (result) =>
       finishMyTurn(turn, action, session, result),
     );
     stage = { kind: "playing", turn, action, session, running };
@@ -310,7 +310,7 @@ export function openRoom(
     const watching = stage;
     const clock = watchClock(startMs, []);
     const session = createMinigameSession(watching.action, watching.turn.play, clock);
-    watching.watched = watchMinigame(app, session, clock, (result) => {
+    watching.watched = watchMinigame(screen, session, clock, (result) => {
       afterTurn(watching.turn, watching.action, result, watching.final);
     });
   }

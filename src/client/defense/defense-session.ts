@@ -1,5 +1,3 @@
-import { Container, Graphics, type Application, type Ticker } from "pixi.js";
-import { ARENA } from "../../game/arena.ts";
 import { ATTACKS, isPerfect, startDefense } from "../../game/defenses/attacks.ts";
 import {
   DEFENSE_INTRO_MS,
@@ -11,10 +9,11 @@ import {
   type Verdict,
 } from "../../game/defenses/defense.ts";
 import type { ScoringEvent, ScoringTone } from "../../game/minigames/minigame.ts";
-import { mountArena } from "../arena-mount.ts";
-import { createFloatingText } from "../minigame-views/floating-text.ts";
-import { createSceneIntro } from "../minigame-views/get-ready.ts";
-import { createHud } from "../minigame-views/hud.ts";
+import { showInArena } from "../arena-screen.ts";
+import type { Canvas } from "../art/brush.ts";
+import { drawHud } from "../art/hud.ts";
+import { createPopups } from "../art/popups.ts";
+import type { Screen } from "../screen.ts";
 import { playSound, type SoundName } from "../sound/effects.ts";
 import { createBiteScene } from "./bite-scene.ts";
 import { createDefenseControls, type DefenseControls } from "./defense-controls.ts";
@@ -23,9 +22,10 @@ import { createImpsScene } from "./imps-scene.ts";
 import { createRocksScene } from "./rocks-scene.ts";
 import type { Cast, DefenseScene } from "./scene-parts.ts";
 import { createTailScene } from "./tail-scene.ts";
+import { createTitleCard } from "./title-card.ts";
 
 export type DefenseSessionOptions = {
-  app: Application;
+  screen: Screen;
   setup: DefenseSetup;
   cast: Cast;
   startedAtMs: number;
@@ -61,26 +61,20 @@ const SOUNDS: Record<AttackKind, VerdictSounds> = {
 };
 
 export function startDefenseSession(options: DefenseSessionOptions): DefenseSession {
-  const { app, setup, cast } = options;
+  const { screen, setup, cast } = options;
   const { myId } = cast;
   const startedAtMs = options.startedAtMs + DEFENSE_INTRO_MS;
   const attack = ATTACKS[setup.attack];
   const running = startDefense(setup);
   const moves: Record<string, DefenseMove[]> = copyMoves(options.moves);
   const scene = createScene(setup, cast);
-  const hud = createHud();
-  const floatingText = createFloatingText();
-  const intro = createSceneIntro({
-    title: attack.title,
-    text: attack.instructions,
-    introMs: DEFENSE_INTRO_MS,
-    startWord: "GO!",
-    onCount: () => scene.hop(performance.now()),
-  });
+  const popups = createPopups();
+  const titleCard = createTitleCard(attack, () => scene.hop(performance.now()));
   const defending = myId !== undefined && setup.defenderIds.includes(myId);
   const controls = defending ? controlsFor(myId) : undefined;
+  const hint = defending ? attack.title : watchingText(setup, cast);
   const announced = new Set<string>();
-  const popups: ScoringEvent[] = [];
+  const scored: ScoringEvent[] = [];
   let unsent: DefenseMove[] = [];
   let sentAtMs = 0;
   let ended = false;
@@ -89,7 +83,7 @@ export function startDefenseSession(options: DefenseSessionOptions): DefenseSess
 
   function controlsFor(playerId: string): DefenseControls {
     return createDefenseControls({
-      app,
+      screen,
       setup,
       myId: playerId,
       startedAtMs,
@@ -126,13 +120,13 @@ export function startDefenseSession(options: DefenseSessionOptions): DefenseSess
     }
     announced.add(key);
     scene.react(verdict, clockMs);
-    popups.push({
+    scored.push({
       atMs: clockMs,
       text: verdict.text,
       tone: TONES[verdict.tone],
       at: scene.placeOf(verdict),
     });
-    floatingText.showNewEvents(popups, clockMs);
+    popups.showNew(scored, clockMs);
     const sound = SOUNDS[setup.attack][verdict.tone];
     if (sound !== undefined) {
       playSound(sound);
@@ -157,33 +151,29 @@ export function startDefenseSession(options: DefenseSessionOptions): DefenseSess
 
   function applaudIfPerfect(clockMs: number) {
     if (isPerfect(running.judge(moves, Infinity))) {
-      floatingText.announce("PERFECT!", clockMs);
+      popups.announce("PERFECT!", clockMs);
       scene.hop(clockMs);
       playSound("cheer");
     }
   }
 
-  function onTick(_ticker: Ticker) {
-    const clockMs = performance.now();
+  function playFrame(ctx: Canvas, clockMs: number) {
     const nowMs = clockMs - startedAtMs;
     controls?.sample(nowMs);
     const shownMs = Math.max(0, defending ? nowMs : nowMs - WATCH_DELAY_MS);
     const verdicts = running.judge(moves, shownMs).filter((verdict) => isCertain(verdict, shownMs));
-    scene.render({ nowMs: shownMs, clockMs, moves, verdicts });
+    scene.draw(ctx, { nowMs: shownMs, clockMs, moves, verdicts });
     verdicts.forEach((verdict) => announce(verdict, clockMs));
-    hud.showTimeLeft(1 - shownMs / running.durationMs);
-    floatingText.animate(clockMs);
-    intro.render(clockMs - options.startedAtMs);
+    drawHud(ctx, { timeLeft: 1 - shownMs / running.durationMs, hint: nowMs < 0 ? "" : hint });
+    popups.draw(ctx, clockMs);
+    titleCard.draw(ctx, clockMs - options.startedAtMs);
     if (nowMs - sentAtMs >= SEND_EVERY_MS) {
       sendUnsent(nowMs);
     }
     wrapUp(nowMs, clockMs);
   }
 
-  const view = framed(scene.view, hud.view, floatingText.view, intro.view);
-  const arena = mountArena(app, view);
-  hud.showLeftText(defending ? attack.title : watchingText(setup, cast));
-  app.ticker.add(onTick);
+  const hide = showInArena(screen, playFrame);
   document.body.dataset.attackStartMs = `${startedAtMs}`;
   document.body.dataset.attack = setup.attack;
   return {
@@ -191,9 +181,8 @@ export function startDefenseSession(options: DefenseSessionOptions): DefenseSess
       movesFrom(defenderId).push(...received);
     },
     stop() {
-      app.ticker.remove(onTick);
+      hide();
       controls?.stop();
-      arena.unmount();
       delete document.body.dataset.attack;
       delete document.body.dataset.attackStartMs;
     },
@@ -213,13 +202,6 @@ function createScene(setup: DefenseSetup, cast: Cast): DefenseScene {
     case "flame":
       return createFlameScene(setup, cast);
   }
-}
-
-function framed(...layers: Container[]): Container {
-  const window = new Graphics().rect(0, 0, ARENA.width, ARENA.height).fill(0xffffff);
-  const content = new Container({ children: layers });
-  content.mask = window;
-  return new Container({ children: [window, content] });
 }
 
 function copyMoves(moves: MovesByDefender): Record<string, DefenseMove[]> {

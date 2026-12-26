@@ -91,7 +91,7 @@ export type FightSound =
 
 export type Motion = {
   who: string;
-  how: "lunge" | "flinch" | "hop" | "rear";
+  how: "lunge" | "help" | "flinch" | "hop" | "rear";
 };
 
 export type FightEvent = {

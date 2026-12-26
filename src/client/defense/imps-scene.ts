@@ -1,4 +1,3 @@
-import { Container, Graphics, type Sprite } from "pixi.js";
 import {
   DEFENSE_FLOOR,
   type DefenseSetup,
@@ -12,100 +11,107 @@ import {
   type ImpFate,
   type ImpsLayout,
 } from "../../game/defenses/imps.ts";
-import { PALETTE } from "../palette.ts";
-import { spriteOf } from "../sprites.ts";
+import type { Point } from "../../game/geometry.ts";
+import { poseWith } from "../art/actor.ts";
+import { createBrush, svg, type Canvas } from "../art/brush.ts";
+import { sharedCave } from "../art/cave.ts";
+import { IMP } from "../art/imp.ts";
 import {
   createDefenders,
   createWatchingDragon,
-  drawCave,
   type Cast,
   type DefenseScene,
 } from "./scene-parts.ts";
 
-const SWATTER_SIZE = 118;
-const SWATTER_FEET = DEFENSE_FLOOR + 40;
-const IMP_SIZE = 82;
-const SPLAT_MS = 380;
-const SWAT_MARK_MS = 220;
-const FLAP_MS = 260;
+const IMP_SCALE = 0.74;
+const SPLAT_MS = 420;
+const SWAT_MS = 240;
 
 export function createImpsScene(setup: DefenseSetup, cast: Cast): DefenseScene {
   const layout = impsLayout(setup);
-  const view = new Container();
-  const dragon = createWatchingDragon(setup);
-  const swats = new Graphics();
-  const defenders = createDefenders(setup, cast, SWATTER_SIZE);
-  const imps = layout.imps.map(() => impSprite());
-  view.addChild(drawCave(), dragon.view, defenders.view, new Container({ children: imps }), swats);
+  const dragon = createWatchingDragon(setup, () => ({ jaw: 0.2 }));
+  const defenders = createDefenders(setup, cast, { scale: 0.76 });
   for (const { id, x } of layout.swatters) {
-    defenders.stand(id, { x, y: SWATTER_FEET });
+    defenders.stand(id, x, DEFENSE_FLOOR + 40);
   }
-
   return {
-    view,
     placeOf({ defenderId, tone, beat, atMs }) {
       const imp = layout.imps[beat];
       return tone === "good" && imp !== undefined
         ? impPosition(layout, imp, atMs)
         : defenders.headOf(defenderId);
     },
-    hop: (clockMs) => defenders.hop(clockMs),
-    react: (verdict, clockMs) => defenders.react(verdict, clockMs),
-    render({ nowMs, clockMs, moves, verdicts }) {
+    hop: defenders.hop,
+    react: defenders.react,
+    draw(ctx, { nowMs, clockMs, moves, verdicts }) {
+      sharedCave().drawBehind(ctx, clockMs);
+      dragon.draw(ctx, clockMs);
+      defenders.draw(ctx, clockMs);
       layout.imps.forEach((imp, beat) => {
-        const sprite = imps[beat];
-        if (sprite !== undefined) {
-          placeImp(sprite, layout, imp, impFate(verdicts, beat), nowMs);
+        if (nowMs >= imp.atMs) {
+          drawFlyingImp(ctx, layout, imp, impFate(verdicts, beat), nowMs, clockMs + beat * 90);
         }
       });
-      drawSwats(swats, moves, nowMs);
-      dragon.animate(clockMs);
-      defenders.animate(clockMs);
+      drawSwats(ctx, moves, nowMs);
+      sharedCave().drawInFront(ctx);
     },
   };
 }
 
-function impSprite(): Sprite {
-  const sprite = spriteOf("imp", IMP_SIZE, IMP_SIZE);
-  sprite.anchor.set(0.5);
-  sprite.visible = false;
-  return sprite;
-}
-
-function placeImp(
-  sprite: Sprite,
+function drawFlyingImp(
+  ctx: Canvas,
   layout: ImpsLayout,
   imp: FlyingImp,
   fate: ImpFate,
   nowMs: number,
+  clockMs: number,
 ) {
-  sprite.visible = nowMs >= imp.atMs && (fate === undefined || "swattedAtMs" in fate);
-  if (!sprite.visible) {
+  if (fate !== undefined && !("swattedAtMs" in fate)) {
     return;
   }
-  if (fate !== undefined && "swattedAtMs" in fate) {
-    const share = (nowMs - fate.swattedAtMs) / SPLAT_MS;
-    const at = impPosition(layout, imp, fate.swattedAtMs);
-    sprite.visible = share < 1;
-    sprite.position.set(at.x, at.y + share * share * 160);
-    sprite.rotation = share * 7;
-    sprite.alpha = 1 - share;
+  const splat = fate === undefined ? 0 : (nowMs - fate.swattedAtMs) / SPLAT_MS;
+  if (splat >= 1) {
     return;
   }
-  const at = impPosition(layout, imp, Math.min(nowMs, imp.atMs + imp.flightMs));
-  sprite.position.set(at.x, at.y);
-  sprite.alpha = 1;
-  sprite.rotation = Math.sin((nowMs / FLAP_MS) * Math.PI) * 0.2;
+  const flownMs = fate === undefined ? Math.min(nowMs, imp.atMs + imp.flightMs) : fate.swattedAtMs;
+  const spot = impPosition(layout, imp, flownMs);
+  const facing = imp.from.x < (layout.swatters[imp.target]?.x ?? 0) ? -1 : 1;
+  const near = (nowMs - imp.atMs) / imp.flightMs;
+  ctx.save();
+  ctx.translate(spot.x, spot.y + splat * splat * 190 - Math.sin(splat * Math.PI) * 50);
+  ctx.rotate(splat * 9);
+  ctx.scale(IMP_SCALE * facing, IMP_SCALE * (1 - splat * 0.4));
+  ctx.globalAlpha = 1 - splat ** 3;
+  const pose = poseWith({
+    lean: -0.15,
+    claw: near * 1.2,
+    jaw: 0.4 + near * 0.6,
+    blink: splat > 0 ? 1 : 0,
+  });
+  ctx.translate(0, 16);
+  IMP.draw(createBrush(ctx, IMP_SCALE), pose, clockMs);
+  ctx.restore();
 }
 
-function drawSwats(swats: Graphics, moves: MovesByDefender, nowMs: number) {
-  swats.clear();
+function drawSwats(ctx: Canvas, moves: MovesByDefender, nowMs: number) {
   for (const move of Object.values(moves).flat()) {
-    const share = (nowMs - move.atMs) / SWAT_MARK_MS;
+    const share = (nowMs - move.atMs) / SWAT_MS;
     if (move.kind === "press" && share >= 0 && share < 1) {
-      swats
-        .circle(move.at.x, move.at.y, 16 + 34 * share)
-        .stroke({ width: 7, color: PALETTE.title, alpha: 1 - share });
+      drawSwatter(ctx, move.at, share);
     }
   }
+}
+
+function drawSwatter(ctx: Canvas, spot: Point, share: number) {
+  const brush = createBrush(ctx);
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, (1 - share) * 2.5);
+  ctx.translate(spot.x, spot.y);
+  ctx.rotate(-0.5 + Math.min(1, share * 4) * 0.5);
+  brush.solid(svg("M-5 30 H5 L9 150 H-9 z"), "#a87445");
+  const net = new Path2D();
+  net.roundRect(-34, -38, 68, 72, 12);
+  brush.solid(net, "#4fa8dc");
+  brush.outline(svg("M-17 -34 V30 M0 -36 V32 M17 -34 V30 M-30 -18 H30 M-30 0 H30 M-30 16 H30"), 3);
+  ctx.restore();
 }

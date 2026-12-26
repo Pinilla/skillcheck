@@ -1,4 +1,3 @@
-import type { Application, Ticker } from "pixi.js";
 import type { Ability } from "../../game/abilities.ts";
 import { ARENA } from "../../game/arena.ts";
 import type { DefenseMove } from "../../game/defenses/defense.ts";
@@ -11,12 +10,13 @@ import {
 } from "../../game/fight/state.ts";
 import type { ClientMessage, ServerMessage } from "../../game/protocol.ts";
 import { fitBox, type ArenaFit } from "../arena-layout.ts";
-import { mountArena, type MountedArena } from "../arena-mount.ts";
+import { showInArena } from "../arena-screen.ts";
 import { startDefenseSession, type DefenseSession } from "../defense/defense-session.ts";
 import type { Cast } from "../defense/scene-parts.ts";
 import { attackBanner } from "../defense/attack-banner.ts";
 import { showScene } from "../dom.ts";
 import { fixedSeed } from "../page-options.ts";
+import type { Screen } from "../screen.ts";
 import { playSound } from "../sound/effects.ts";
 import { fightPanel, type TargetPicking } from "./fight-panel.ts";
 import { createFightStage, type FightStage } from "./fight-stage.ts";
@@ -49,16 +49,15 @@ type StartedDefense = {
 
 type Shown = {
   stage: FightStage;
-  arena: MountedArena;
+  hideStage(): void;
 };
 
-const EVENT_PAUSE_MS = 850;
 const WARNING_MS = 2400;
 const LOG_LENGTH = 30;
 const PANEL_WIDTH = 320;
 
 export function createFightScreen(
-  app: Application,
+  screen: Screen,
   ui: HTMLElement,
   handlers: FightScreenHandlers,
 ): FightScreen {
@@ -66,6 +65,7 @@ export function createFightScreen(
   let displayed: FightState | undefined;
   let dismissed = false;
   let shown: Shown | undefined;
+  let landTimer: ReturnType<typeof setTimeout> | undefined;
   let pauseTimer: ReturnType<typeof setTimeout> | undefined;
   let warningTimer: ReturnType<typeof setTimeout> | undefined;
   let warnedDefenseId: number | undefined;
@@ -109,16 +109,25 @@ export function createFightScreen(
       render();
       return;
     }
-    displayed = event.after;
     addToLog(event);
-    shown.stage.react(event, performance.now());
-    if (event.sound !== undefined) {
-      playSound(event.sound);
-    }
+    const { landsAfterMs, lastsMs } = shown.stage.react(event);
     pauseTimer = setTimeout(() => {
       pauseTimer = undefined;
       playNext();
-    }, EVENT_PAUSE_MS);
+    }, lastsMs);
+    if (landsAfterMs === 0) {
+      land(event);
+      return;
+    }
+    landTimer = setTimeout(() => land(event), landsAfterMs);
+    render();
+  }
+
+  function land(event: FightEvent) {
+    displayed = event.after;
+    if (event.sound !== undefined) {
+      playSound(event.sound);
+    }
     render();
   }
 
@@ -168,11 +177,11 @@ export function createFightScreen(
       return;
     }
     session?.stop();
-    shown.stage.view.visible = false;
+    shown.hideStage();
     ui.replaceChildren();
     showScene("defense");
     session = startDefenseSession({
-      app,
+      screen,
       setup: defense,
       cast: castOf(defense),
       startedAtMs: started.startedAtMs,
@@ -200,7 +209,7 @@ export function createFightScreen(
     session = undefined;
     started = undefined;
     if (shown !== undefined) {
-      shown.stage.view.visible = true;
+      shown.hideStage = showStage(shown.stage);
       showScene("fight");
     }
   }
@@ -235,7 +244,7 @@ export function createFightScreen(
     }
     const enabled = controlsEnabled();
     const myId = handlers.myId();
-    shown.stage.render(fight);
+    shown.stage.show(fight);
     document.body.dataset.fightTurn = enabled ? "mine" : "waiting";
     document.body.dataset.fightOutcome = fight.outcome ?? "";
     const showingStats = isShowingStats();
@@ -318,11 +327,12 @@ export function createFightScreen(
     }
   }
 
-  function animate(_ticker: Ticker) {
-    shown?.stage.animate(performance.now());
+  function showStage(stage: FightStage): () => void {
+    return showInArena(screen, stage.draw, fitBesidePanel);
   }
 
   function stopTimers() {
+    clearTimeout(landTimer);
     clearTimeout(pauseTimer);
     clearTimeout(warningTimer);
     pauseTimer = undefined;
@@ -346,9 +356,8 @@ export function createFightScreen(
         return;
       }
       const stage = createFightStage();
-      shown = { stage, arena: mountArena(app, stage.view, fitBesidePanel) };
+      shown = { stage, hideStage: showStage(stage) };
       showScene("fight");
-      app.ticker.add(animate);
       document.addEventListener("keydown", onKeyDown);
       render();
       playNext();
@@ -362,9 +371,8 @@ export function createFightScreen(
       session = undefined;
       warnedDefenseId = undefined;
       picking = undefined;
-      app.ticker.remove(animate);
       document.removeEventListener("keydown", onKeyDown);
-      shown.arena.unmount();
+      shown.hideStage();
       shown = undefined;
       delete document.body.dataset.fightTurn;
       delete document.body.dataset.fightOutcome;

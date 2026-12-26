@@ -1,144 +1,172 @@
-import { Container, Graphics } from "pixi.js";
-import { ARENA } from "../../game/arena.ts";
 import { biteLayout, jawGap, snapCue, type SnapCue } from "../../game/defenses/bite.ts";
 import type { DefenseSetup } from "../../game/defenses/defense.ts";
-import { PALETTE } from "../palette.ts";
-import {
-  createDefenders,
-  createLabel,
-  dragonColor,
-  type Cast,
-  type DefenseFrame,
-  type DefenseScene,
-} from "./scene-parts.ts";
+import { INK, at, blob, createBrush, oval, svg, type Brush, type Canvas } from "../art/brush.ts";
+import { dragonColors, type DragonColors } from "../art/dragon.ts";
+import { HEIGHT, WIDTH } from "../art/still.ts";
+import { CREAM, GOLD, GREEN, drawWords } from "../art/words.ts";
+import { createDefenders, type Cast, type DefenseScene } from "./scene-parts.ts";
 
-const CENTER = { x: ARENA.width / 2, y: 290 };
-const DEFENDER_SIZE = 150;
-const RING = { x: 88, y: 84 };
+const TOOTH = "#fffaf0";
+const GUM = "#e86a86";
+const MOUTH_CENTER = at(480, 290);
+const RING = { x: 92, y: 88 };
 const TEETH = 8;
 const TOOTH_GAP = 84;
-const GUM_DEPTH = 62;
-const CLOSED_REACH = 18;
-const OPEN_REACH = 165;
+const GUM_DEPTH = 64;
+const REACH = { closed: 18, open: 158 };
 const BLOCK_FLASH_MS = 250;
-const PROPPED_GAP = 0.5;
+const PROPPED_GAP = 0.52;
 const OPENING_EASE = 0.25;
-const RING_DASHES = 12;
 
 export function createBiteScene(setup: DefenseSetup, cast: Cast): DefenseScene {
   const layout = biteLayout(setup);
-  const view = new Container();
-  const jaws = new Graphics();
-  const ring = new Graphics();
-  const defenders = createDefenders(setup, cast, DEFENDER_SIZE);
-  const now = createLabel(44, PALETTE.goodRing);
-  const fake = createLabel(38, PALETTE.fakeRing);
+  const colors = dragonColors(setup.fierce);
   let shownGap = 1;
-  defenders.stand(layout.defenderId, { x: CENTER.x, y: CENTER.y + 72 });
-  view.addChild(drawMouth(), defenders.view, jaws, ring, now.view, fake.view);
+  let propping = false;
+  const defenders = createDefenders(setup, cast, {
+    scale: 0.92,
+    postureOf: () =>
+      propping
+        ? { handLy: -118, handLx: 14, handRy: -112, handRx: -22, clubTurn: 0.5, glare: 1 }
+        : {},
+  });
+  defenders.stand(layout.defenderId, MOUTH_CENTER.x, MOUTH_CENTER.y + 82);
 
-  function easedGap(cue: SnapCue | undefined, blocked: boolean): number {
-    const wanted = blocked ? Math.max(PROPPED_GAP, jawGap(cue)) : jawGap(cue);
+  function easeGap(cue: SnapCue | undefined) {
+    const wanted = propping ? Math.max(PROPPED_GAP, jawGap(cue)) : jawGap(cue);
     shownGap = wanted < shownGap ? wanted : shownGap + (wanted - shownGap) * OPENING_EASE;
-    return shownGap;
-  }
-
-  function showCue(cue: SnapCue | undefined, settled: boolean, blocked: boolean) {
-    ring.clear();
-    now.hide();
-    fake.hide();
-    if (blocked) {
-      drawRing(ring, 1, 14, PALETTE.shieldRing);
-      return;
-    }
-    if (cue === undefined || settled) {
-      return;
-    }
-    const above = { x: CENTER.x, y: CENTER.y - 122 };
-    if (cue.broken) {
-      drawBrokenRing(ring);
-      fake.show("FAKE!", above);
-      return;
-    }
-    drawRing(ring, 1, 5, PALETTE.title);
-    drawRing(ring, 1 + cue.left * 1.6, 11, cue.ready ? PALETTE.goodRing : PALETTE.closingRing);
-    if (cue.ready) {
-      now.show("NOW!", above);
-    }
   }
 
   return {
-    view,
-    placeOf: () => ({ x: CENTER.x, y: CENTER.y - 60 }),
-    hop: (clockMs) => defenders.hop(clockMs),
-    react: (verdict, clockMs) => defenders.react(verdict, clockMs),
-    render(frame) {
-      const cue = snapCue(layout, frame.nowMs);
-      const blocked = wasJustBlocked(frame);
-      const settled = frame.verdicts.some(
-        ({ beat, tone }) => beat === cue?.beat && tone !== "slip",
+    placeOf: () => at(MOUTH_CENTER.x, MOUTH_CENTER.y - 50),
+    hop: defenders.hop,
+    react: defenders.react,
+    draw(ctx, { nowMs, clockMs, verdicts }) {
+      const cue = snapCue(layout, nowMs);
+      const settled = verdicts.some(({ beat, tone }) => beat === cue?.beat && tone !== "slip");
+      propping = verdicts.some(
+        ({ tone, atMs }) => tone === "good" && nowMs - atMs < BLOCK_FLASH_MS,
       );
-      drawJaws(jaws, easedGap(cue, blocked), dragonColor(setup));
-      showCue(cue, settled, blocked);
-      defenders.animate(frame.clockMs);
+      easeGap(cue);
+      drawGullet(ctx, clockMs);
+      defenders.draw(ctx, clockMs);
+      const reach = REACH.closed + shownGap * REACH.open;
+      drawJaw(ctx, MOUTH_CENTER.y - reach, -1, colors);
+      drawJaw(ctx, MOUTH_CENTER.y + reach, 1, colors);
+      drawCue(ctx, settled ? undefined : cue, propping);
     },
   };
 }
 
-function wasJustBlocked({ nowMs, verdicts }: DefenseFrame): boolean {
-  return verdicts.some(({ tone, atMs }) => tone === "good" && nowMs - atMs < BLOCK_FLASH_MS);
+function drawGullet(ctx: Canvas, clockMs: number) {
+  const brush = createBrush(ctx);
+  ctx.fillStyle = "#4a1030";
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.fillStyle = "#340a24";
+  ctx.fill(oval(480, 250, 300, 170));
+  ctx.fillStyle = "#23061a";
+  ctx.fill(oval(480, 236, 190, 116));
+  const swing = Math.sin(clockMs / 500) * 7;
+  brush.solid(
+    svg(
+      `M456 96 H504 Q506 140 ${492 + swing} 152 Q${480 + swing} 176 ${468 + swing} 152 Q454 140 456 96 z`,
+    ),
+    GUM,
+  );
+  brush.solid(
+    blob([
+      [190, 420],
+      [330, 356],
+      [480, 380],
+      [630, 356],
+      [770, 420],
+      [740, 540],
+      [220, 540],
+    ]),
+    GUM,
+  );
+  brush.outline(svg("M480 392 Q474 440 482 500"), 5);
 }
 
-function drawMouth(): Graphics {
-  return new Graphics()
-    .rect(0, 0, ARENA.width, ARENA.height)
-    .fill(PALETTE.mouth)
-    .ellipse(CENTER.x, CENTER.y + 130, 240, 70)
-    .fill(PALETTE.tongue)
-    .stroke({ width: 7, color: PALETTE.ink });
-}
-
-function drawJaws(jaws: Graphics, gap: number, color: number) {
-  const reach = CLOSED_REACH + gap * OPEN_REACH;
-  jaws.clear();
-  drawJaw(jaws, CENTER.y - reach, -1, color);
-  drawJaw(jaws, CENTER.y + reach, 1, color);
-}
-
-function drawJaw(jaws: Graphics, tipsY: number, side: number, color: number) {
+function drawJaw(ctx: Canvas, tipsY: number, side: number, colors: DragonColors) {
+  const brush = createBrush(ctx);
   const gum = tipsY + side * GUM_DEPTH;
-  const outline = { width: 7, color: PALETTE.ink, join: "round" } as const;
   for (let tooth = 0; tooth < TEETH; tooth++) {
-    const x = CENTER.x + (tooth - (TEETH - 1) / 2) * TOOTH_GAP;
-    jaws
-      .poly([x - 40, gum + side * 8, x, tipsY, x + 40, gum + side * 8])
-      .fill(PALETTE.tooth)
-      .stroke(outline);
+    const x = MOUTH_CENTER.x + (tooth - (TEETH - 1) / 2) * TOOTH_GAP;
+    const long = tooth % 3 === 1 ? 0 : 12;
+    brush.solid(
+      svg(
+        `M${x - 38} ${gum + side * 12} Q${x - 22} ${gum - side * 20} ${x + 2} ${tipsY + side * long} Q${x + 26} ${gum - side * 18} ${x + 38} ${gum + side * 12} z`,
+      ),
+      TOOTH,
+    );
   }
-  const back = gum + side * 460;
-  jaws
-    .poly([70, gum, 890, gum, 1000, gum + side * 90, 1000, back, -40, back, -40, gum + side * 90])
-    .fill(color)
-    .stroke(outline);
+  brush.solid(
+    svg(
+      `M-20 ${gum + side * 8} Q480 ${gum - side * 20} 980 ${gum + side * 8} V${gum + side * 130} H-20 z`,
+    ),
+    GUM,
+  );
+  const back = gum + side * 480;
+  brush.solid(
+    svg(
+      `M-30 ${gum + side * 120} Q20 ${gum + side * 26} 130 ${gum + side * 22} Q480 ${gum + side * 2} 830 ${gum + side * 22} Q940 ${gum + side * 26} 990 ${gum + side * 120} V${back} H-30 z`,
+    ),
+    colors.hide,
+  );
   if (side < 0) {
-    for (const x of [CENTER.x - 70, CENTER.x + 70]) {
-      jaws.ellipse(x, gum - 34, 17, 11).fill(PALETTE.ink);
-    }
+    drawSnout(brush, gum, colors);
+  } else {
+    brush.outline(svg(`M300 ${gum + 74} Q480 ${gum + 96} 660 ${gum + 74}`), 5);
   }
 }
 
-function drawRing(ring: Graphics, scale: number, width: number, color: number) {
-  ring.ellipse(CENTER.x, CENTER.y, RING.x * scale, RING.y * scale).stroke({ width, color });
+function drawSnout(brush: Brush, gum: number, colors: DragonColors) {
+  for (const flip of [-1, 1]) {
+    brush.flat(oval(480 + flip * 66, gum - 42, 19, 12, flip * 0.3), INK);
+    const x = 480 + flip * 215;
+    const y = gum - 104;
+    brush.solid(oval(x, y, 54, 46), colors.eye);
+    brush.flat(oval(x - flip * 10, y + 8, 11, 28), INK);
+    brush.solid(
+      svg(
+        `M${x + flip * 72} ${y - 62} Q${x} ${y - 66} ${x - flip * 70} ${y + 4} L${x - flip * 62} ${y - 34} Q${x} ${y - 96} ${x + flip * 74} ${y - 84} z`,
+      ),
+      colors.hide,
+    );
+  }
 }
 
-function drawBrokenRing(ring: Graphics) {
-  const radius = RING.x * 1.7;
-  for (let dash = 0; dash < RING_DASHES; dash++) {
-    const from = (dash / RING_DASHES) * Math.PI * 2;
-    const to = from + Math.PI / RING_DASHES;
-    ring
-      .moveTo(CENTER.x + Math.cos(from) * radius, CENTER.y + Math.sin(from) * radius)
-      .arc(CENTER.x, CENTER.y, radius, from, to)
-      .stroke({ width: 7, color: PALETTE.fakeRing });
+function drawCue(ctx: Canvas, cue: SnapCue | undefined, propping: boolean) {
+  if (propping) {
+    drawRing(ctx, 1, 14, "#7fc8f8");
+    return;
+  }
+  if (cue === undefined) {
+    return;
+  }
+  const above = at(MOUTH_CENTER.x, MOUTH_CENTER.y - 124);
+  if (cue.broken) {
+    ctx.setLineDash([26, 22]);
+    drawRing(ctx, 1.7, 8, "#b8a8cc");
+    ctx.setLineDash([]);
+    drawWords(ctx, "FAKE!", above, { size: 46, color: "#cbb8dc" });
+    return;
+  }
+  drawRing(ctx, 1, 5, CREAM);
+  drawRing(ctx, 1 + cue.left * 1.6, 11, cue.ready ? GREEN : GOLD);
+  if (cue.ready) {
+    drawWords(ctx, "NOW!", above, { size: 54, color: GREEN });
+  }
+}
+
+function drawRing(ctx: Canvas, scale: number, width: number, color: string) {
+  for (const [stroke, extra] of [
+    [INK, 7],
+    [color, 0],
+  ] as const) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = width + extra;
+    ctx.stroke(oval(MOUTH_CENTER.x, MOUTH_CENTER.y, RING.x * scale, RING.y * scale));
   }
 }

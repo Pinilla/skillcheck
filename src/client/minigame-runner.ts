@@ -1,10 +1,10 @@
-import type { Application, Ticker } from "pixi.js";
 import type { MinigameResult, PointerInput } from "../game/minigames/minigame.ts";
 import { LANE_KEYS } from "../game/minigames/rhythm.ts";
 import { isTypedCharacter } from "../game/minigames/typing.ts";
-import { fitArena, viewToArena } from "./arena-layout.ts";
-import { mountArena } from "./arena-mount.ts";
+import { arenaPointOf, showInArena } from "./arena-screen.ts";
+import type { Canvas } from "./art/brush.ts";
 import type { MinigameSession } from "./minigame-session.ts";
+import type { Screen } from "./screen.ts";
 
 export type RunningMinigame = { stop(): void };
 
@@ -12,18 +12,15 @@ const PAUSE_AFTER_FINISH_MS = 1800;
 const PRIMARY_BUTTON = 0;
 
 export function runMinigame(
-  app: Application,
+  screen: Screen,
   session: MinigameSession,
   onFinish: (result: MinigameResult) => void,
 ): RunningMinigame {
-  const canvas = app.canvas;
+  const { canvas } = screen;
   let finishTimer: ReturnType<typeof setTimeout> | undefined;
 
   function toInput(kind: PointerInput["kind"], event: PointerEvent): PointerInput {
-    const bounds = canvas.getBoundingClientRect();
-    const fit = fitArena(app.screen.width, app.screen.height);
-    const viewPoint = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
-    return { kind, atMs: event.timeStamp, position: viewToArena(fit, viewPoint) };
+    return { kind, atMs: event.timeStamp, position: arenaPointOf(screen, event) };
   }
 
   function onKeyDown(event: KeyboardEvent) {
@@ -48,10 +45,9 @@ export function runMinigame(
     }
   }
 
-  function onTick(_ticker: Ticker) {
-    const nowMs = performance.now();
+  function playFrame(ctx: Canvas, nowMs: number) {
     session.advanceTo(nowMs);
-    session.render(nowMs);
+    session.draw(ctx, nowMs);
     document.body.dataset.phase = session.phase();
     const result = session.result();
     if (result !== undefined && finishTimer === undefined) {
@@ -64,20 +60,18 @@ export function runMinigame(
 
   function stop() {
     clearTimeout(finishTimer);
-    app.ticker.remove(onTick);
+    hide();
     canvas.removeEventListener("pointermove", onPointerMove);
     canvas.removeEventListener("pointerdown", onPointerDown);
     document.removeEventListener("keydown", onKeyDown);
     session.dispose();
-    arena.unmount();
     delete document.body.dataset.phase;
   }
 
-  const arena = mountArena(app, session.view);
+  const hide = showInArena(screen, playFrame);
   canvas.addEventListener("pointermove", onPointerMove);
   canvas.addEventListener("pointerdown", onPointerDown);
   document.addEventListener("keydown", onKeyDown);
-  app.ticker.add(onTick);
   return { stop };
 }
 

@@ -239,24 +239,17 @@ Details:
 
 ## 6. Art and sound
 
-Art comes from a mix of sources, in this order of preference:
+- Style: a cartoon with thick ink outlines and flat colours, drawn by code on a 2D canvas. Every character, minigame, dragon attack and menu uses it, because the owner disliked mixing styles. There are no image files and no drawing library.
+- Camera: from the side, with the party on the left and the dragon on the right. The dragon towers over the party.
+- Movement: each character is a set of joints, and a move is a short list of poses. Feet stay on the ground. An attack runs or shoots across to the dragon, and the damage, the sound and the health bar all change when the hit lands.
+- `src/client/art/` holds the characters, the cave and the effects. `src/client/minigame-scenes/`, `src/client/defense/` and `src/client/fight/` build the scenes from them.
 
-1. Free asset packs, when a good one exists. Sources include Kenney, OpenGameArt and itch.io. Use only packs whose license allows this use, prefer CC0, and record every asset's source and license in a credits file.
-2. Generated art where no pack fits.
-3. Art drawn in code for minigames, effects and interface.
+- First pass, 2026-12-02: a generated pixel art cast.
+- Second pass, 2026-12-24: a generated title scene, and a red dragon for phase two.
+- Third pass, 2026-12-24: generated doodles, cut out like paper puppets. The owner found the styles mixed and the characters floating.
+- Fourth pass, 2026-12-25: the cartoon above replaced all of it. The owner approved it from a prototype first. The old art is in the git history before this change.
 
-- Style: doodles, like ink and marker drawings cut out of paper. The owner chose this on 2026-12-24 because the first art looked too realistic.
-- Camera: from the side, with the party on the left and the dragon on the right.
-- Movement: code moves the cutouts like paper puppets, so there are no animation frames. Everyone sways, hops, lunges, flinches and falls over.
-- Generated art: Claude runs Stable Diffusion on the owner's desktop GPU over SSH, then cuts the drawings out.
-
-- First pass, 2026-12-02: SDXL with the Pixel Art XL add-on drew the dragon, the four classes, the imp, rubble and the floor. The owner went with Claude's picks from the candidates. Fighters stand on a base in their class colour, so the board still matches the stats charts. `CREDITS.md` lists the models and their licenses and how to regenerate the art.
-
-- Second pass, 2026-12-24: a title scene from the same model. `art/build-sprites.py` recolors the dragon red for phase two and draws the rubble, because the model kept drawing walls instead of rock piles.
-
-- Third pass, 2026-12-24: doodles replaced all of the art above. `art/build-sprites.py` cuts each drawing out with a white paper edge, and draws the bomb and the mole's helmet itself. The title screen is the cave with the cast standing in it.
-
-Sound follows the same order. The bard's rhythm game needs songs with a known tempo, so its music must come with or be given a tempo map.
+For sound, use a free asset only if its license allows this use, prefer CC0, and record its source in `CREDITS.md`. The bard's rhythm game needs songs with a known tempo, so its music must come with or be given a tempo map.
 
 - First pass, 2026-12-24: the browser synthesizes every sound, so there are no audio files. Fight events name their sound in the game rules, and `src/client/sound/effects.ts` holds the recipe for each one. Each bard ability has its own backing track, built from the beat times of its chart, so the music and the arrows can't drift apart. A hit arrow plucks a note of the current chord, and a missed arrow is silent. A button in the bottom left corner turns the sound off. It hides during a minigame, so a stray click can't mute the game.
 
