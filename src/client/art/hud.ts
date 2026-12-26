@@ -1,6 +1,7 @@
 import { clampToUnit } from "../../game/geometry.ts";
 import { INK, type Canvas } from "./brush.ts";
-import { CREAM, GOLD, RED, drawWords } from "./words.ts";
+import { CREAM, GOLD, RED } from "./colors.ts";
+import { drawWords } from "./words.ts";
 
 export type HudReadout = {
   timeLeft: number;

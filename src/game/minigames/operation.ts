@@ -1,6 +1,7 @@
 import { aimPoint } from "../arena.ts";
 import type { Effects } from "../effects.ts";
 import {
+  clamp,
   clampToUnit,
   distanceBetween,
   polylineLength,
@@ -280,7 +281,7 @@ export function createOperation(
       return 0;
     }
     const endMs = finishedAtMs ?? latestMs;
-    return Math.min(layout.timeLimitMs, Math.max(0, endMs - startedAtMs));
+    return clamp(endMs - startedAtMs, 0, layout.timeLimitMs);
   }
 
   return {

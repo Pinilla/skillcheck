@@ -1,6 +1,7 @@
 import type { Point } from "../../game/geometry.ts";
 import type { Clip, Cue, Pose } from "./actor.ts";
 import { INK, at, blob, oval, svg, type Brush } from "./brush.ts";
+import { STEEL } from "./colors.ts";
 import { PERSON_CLIPS, createPerson, drawSmile } from "./person.ts";
 
 const COAT = "#f3f6fb";
@@ -13,7 +14,6 @@ const RIMS = "#2b5f94";
 const CROSS = "#e0403f";
 const GLASS = "#d9f1f7";
 const MEDICINE = "#6fd36a";
-const STEEL = "#aab4c8";
 
 export const SURGEON = createPerson({
   colors: { sleeves: COAT, hands: GLOVES, trousers: TROUSERS, shoes: SHOES },

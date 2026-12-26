@@ -1,5 +1,5 @@
 import type { Effects } from "../../game/effects.ts";
-import type { Point } from "../../game/geometry.ts";
+import { distanceBetween, type Point } from "../../game/geometry.ts";
 import {
   weakSpotRadiusAt,
   type CalledShotLayout,
@@ -17,6 +17,7 @@ import {
 } from "../../game/minigames/quick-draw.ts";
 import { createActor, type PoseChange } from "../art/actor.ts";
 import { at, createBrush, oval, svg, type Canvas } from "../art/brush.ts";
+import { GOLD } from "../art/colors.ts";
 import { sharedCave } from "../art/cave.ts";
 import { DRAGON_CLIPS, createDragon } from "../art/dragon.ts";
 import type { MinigameScene } from "./minigame-scene.ts";
@@ -58,7 +59,7 @@ export function createQuickDrawScene(
         drawTarget(ctx, layout.target, radius);
       }
       range.drawDarkness(ctx);
-      range.drawGun(ctx, state.shot === undefined ? [] : [state.shot], state.crosshair, clockMs);
+      range.drawGun(ctx, shotsIn(state), state.crosshair, clockMs);
     },
   };
 }
@@ -68,7 +69,11 @@ function isShown({ phase, msSinceDraw }: QuickDrawState, blind: boolean): boolea
 }
 
 function isInside(shot: Point | undefined, center: Point, radius: number): boolean {
-  return shot !== undefined && Math.hypot(shot.x - center.x, shot.y - center.y) <= radius;
+  return shot !== undefined && distanceBetween(shot, center) <= radius;
+}
+
+function shotsIn({ shot }: { shot: Point | undefined }): readonly Point[] {
+  return shot === undefined ? [] : [shot];
 }
 
 export function createFanTheHammerScene(
@@ -118,7 +123,7 @@ function drawBullets(ctx: Canvas, left: number, total: number) {
   for (let bullet = 0; bullet < total; bullet++) {
     const x = 26 + bullet * 19;
     const loaded = bullet < left;
-    brush.solid(svg(`M${x - 6} 526 V504 h12 v22 z`), loaded ? "#f2c14e" : "#5a4a6b");
+    brush.solid(svg(`M${x - 6} 526 V504 h12 v22 z`), loaded ? GOLD : "#5a4a6b");
     brush.solid(
       svg(`M${x - 6} 504 Q${x - 6} 488 ${x} 486 Q${x + 6} 488 ${x + 6} 504 z`),
       loaded ? "#c9763f" : "#463a55",
@@ -173,7 +178,7 @@ export function createCalledShotScene(
       if (!hit && (!blind || state.msSinceStart % BLINK.everyMs < BLINK.visibleMs)) {
         drawWeakSpot(ctx, state.weakSpot, radius);
       }
-      range.drawGun(ctx, state.shot === undefined ? [] : [state.shot], state.crosshair, clockMs);
+      range.drawGun(ctx, shotsIn(state), state.crosshair, clockMs);
     },
   };
 }

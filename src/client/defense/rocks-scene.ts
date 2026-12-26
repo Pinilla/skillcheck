@@ -7,6 +7,7 @@ import {
   type RocksLayout,
 } from "../../game/defenses/rocks.ts";
 import { at, createBrush, curvePoint, oval, svg, tube, type Canvas } from "../art/brush.ts";
+import { CREAM } from "../art/colors.ts";
 import { sharedCave } from "../art/cave.ts";
 import { drawBoulder } from "../art/critters.ts";
 import { DRAGON_CLIPS } from "../art/dragon.ts";
@@ -136,7 +137,7 @@ function drawBlanket(ctx: Canvas, { left, right }: Blanket, dent: number) {
   const bend = at((left + right) / 2, BLANKET_Y + sag);
   const to = at(right, BLANKET_Y);
   const sheet = tube(from, bend, to, 24, 24);
-  brush.solid(sheet, "#fff4dc");
+  brush.solid(sheet, CREAM);
   brush.inside(sheet, () => {
     for (let share = 0.06; share < 1; share += 0.2) {
       const one = curvePoint(from, bend, to, share);

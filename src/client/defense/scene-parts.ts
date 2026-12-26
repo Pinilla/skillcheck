@@ -8,9 +8,10 @@ import {
 import type { Point } from "../../game/geometry.ts";
 import { createActor, type Actor, type PoseChange } from "../art/actor.ts";
 import { at, type Canvas } from "../art/brush.ts";
+import { CREAM, GOLD } from "../art/colors.ts";
 import { createDragon } from "../art/dragon.ts";
 import { createHero, type Hero } from "../art/heroes.ts";
-import { CREAM, GOLD, drawWords } from "../art/words.ts";
+import { drawWords } from "../art/words.ts";
 
 export type Cast = {
   myId: string | undefined;

@@ -74,8 +74,12 @@ export function stepsBetween(start: Point, end: Point, stepLength: number): Poin
   return steps;
 }
 
+export function clamp(value: number, least: number, most: number): number {
+  return Math.min(most, Math.max(least, value));
+}
+
 export function clampToUnit(value: number): number {
-  return Math.min(1, Math.max(0, value));
+  return clamp(value, 0, 1);
 }
 
 function segmentsOf(points: readonly Point[]): Segment[] {

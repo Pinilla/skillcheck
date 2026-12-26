@@ -12,6 +12,7 @@ import {
 } from "../../game/minigames/rhythm.ts";
 import type { Judgement } from "../../game/minigames/timing.ts";
 import { at, createBrush, darker, polygon, svg, type Canvas, type Corner } from "../art/brush.ts";
+import { CREAM } from "../art/colors.ts";
 import { createEffects } from "../art/effects.ts";
 import { createHero } from "../art/heroes.ts";
 import { HEIGHT, WIDTH, paintedOnce, vertical } from "../art/still.ts";
@@ -177,8 +178,8 @@ function drawTrack(ctx: Canvas, layout: RhythmLayout, state: RhythmState, beat: 
       at(laneX(lane), HIT_LINE_Y),
       SOCKET_SIZE * (pressed ? 0.9 : pulse),
     );
-    brush.flat(socket, pressed ? "#fff4dc" : "#4b3670");
-    ctx.strokeStyle = "#fff4dc";
+    brush.flat(socket, pressed ? CREAM : "#4b3670");
+    ctx.strokeStyle = CREAM;
     ctx.lineWidth = 4;
     ctx.lineJoin = "round";
     ctx.stroke(socket);

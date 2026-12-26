@@ -31,6 +31,7 @@ import type { Canvas } from "./art/brush.ts";
 import { createCurtain } from "./art/curtain.ts";
 import { drawHud } from "./art/hud.ts";
 import { createPopups } from "./art/popups.ts";
+import { createGuardScene } from "./minigame-scenes/guard-scene.ts";
 import type { MinigameScene } from "./minigame-scenes/minigame-scene.ts";
 import { createOperationScene } from "./minigame-scenes/operation-scene.ts";
 import { createReviveScene } from "./minigame-scenes/revive-scene.ts";
@@ -39,14 +40,11 @@ import {
   createFanTheHammerScene,
   createQuickDrawScene,
 } from "./minigame-scenes/shooting-scenes.ts";
+import { createSmashScene } from "./minigame-scenes/smash-scene.ts";
 import { createSongScene } from "./minigame-scenes/song-scene.ts";
 import { createStitchingScene } from "./minigame-scenes/stitching-scene.ts";
 import type { Patient } from "./minigame-scenes/surgery-art.ts";
-import {
-  createGuardScene,
-  createSmashScene,
-  createTrashTalkScene,
-} from "./minigame-scenes/typing-scenes.ts";
+import { createTrashTalkScene } from "./minigame-scenes/trash-talk-scene.ts";
 import { createWhackScene } from "./minigame-scenes/whack-scene.ts";
 import { playSound } from "./sound/effects.ts";
 import { startThumps } from "./sound/heartbeat-thumps.ts";

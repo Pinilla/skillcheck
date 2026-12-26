@@ -1,0 +1,10 @@
+export const CREAM = "#fff4dc";
+export const GOLD = "#f2c14e";
+export const RED = "#ff5a4a";
+export const GREEN = "#6fe07a";
+export const BLUE = "#7fc8f8";
+export const LILAC = "#cbb8dc";
+export const STEEL = "#aab4c8";
+export const SKIN = "#f2b88c";
+export const TOOTH = "#fffaf0";
+export const GLOW = "#fffbe8";

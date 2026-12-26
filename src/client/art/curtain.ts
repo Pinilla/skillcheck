@@ -1,10 +1,11 @@
 import type { ClassId } from "../../game/abilities.ts";
 import { clampToUnit } from "../../game/geometry.ts";
 import { INK, at, createBrush, svg, type Canvas } from "./brush.ts";
+import { CREAM, GOLD } from "./colors.ts";
 import { createCountdown } from "./countdown.ts";
 import { createHero } from "./heroes.ts";
 import { HEIGHT, WIDTH, paintedOnce } from "./still.ts";
-import { CREAM, GOLD, drawWords, wrappedLines } from "./words.ts";
+import { drawWords, wrappedLines } from "./words.ts";
 
 export type Curtain = {
   draw(ctx: Canvas, sinceOpenedMs: number): void;

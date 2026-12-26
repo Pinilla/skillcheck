@@ -1,11 +1,11 @@
 import type { Point } from "../../game/geometry.ts";
-import { INK, blob, createBrush, oval, svg, tube, type Brush, type Canvas } from "../art/brush.ts";
+import { blob, createBrush, oval, svg, tube, type Brush, type Canvas } from "../art/brush.ts";
+import { SKIN } from "../art/colors.ts";
 import { HEIGHT, WIDTH } from "../art/still.ts";
 
 export const FLESH = "#ffc4ae";
 export const WALL = "#d5404a";
-export const GOLD = "#f2c14e";
-export const STEEL = "#c3cbda";
+export const BLADE = "#c3cbda";
 
 const DRAPE = "#2f8c88";
 const DRAPE_FOLD = "#26736f";
@@ -13,11 +13,9 @@ const GO = "#58b85c";
 const GLOVE = "#7fd3dc";
 const BLIND_LIGHT = 74;
 
-type Skin = { skin: string; paint(ctx: Canvas, brush: Brush): void };
-
 const PATIENTS = {
   troll: { skin: "#7fb04a", paint: paintWarts },
-  person: { skin: "#f2b88c", paint: paintFreckles },
+  person: { skin: SKIN, paint: paintFreckles },
   dragon: { skin: "#f4dc8a", paint: paintBellyPlates },
 };
 
@@ -43,11 +41,11 @@ export function paintPatient(ctx: Canvas, patient: Patient) {
     [6, 290],
   ]);
   brush.solid(body, skin);
-  brush.inside(body, () => paint(ctx, brush));
+  brush.inside(body, () => paint(brush));
   brush.outline(body, 7);
 }
 
-function paintWarts(ctx: Canvas, brush: Brush) {
+function paintWarts(brush: Brush) {
   for (const [x, y, radius] of [
     [70, 250, 9],
     [890, 330, 11],
@@ -60,8 +58,7 @@ function paintWarts(ctx: Canvas, brush: Brush) {
   }
 }
 
-function paintFreckles(ctx: Canvas) {
-  ctx.fillStyle = "#d9946a";
+function paintFreckles(brush: Brush) {
   for (const [x, y] of [
     [64, 230],
     [80, 250],
@@ -72,11 +69,11 @@ function paintFreckles(ctx: Canvas) {
     [500, 94],
     [520, 104],
   ] as const) {
-    ctx.fill(oval(x, y, 4));
+    brush.flat(oval(x, y, 4), "#d9946a");
   }
 }
 
-function paintBellyPlates(ctx: Canvas, brush: Brush) {
+function paintBellyPlates(brush: Brush) {
   for (let y = 100; y < HEIGHT; y += 74) {
     brush.outline(svg(`M0 ${y} Q480 ${y + 36} 960 ${y}`), 4);
   }
@@ -94,6 +91,10 @@ export function drawStartPad(ctx: Canvas, { x, y }: Point, radius: number) {
   const brush = createBrush(ctx);
   brush.solid(oval(x, y, radius), GO);
   brush.flat(svg(`M${x - 5} ${y - 14} h10 v9 h9 v10 h-9 v9 h-10 v-9 h-9 v-10 h9 z`), "#ffffff");
+}
+
+export function drawBeckoningPad(ctx: Canvas, center: Point, radius: number, clockMs: number) {
+  drawStartPad(ctx, center, radius * (1 + Math.sin(clockMs / 160) * 0.07));
 }
 
 export function drawHand(brush: Brush) {

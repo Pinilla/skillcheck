@@ -1,6 +1,7 @@
 import type { Point } from "../../game/geometry.ts";
 import type { Clip, Cue, Pose } from "./actor.ts";
 import { at, blob, oval, svg, type Brush } from "./brush.ts";
+import { GOLD, SKIN, STEEL } from "./colors.ts";
 import { PERSON_CLIPS, createPerson, drawEyes, drawMouth } from "./person.ts";
 
 const COAT = "#e07a2c";
@@ -8,10 +9,8 @@ const SHIRT = "#f3e2bd";
 const TROUSERS = "#5a4a6b";
 const BOOTS = "#7d4526";
 const HAT = "#a94f26";
-const BAND = "#f2c14e";
-const SKIN = "#f2b88c";
+const BAND = GOLD;
 const SCARF = "#cf3a42";
-const STEEL = "#aab4c8";
 const HAIR = "#4a2a1c";
 
 export const GUNSLINGER = createPerson({

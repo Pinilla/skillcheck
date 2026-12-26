@@ -1,8 +1,8 @@
 import type { Point } from "../../game/geometry.ts";
 import type { ScoringEvent, ScoringTone } from "../../game/minigames/minigame.ts";
 import { at, type Canvas } from "./brush.ts";
+import { CREAM, GOLD, GREEN, RED } from "./colors.ts";
 import { createEffects } from "./effects.ts";
-import { CREAM, GOLD, GREEN, RED } from "./words.ts";
 
 export type Popups = {
   showNew(events: readonly ScoringEvent[], nowMs: number): void;

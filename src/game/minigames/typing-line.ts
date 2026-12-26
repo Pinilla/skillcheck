@@ -1,4 +1,5 @@
 import type { Effects } from "../effects.ts";
+import { clamp } from "../geometry.ts";
 import { createRandom, pickOne } from "../random.ts";
 import {
   createScoringLog,
@@ -129,7 +130,7 @@ export function createTypingLine(
     if (clockStartMs === undefined) {
       return 0;
     }
-    return Math.min(layout.timeLimitMs, Math.max(0, nowMs - clockStartMs));
+    return clamp(nowMs - clockStartMs, 0, layout.timeLimitMs);
   }
 
   function phase(): TypingLineState["phase"] {

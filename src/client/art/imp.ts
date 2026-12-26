@@ -1,10 +1,10 @@
 import { footShadow, wave, type Character, type Pose } from "./actor.ts";
 import { INK, at, blob, oval, polygon, rotated, svg, tube, type Brush } from "./brush.ts";
+import { TOOTH } from "./colors.ts";
 
 const HIDE = "#e2413c";
 const WING = "#2f6470";
 const HORN = "#f7ead0";
-const TOOTH = "#fffaf0";
 const HOVER = -70;
 
 export const IMP: Character = {
