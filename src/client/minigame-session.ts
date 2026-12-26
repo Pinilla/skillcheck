@@ -10,11 +10,12 @@ import {
   heartbeatLeadLayout,
   type HeartbeatLayout,
 } from "../game/minigames/heartbeat.ts";
-import type {
-  Minigame,
-  MinigameInput,
-  MinigameResult,
-  MinigameState,
+import {
+  toEfficiency,
+  type Minigame,
+  type MinigameInput,
+  type MinigameResult,
+  type MinigameState,
 } from "../game/minigames/minigame.ts";
 import { createOperation, operationLayout } from "../game/minigames/operation.ts";
 import { createQuickDraw, quickDrawLayout } from "../game/minigames/quick-draw.ts";
@@ -220,6 +221,7 @@ function bind<State extends MinigameState>(
 ): MinigameSession {
   const popups = createPopups();
   const scoringSounds = createScoringSounds(action.minigame.kind);
+  const critAt = toEfficiency(action.critThreshold);
   let critAnnounced = false;
 
   function announceCrit(nowMs: number) {
@@ -247,7 +249,10 @@ function bind<State extends MinigameState>(
       playSounds?.(state);
       announceCrit(nowMs);
       scene.draw(ctx, state, nowMs);
-      drawHud(ctx, { efficiency: state.efficiency, ...scene.hud(state) });
+      drawHud(ctx, {
+        efficiency: { percent: state.efficiency, critAt },
+        ...scene.hud(state),
+      });
       popups.draw(ctx, nowMs);
     },
     dispose: () => dispose?.(),
