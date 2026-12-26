@@ -100,6 +100,15 @@ function helped(target: Fighter, popup: string, sound: FightSound): EventDetails
   return { tone: "gain", at: target.id, popup, sound, motions: hops([target]) };
 }
 
+function helpedBy(user: Fighter, target: Fighter, popup: string, sound: FightSound): EventDetails {
+  const cheering = target === user ? [] : hops([target]);
+  return { ...helped(target, popup, sound), motions: [help(user), ...cheering] };
+}
+
+function help({ id }: Fighter): Motion {
+  return { who: id, how: "help" };
+}
+
 function hops(fighters: readonly Fighter[]): Motion[] {
   return fighters.map(({ id }) => ({ who: id, how: "hop" }));
 }
@@ -124,7 +133,7 @@ function mend(
   target.mending = { perTurn, turnsLeft: turns, from: user.id };
   note(
     `${label}. ${target.name} heals ${perTurn} at the start of each of their next ${turns} turns.`,
-    helped(target, "Stitched", "heal"),
+    helpedBy(user, target, "Stitched", "heal"),
   );
 }
 
@@ -139,14 +148,17 @@ function healAndShield(
   const healed = healFighter(draft, user.id, target, amount);
   const extra = amount - healed;
   if (extra === 0) {
-    note(`${label} heals ${target.name} for ${healed}.`, helped(target, `+${healed}`, "heal"));
+    note(
+      `${label} heals ${target.name} for ${healed}.`,
+      helpedBy(user, target, `+${healed}`, "heal"),
+    );
     return;
   }
   raiseShield(target, extra, user.id);
   statsOf(draft, user.id).shielding += extra;
   note(
     `${label} heals ${target.name} for ${healed}, and the rest becomes a ${extra} point shield until the dragon's turn ends.`,
-    helped(target, `Shield ${extra}`, "shield"),
+    helpedBy(user, target, `Shield ${extra}`, "shield"),
   );
 }
 
@@ -168,7 +180,7 @@ function guardOthers({ draft, note, user, label }: EffectContext, block: number)
     at: DRAGON_ID,
     popup: "Insulted!",
     sound: "jeer",
-    motions: [...hops([user, ...others]), { who: DRAGON_ID, how: "rear" }],
+    motions: [help(user), ...hops(others), { who: DRAGON_ID, how: "rear" }],
   });
 }
 
@@ -180,7 +192,7 @@ function shieldOthers({ draft, note, user, label }: EffectContext, shield: numbe
   statsOf(draft, user.id).shielding += shield * others.length;
   note(`${label}. Until the dragon's turn ends, a ${shield} point shield for ${namesOf(others)}.`, {
     ...helped(user, "Shields up!", "shield"),
-    motions: hops([user, ...others]),
+    motions: [help(user), ...hops(others)],
   });
 }
 
@@ -201,7 +213,7 @@ function guard({ note, label, user }: EffectContext, target: Fighter | undefined
   target.guardedBy = user.id;
   note(
     `${label}. ${target.name} takes ${percent(block)}% less damage next dragon turn.`,
-    helped(target, "Guarded", "shield"),
+    helpedBy(user, target, "Guarded", "shield"),
   );
 }
 
@@ -217,7 +229,7 @@ function inspire({ draft, note, label, user, outcome }: EffectContext) {
   }
   note(`${label}. ${namesOf(listeners)} will find their next minigame easier.`, {
     ...helped(user, "Inspired", "cheer"),
-    motions: hops([user, ...listeners]),
+    motions: [help(user), ...hops(listeners)],
   });
 }
 
@@ -229,7 +241,7 @@ function weaken({ draft, note, label, user }: EffectContext, weakening: number) 
     at: DRAGON_ID,
     popup: "Weakened",
     sound: "weaken",
-    motions: hops([user]),
+    motions: [help(user)],
   });
 }
 
@@ -254,7 +266,10 @@ function cure({ draft, note, label, user }: EffectContext, target: Fighter | und
   }
   statsOf(draft, user.id).cures += activeDebuffs(target).length;
   target.debuffs = noDebuffs();
-  note(`${label} pulls every debuff out of ${target.name}.`, helped(target, "Cured", "cheer"));
+  note(
+    `${label} pulls every debuff out of ${target.name}.`,
+    helpedBy(user, target, "Cured", "cheer"),
+  );
 }
 
 function cleanse({ draft, note, label, user, outcome }: EffectContext) {
@@ -271,7 +286,7 @@ function cleanse({ draft, note, label, user, outcome }: EffectContext) {
     afflicted.length === 0
       ? `${label} rings out, but nobody has a debuff.`
       : `${label} rings out and cleanses ${namesOf(afflicted)}.`,
-    { ...helped(user, "Cleansed", "cheer"), motions: hops([user, ...afflicted]) },
+    { ...helped(user, "Cleansed", "cheer"), motions: [help(user), ...hops(afflicted)] },
   );
 }
 

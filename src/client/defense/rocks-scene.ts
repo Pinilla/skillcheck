@@ -1,4 +1,3 @@
-import { Container, Graphics, type Sprite } from "pixi.js";
 import { DEFENSE_FLOOR, type DefenseSetup, type Verdict } from "../../game/defenses/defense.ts";
 import {
   blanketAt,
@@ -7,132 +6,146 @@ import {
   type FallingRock,
   type RocksLayout,
 } from "../../game/defenses/rocks.ts";
-import { PALETTE } from "../palette.ts";
-import { spriteOf } from "../sprites.ts";
+import { at, createBrush, curvePoint, oval, svg, tube, type Canvas } from "../art/brush.ts";
+import { sharedCave } from "../art/cave.ts";
+import { drawBoulder } from "../art/critters.ts";
+import { DRAGON_CLIPS } from "../art/dragon.ts";
+import { createEffects } from "../art/effects.ts";
 import {
-  DRAGON_FEET,
   createDefenders,
   createWatchingDragon,
-  drawCave,
-  drawThickCurve,
   type Cast,
   type DefenseScene,
 } from "./scene-parts.ts";
 
-const HOLDER_SIZE = 118;
-const HOLDER_FEET = DEFENSE_FLOOR + 36;
-const ROCK_SIZE = 74;
-const BLANKET_Y = DEFENSE_FLOOR - 16;
-const BLANKET_WIDTH = 14;
-const AFTER_LANDING_MS = 500;
-const HIGHEST = -50;
+const BLANKET_Y = DEFENSE_FLOOR - 26;
+const ROCK_TOP = -60;
+const AFTER_LANDING_MS = 520;
 
 export function createRocksScene(setup: DefenseSetup, cast: Cast): DefenseScene {
   const layout = rocksLayout(setup);
-  const view = new Container();
-  const dragon = createWatchingDragon(setup);
-  const shadows = new Graphics();
-  const blanket = new Graphics();
-  const defenders = createDefenders(setup, cast, HOLDER_SIZE);
-  const rocks = layout.rocks.map(() => rockSprite());
-  view.addChild(
-    drawCave(),
-    dragon.view,
-    shadows,
-    new Container({ children: rocks }),
-    defenders.view,
-    blanket,
-  );
+  const [leftId, rightId] = layout.holderIds;
+  const dragon = createWatchingDragon(setup, () => ({ handLy: -30, handRy: -34, wing: 0.4 }));
+  const effects = createEffects();
+  const bonked = new Set<number>();
+  const last = new Map<string, number>();
+  const strides = new Map<string, number>();
+  const defenders = createDefenders(setup, cast, {
+    scale: 0.72,
+    postureOf: (id) => ({
+      emptyHanded: 1,
+      handLy: -14,
+      handRy: 6,
+      handLx: 34,
+      run: strides.get(id) ?? 0,
+    }),
+    facingOf: (id) => (id === rightId ? -1 : 1),
+  });
+
+  function walkHolders({ left, right }: Blanket) {
+    if (leftId !== undefined && rightId !== undefined) {
+      walkTo(leftId, left - 20);
+      walkTo(rightId, right + 20);
+    } else if (leftId !== undefined) {
+      walkTo(leftId, (left + right) / 2);
+    }
+  }
+
+  function walkTo(id: string, x: number) {
+    const moved = Math.abs(x - (last.get(id) ?? x));
+    strides.set(id, (strides.get(id) ?? 0) * 0.7 + Math.min(1, moved / 4) * 0.3);
+    last.set(id, x);
+    defenders.stand(id, x, DEFENSE_FLOOR + 40);
+  }
+
+  function bonkDragon(beat: number, clockMs: number) {
+    if (!bonked.has(beat)) {
+      bonked.add(beat);
+      effects.impact(at(600, 200), clockMs, 48);
+      dragon.play(DRAGON_CLIPS.hurt(0.5), clockMs);
+    }
+  }
 
   return {
-    view,
     placeOf: ({ defenderId }) => defenders.headOf(defenderId),
-    hop: (clockMs) => defenders.hop(clockMs),
-    react: (verdict, clockMs) => defenders.react(verdict, clockMs),
-    render({ nowMs, clockMs, moves, verdicts }) {
+    hop: defenders.hop,
+    react: defenders.react,
+    draw(ctx, { nowMs, clockMs, moves, verdicts }) {
       const held = blanketAt(layout, moves, nowMs);
-      standHolders(layout, held, (id, x) => defenders.stand(id, { x, y: HOLDER_FEET }));
-      drawBlanket(blanket, held);
-      shadows.clear();
+      walkHolders(held);
+      sharedCave().drawBehind(ctx, clockMs);
+      dragon.draw(ctx, clockMs);
+      let dent = 0;
       layout.rocks.forEach((rock, beat) => {
-        const sprite = rocks[beat];
-        if (sprite !== undefined) {
-          const verdict = verdicts.find((candidate) => candidate.beat === beat);
-          placeRock(sprite, shadows, layout, rock, verdict, nowMs);
+        const verdict = verdicts.find((candidate) => candidate.beat === beat);
+        const after = drawRock(ctx, layout, rock, verdict, nowMs);
+        if (verdict?.tone === "good" && after > 0) {
+          dent = Math.max(dent, 1 - after * 3);
+          if (after > 0.85 && after < 1) {
+            bonkDragon(beat, clockMs);
+          }
         }
       });
-      dragon.animate(clockMs);
-      defenders.animate(clockMs);
+      sharedCave().drawInFront(ctx);
+      defenders.draw(ctx, clockMs);
+      drawBlanket(ctx, held, dent);
+      effects.draw(ctx, clockMs);
     },
   };
 }
 
-function standHolders(
-  { holderIds }: RocksLayout,
-  held: Blanket,
-  stand: (id: string, x: number) => void,
-) {
-  const [leftId, rightId] = holderIds;
-  if (leftId !== undefined) {
-    stand(leftId, rightId === undefined ? (held.left + held.right) / 2 : held.left);
-  }
-  if (rightId !== undefined) {
-    stand(rightId, held.right);
-  }
-}
-
-function drawBlanket(blanket: Graphics, { left, right }: Blanket) {
-  const sag = right - left < 200 ? 52 : 26;
-  blanket.clear();
-  drawThickCurve(
-    blanket,
-    { x: left, y: BLANKET_Y },
-    { x: (left + right) / 2, y: BLANKET_Y + sag },
-    { x: right, y: BLANKET_Y },
-    BLANKET_WIDTH,
-    PALETTE.blanket,
-  );
-}
-
-function rockSprite(): Sprite {
-  const sprite = spriteOf("rubble", ROCK_SIZE, ROCK_SIZE);
-  sprite.anchor.set(0.5);
-  sprite.visible = false;
-  return sprite;
-}
-
-function placeRock(
-  sprite: Sprite,
-  shadows: Graphics,
+function drawRock(
+  ctx: Canvas,
   layout: RocksLayout,
   rock: FallingRock,
   verdict: Verdict | undefined,
   nowMs: number,
-) {
+): number {
   const fallen = (nowMs - rock.atMs) / layout.fallMs;
   const after = (nowMs - rock.atMs - layout.fallMs) / AFTER_LANDING_MS;
-  sprite.visible = fallen >= 0 && after < 1;
-  sprite.alpha = 1;
-  if (!sprite.visible) {
-    return;
+  if (fallen < 0 || after >= 1) {
+    return after;
   }
+  const brush = createBrush(ctx);
+  ctx.save();
   if (after < 0 || verdict === undefined) {
     const share = Math.min(1, fallen);
-    shadows
-      .ellipse(rock.x, HOLDER_FEET, 18 + 28 * share, 6 + 8 * share)
-      .fill({ color: PALETTE.darkness, alpha: 0.25 + 0.35 * share });
-    sprite.position.set(rock.x, HIGHEST + (BLANKET_Y - 20 - HIGHEST) * share ** 1.4);
-    sprite.rotation = share * 2.5;
-    return;
-  }
-  if (verdict.tone === "good") {
-    sprite.position.set(
-      rock.x + (DRAGON_FEET.x - rock.x) * after,
-      BLANKET_Y - 20 - 210 * after - Math.sin(after * Math.PI) * 90,
+    ctx.fillStyle = `rgba(12, 4, 20, ${0.25 + 0.4 * share})`;
+    ctx.fill(oval(rock.x, DEFENSE_FLOOR + 40, 20 + 28 * share, 6 + 8 * share));
+    ctx.translate(rock.x, ROCK_TOP + (BLANKET_Y - 30 - ROCK_TOP) * share ** 1.4);
+    ctx.rotate(share * 2.5);
+  } else if (verdict.tone === "good") {
+    ctx.translate(
+      rock.x + (600 - rock.x) * after,
+      BLANKET_Y - 30 - 185 * after - Math.sin(after * Math.PI) * 110,
     );
-    sprite.rotation = 2.5 + after * 6;
-    return;
+    ctx.rotate(2.5 + after * 7);
+  } else {
+    ctx.globalAlpha = 1 - after;
+    ctx.translate(rock.x, DEFENSE_FLOOR + 10);
   }
-  sprite.position.set(rock.x, HOLDER_FEET - 26);
-  sprite.alpha = 1 - after;
+  drawBoulder(brush, 34);
+  ctx.restore();
+  return after;
+}
+
+function drawBlanket(ctx: Canvas, { left, right }: Blanket, dent: number) {
+  const sag = (right - left < 200 ? 46 : 22) + dent * 44;
+  const brush = createBrush(ctx);
+  const from = at(left, BLANKET_Y);
+  const bend = at((left + right) / 2, BLANKET_Y + sag);
+  const to = at(right, BLANKET_Y);
+  const sheet = tube(from, bend, to, 24, 24);
+  brush.solid(sheet, "#fff4dc");
+  brush.inside(sheet, () => {
+    for (let share = 0.06; share < 1; share += 0.2) {
+      const one = curvePoint(from, bend, to, share);
+      const other = curvePoint(from, bend, to, share + 0.09);
+      ctx.strokeStyle = "#d93a3f";
+      ctx.lineWidth = 34;
+      ctx.lineCap = "butt";
+      ctx.stroke(svg(`M${one.x} ${one.y} L${other.x} ${other.y}`));
+    }
+  });
+  brush.outline(sheet);
 }

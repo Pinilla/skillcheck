@@ -1,8 +1,8 @@
-import type { Application } from "pixi.js";
 import type { DefenseMove, DefenseSetup, MovesByDefender } from "../../game/defenses/defense.ts";
 import { blanketAt, rocksLayout, startingX, walkWithBlanket } from "../../game/defenses/rocks.ts";
 import type { Point } from "../../game/geometry.ts";
-import { fitArena, viewToArena } from "../arena-layout.ts";
+import { arenaPointOf } from "../arena-screen.ts";
+import type { Screen } from "../screen.ts";
 
 export type DefenseControls = {
   sample(nowMs: number): void;
@@ -10,7 +10,7 @@ export type DefenseControls = {
 };
 
 export type ControlsOptions = {
-  app: Application;
+  screen: Screen;
   setup: DefenseSetup;
   myId: string;
   startedAtMs: number;
@@ -33,13 +33,7 @@ const POINTER_REACH = 8;
 
 export function createDefenseControls(options: ControlsOptions): DefenseControls {
   const handlers = handlersFor(options);
-  const { app, startedAtMs } = options;
-
-  function arenaPoint(event: PointerEvent): Point {
-    const bounds = app.canvas.getBoundingClientRect();
-    const fit = fitArena(app.screen.width, app.screen.height);
-    return viewToArena(fit, { x: event.clientX - bounds.left, y: event.clientY - bounds.top });
-  }
+  const { screen, startedAtMs } = options;
 
   function onKey(event: KeyboardEvent) {
     const modified = event.ctrlKey || event.metaKey || event.altKey;
@@ -58,29 +52,29 @@ export function createDefenseControls(options: ControlsOptions): DefenseControls
 
   function onPointer(event: PointerEvent) {
     handlers.onPointer(
-      arenaPoint(event),
+      arenaPointOf(screen, event),
       event.type === "pointerdown",
       event.timeStamp - startedAtMs,
     );
   }
 
   function onPointerMove(event: PointerEvent) {
-    handlers.onPointerMove(arenaPoint(event));
+    handlers.onPointerMove(arenaPointOf(screen, event));
   }
 
   document.addEventListener("keydown", onKey);
   document.addEventListener("keyup", onKey);
-  app.canvas.addEventListener("pointerdown", onPointer);
+  screen.canvas.addEventListener("pointerdown", onPointer);
   window.addEventListener("pointerup", onPointer);
-  app.canvas.addEventListener("pointermove", onPointerMove);
+  screen.canvas.addEventListener("pointermove", onPointerMove);
   return {
     sample: (nowMs) => handlers.sample(nowMs),
     stop() {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("keyup", onKey);
-      app.canvas.removeEventListener("pointerdown", onPointer);
+      screen.canvas.removeEventListener("pointerdown", onPointer);
       window.removeEventListener("pointerup", onPointer);
-      app.canvas.removeEventListener("pointermove", onPointerMove);
+      screen.canvas.removeEventListener("pointermove", onPointerMove);
     },
   };
 }

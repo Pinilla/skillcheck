@@ -1,4 +1,3 @@
-import type { Application } from "pixi.js";
 import { REVIVE, type Action } from "../../game/abilities.ts";
 import type { Effect } from "../../game/effects.ts";
 import type { MinigameResult } from "../../game/minigames/minigame.ts";
@@ -13,12 +12,13 @@ import { runMinigame, type RunningMinigame } from "../minigame-runner.ts";
 import { createMinigameSession, type MinigameSession } from "../minigame-session.ts";
 import { fixedSeed } from "../page-options.ts";
 import { renderMessagePanel } from "../room/room-panels.ts";
+import type { Screen } from "../screen.ts";
 import { renderPracticeMenu } from "./practice-menu.ts";
 import { renderResultPanel } from "./result-panel.ts";
 
 const PLAYER_ID = "you";
 
-export function openPractice(app: Application, ui: HTMLElement, onExit: () => void) {
+export function openPractice(screen: Screen, ui: HTMLElement, onExit: () => void) {
   const effects = new Set<Effect>();
   let onEscape = exit;
   let running: RunningMinigame | DefenseSession | undefined;
@@ -62,7 +62,7 @@ export function openPractice(app: Application, ui: HTMLElement, onExit: () => vo
     showScene("defense");
     onEscape = abandonMinigame;
     running = startDefenseSession({
-      app,
+      screen,
       setup: {
         attack,
         seed: fixedSeed() ?? randomSeed(),
@@ -123,7 +123,7 @@ export function openPractice(app: Application, ui: HTMLElement, onExit: () => vo
       startMs: performance.now(),
       localOffsetMs: 0,
     });
-    running = runMinigame(app, session, onFinish);
+    running = runMinigame(screen, session, onFinish);
     return session;
   }
 

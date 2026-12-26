@@ -1,73 +1,103 @@
-import { Container, Graphics } from "pixi.js";
-import { ARENA } from "../../game/arena.ts";
 import { DEFENSE_FLOOR, movesOf, type DefenseSetup } from "../../game/defenses/defense.ts";
+import { jumpHeight, tailLayout, tailPosition } from "../../game/defenses/tail.ts";
 import {
-  jumpHeight,
-  tailLayout,
-  tailPosition,
-  type TailPosition,
-} from "../../game/defenses/tail.ts";
-import { PALETTE } from "../palette.ts";
+  at,
+  createBrush,
+  curvePoint,
+  oval,
+  polygon,
+  svg,
+  tube,
+  type Canvas,
+} from "../art/brush.ts";
+import { sharedCave } from "../art/cave.ts";
+import { dragonColors, type DragonColors } from "../art/dragon.ts";
+import { WIDTH } from "../art/still.ts";
+import { RED, drawWords } from "../art/words.ts";
 import {
-  DRAGON_FEET,
+  DRAGON_PLACE,
   createDefenders,
-  createLabel,
   createWatchingDragon,
-  dragonColor,
-  drawCave,
-  drawThickCurve,
   type Cast,
   type DefenseScene,
 } from "./scene-parts.ts";
 
-const JUMPER_SIZE = 118;
-const TAIL_WIDTH = 34;
+const HERO_SCALE = 0.72;
 
 export function createTailScene(setup: DefenseSetup, cast: Cast): DefenseScene {
   const layout = tailLayout(setup);
-  const view = new Container();
-  const dragon = createWatchingDragon(setup);
-  const tail = new Graphics();
-  const defenders = createDefenders(setup, cast, JUMPER_SIZE);
-  const warning = createLabel(56, PALETTE.lossText);
-  view.addChild(drawCave(), dragon.view, defenders.view, tail, warning.view);
-
-  function showTail(position: TailPosition | undefined) {
-    tail.clear();
-    warning.hide();
-    if (position?.waiting === true) {
-      warning.show(position.fromLeft ? ">>>" : "<<<", {
-        x: position.fromLeft ? 80 : ARENA.width - 80,
-        y: DEFENSE_FLOOR - 24,
-      });
-    } else if (position !== undefined) {
-      drawTail(tail, position.x, dragonColor(setup));
-    }
-  }
-
+  const heights = new Map<string, number>();
+  const dragon = createWatchingDragon(setup, () => ({ tailElsewhere: 1 }));
+  const defenders = createDefenders(setup, cast, {
+    scale: HERO_SCALE,
+    postureOf: (id) => {
+      const height = heights.get(id) ?? 0;
+      const tuck = Math.min(1, height / 60) * -16;
+      return { rootY: -height, footLy: tuck, footRy: tuck, handLy: tuck * 2, handRy: tuck * 1.4 };
+    },
+  });
   return {
-    view,
     placeOf: ({ defenderId }) => defenders.headOf(defenderId),
-    hop: (clockMs) => defenders.hop(clockMs),
-    react: (verdict, clockMs) => defenders.react(verdict, clockMs),
-    render({ nowMs, clockMs, moves }) {
+    hop: defenders.hop,
+    react: defenders.react,
+    draw(ctx, { nowMs, clockMs, moves }) {
       for (const { id, x } of layout.jumpers) {
-        const raised = jumpHeight(movesOf(moves, id), nowMs);
-        defenders.stand(id, { x, y: DEFENSE_FLOOR }, raised);
+        heights.set(id, jumpHeight(movesOf(moves, id), nowMs) / HERO_SCALE);
+        defenders.stand(id, x, DEFENSE_FLOOR + 6);
       }
-      showTail(tailPosition(layout, nowMs));
-      dragon.animate(clockMs);
-      defenders.animate(clockMs);
+      const tail = tailPosition(layout, nowMs);
+      sharedCave().drawBehind(ctx, clockMs);
+      dragon.draw(ctx, clockMs);
+      defenders.draw(ctx, clockMs);
+      if (tail?.waiting) {
+        drawTailWarning(ctx, tail.fromLeft, clockMs);
+      } else if (tail !== undefined) {
+        drawSweepingTail(ctx, tail.x, dragonColors(setup.fierce));
+      }
+      sharedCave().drawInFront(ctx);
     },
   };
 }
 
-function drawTail(tail: Graphics, x: number, color: number) {
-  const base = { x: DRAGON_FEET.x + (x < DRAGON_FEET.x ? -60 : 60), y: DRAGON_FEET.y - 25 };
-  const tip = { x, y: DEFENSE_FLOOR - 16 };
-  drawThickCurve(tail, base, { x, y: DRAGON_FEET.y + 40 }, tip, TAIL_WIDTH, color);
-  tail
-    .poly([x - 32, tip.y - 8, x, tip.y - 32, x + 32, tip.y - 8, x, tip.y + 28])
-    .fill(PALETTE.tailTip)
-    .stroke({ width: 6, color: PALETTE.ink, join: "round" });
+function drawTailWarning(ctx: Canvas, fromLeft: boolean, clockMs: number) {
+  const side = fromLeft ? 1 : -1;
+  const x = (fromLeft ? 60 : WIDTH - 60) + side * Math.abs(Math.sin(clockMs / 90)) * 16;
+  const brush = createBrush(ctx);
+  brush.solid(
+    polygon([
+      [x - side * 34, 396],
+      [x + side * 6, 396],
+      [x + side * 6, 374],
+      [x + side * 48, 414],
+      [x + side * 6, 454],
+      [x + side * 6, 432],
+      [x - side * 34, 432],
+    ]),
+    RED,
+  );
+  drawWords(ctx, "!", at(x - side * 8, 415), { size: 30 });
+}
+
+function drawSweepingTail(ctx: Canvas, x: number, colors: DragonColors) {
+  const brush = createBrush(ctx);
+  const base = at(DRAGON_PLACE.x + 52, DRAGON_PLACE.y - 34);
+  const tip = at(x, DEFENSE_FLOOR - 14);
+  const bend = at((base.x + x) / 2 + (x > base.x ? 70 : -40), DEFENSE_FLOOR + 34);
+  const heading = Math.atan2(tip.y - bend.y, tip.x - bend.x);
+  brush.turned(tip, heading, () => {
+    brush.solid(svg("M-14 -10 Q10 -42 56 0 Q10 42 -14 10 Q0 0 -14 -10 z"), colors.wing);
+  });
+  for (const share of [0.3, 0.5, 0.68, 0.84]) {
+    const spot = curvePoint(base, bend, tip, share);
+    const lift = 30 - share * 14;
+    brush.solid(
+      polygon([
+        [spot.x - 14, spot.y - lift + 8],
+        [spot.x, spot.y - lift - 16],
+        [spot.x + 14, spot.y - lift + 8],
+      ]),
+      colors.wing,
+    );
+  }
+  brush.fused([tube(base, bend, tip, 66, 24), oval(tip.x, tip.y, 13)], colors.hide);
 }

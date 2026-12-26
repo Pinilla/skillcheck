@@ -1,8 +1,9 @@
-import type { Application, Ticker } from "pixi.js";
 import type { MinigameResult, MinigameStep } from "../game/minigames/minigame.ts";
-import { mountArena } from "./arena-mount.ts";
+import { showInArena } from "./arena-screen.ts";
+import type { Canvas } from "./art/brush.ts";
 import type { MinigameSession, SessionClock } from "./minigame-session.ts";
 import { createReplay } from "./replay.ts";
+import type { Screen } from "./screen.ts";
 
 export type WatchedMinigame = {
   receive(steps: readonly MinigameStep[]): void;
@@ -18,7 +19,7 @@ export function watchClock(startMs: number, backlog: readonly MinigameStep[]): S
 }
 
 export function watchMinigame(
-  app: Application,
+  screen: Screen,
   session: MinigameSession,
   clock: SessionClock,
   onDone: (result: MinigameResult) => void,
@@ -26,10 +27,10 @@ export function watchMinigame(
   const replay = createReplay(session);
   let finalResult: MinigameResult | undefined;
 
-  function onTick(_ticker: Ticker) {
-    const watchedMs = performance.now() - clock.localOffsetMs;
+  function playFrame(ctx: Canvas, nowMs: number) {
+    const watchedMs = nowMs - clock.localOffsetMs;
     replay.playUntil(watchedMs);
-    session.render(watchedMs);
+    session.draw(ctx, watchedMs);
     document.body.dataset.phase = session.phase();
     if (finalResult !== undefined && replay.isDrained()) {
       const result = finalResult;
@@ -39,14 +40,12 @@ export function watchMinigame(
   }
 
   function stop() {
-    app.ticker.remove(onTick);
+    hide();
     session.dispose();
-    arena.unmount();
     delete document.body.dataset.phase;
   }
 
-  const arena = mountArena(app, session.view);
-  app.ticker.add(onTick);
+  const hide = showInArena(screen, playFrame);
   return {
     receive: (steps) => replay.receive(steps),
     finish(result) {

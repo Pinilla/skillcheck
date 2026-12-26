@@ -1,9 +1,12 @@
-import { Container, Graphics, Text, type Application, type Ticker } from "pixi.js";
+import { createActor } from "./art/actor.ts";
+import { INK, at, type Canvas } from "./art/brush.ts";
+import { sharedCave } from "./art/cave.ts";
+import { createDragon } from "./art/dragon.ts";
+import { createHero, type Hero } from "./art/heroes.ts";
+import { HEIGHT, WIDTH } from "./art/still.ts";
+import { CREAM, GOLD, drawWords, wrappedLines } from "./art/words.ts";
 import { button, element, showScene } from "./dom.ts";
-import { PALETTE } from "./palette.ts";
-import { createSkillCheckBar } from "./skill-check-bar.ts";
-import { createPuppet, type Puppet } from "./puppet.ts";
-import { spriteOf, type SpriteName } from "./sprites.ts";
+import type { Screen, Size } from "./screen.ts";
 
 export type TitleScreen = { close(): void };
 
@@ -12,71 +15,30 @@ export type TitleChoices = {
   onPractice(): void;
 };
 
-const FONT_FAMILY = "monospace";
-const SCENE_WIDTH = 1344;
-const SCENE_HEIGHT = 768;
-const TITLE_CAST: readonly { sprite: SpriteName; x: number; y: number; size: number }[] = [
-  { sprite: "dragon", x: 690, y: 520, size: 420 },
-  { sprite: "troll", x: 150, y: 545, size: 200 },
-  { sprite: "carnie", x: 295, y: 515, size: 190 },
-  { sprite: "bard", x: 985, y: 515, size: 190 },
-  { sprite: "gunslinger", x: 1130, y: 540, size: 200 },
-  { sprite: "surgeon", x: 430, y: 550, size: 190 },
-];
-const HOP_CHANCE_PER_SECOND = 0.12;
-const TITLE_TOP = 50;
+type TitleCast = {
+  draw(ctx: Canvas, nowMs: number): void;
+};
+
+const TITLE = "SKILL CHECK";
+const SUBTITLE = "Make a room and send the link to your friends, or practice alone.";
+const CHEER_EVERY_MS = 1700;
 const FOOTER_HEIGHT = 170;
-const FOOTER_ALPHA = 0.72;
-const BAR_TOP = 30;
-const SUBTITLE_TOP = 72;
+const BAR = { width: 320, height: 20, top: 22, periodMs: 1600 };
+const SWEET_SPOT = { start: 0.55, end: 0.75, color: "#58b85c" };
+const CRIT_SPOT = { start: 0.62, end: 0.68, color: GOLD };
+const NEEDLE_WIDTH = 5;
 
 export function showTitleScreen(
-  app: Application,
+  screen: Screen,
   ui: HTMLElement,
   choices: TitleChoices,
 ): TitleScreen {
-  const screen = new Container();
-  const puppets = createTitleCast();
-  const scene = new Container({
-    children: [
-      spriteOf("cave", SCENE_WIDTH, SCENE_HEIGHT),
-      ...puppets.map((puppet) => puppet.view),
-    ],
+  const cast = createTitleCast();
+  const hide = screen.show((ctx, size, nowMs) => {
+    drawCovering(ctx, size, () => cast.draw(ctx, nowMs));
+    drawTitle(ctx, size);
+    drawFooter(ctx, size, nowMs);
   });
-  const title = createTitle();
-  const footerShade = new Graphics();
-  const footer = new Container();
-  const bar = createSkillCheckBar();
-  const subtitle = createSubtitle();
-  bar.view.y = BAR_TOP;
-  subtitle.y = SUBTITLE_TOP;
-  footer.addChild(bar.view, subtitle);
-  screen.addChild(scene, footerShade, title, footer);
-  app.stage.addChild(screen);
-
-  function layOut() {
-    const { width, height } = app.screen;
-    const middle = Math.round(width / 2);
-    const footerTop = height - FOOTER_HEIGHT;
-    coverScreen(scene, width, height);
-    footerShade
-      .clear()
-      .rect(0, footerTop, width, FOOTER_HEIGHT)
-      .fill({ color: PALETTE.background, alpha: FOOTER_ALPHA });
-    title.position.set(middle, TITLE_TOP);
-    footer.position.set(middle, footerTop);
-  }
-
-  function animate(ticker: Ticker) {
-    bar.advance(ticker.deltaMS);
-    for (const puppet of puppets) {
-      hopNowAndThen(puppet, ticker.deltaMS);
-      puppet.animate(performance.now());
-    }
-  }
-  layOut();
-  app.renderer.on("resize", layOut);
-  app.ticker.add(animate);
   ui.replaceChildren(
     element("div", { className: "title-actions" }, [
       button("Create a room", choices.onCreateRoom),
@@ -84,58 +46,88 @@ export function showTitleScreen(
     ]),
   );
   showScene("title");
-
   return {
     close() {
-      app.ticker.remove(animate);
-      app.renderer.off("resize", layOut);
-      app.stage.removeChild(screen);
-      screen.destroy({ children: true });
+      hide();
       ui.replaceChildren();
     },
   };
 }
 
-function createTitleCast(): Puppet[] {
-  return TITLE_CAST.map(({ sprite, x, y, size }) => {
-    const puppet = createPuppet(sprite, size);
-    puppet.standAt({ x, y });
-    return puppet;
-  });
-}
+function createTitleCast(): TitleCast {
+  const dragon = createActor({ character: createDragon(), place: at(560, 402), scale: 0.76 });
+  const heroes: readonly Hero[] = [
+    createHero("gunslinger", { place: at(252, 392), scale: 0.86 }),
+    createHero("bard", { place: at(826, 392), scale: 0.86, facing: -1 }),
+    createHero("troll", { place: at(140, 420), scale: 0.95 }),
+    createHero("carnie", { place: at(362, 424), scale: 0.86 }),
+    createHero("surgeon", { place: at(730, 424), scale: 0.86, facing: -1 }),
+  ];
+  let cheers = 0;
 
-function hopNowAndThen(puppet: Puppet, elapsedMs: number) {
-  if (Math.random() < (HOP_CHANCE_PER_SECOND * elapsedMs) / 1000) {
-    puppet.play("hop", performance.now());
+  function cheerInTurn(nowMs: number) {
+    const due = Math.floor(nowMs / CHEER_EVERY_MS);
+    if (due !== cheers) {
+      cheers = due;
+      heroes[due % heroes.length]?.cheer(nowMs);
+    }
   }
-}
 
-function coverScreen(scene: Container, width: number, height: number) {
-  const scale = Math.max(width / SCENE_WIDTH, height / SCENE_HEIGHT);
-  scene.scale.set(scale);
-  scene.position.set((width - SCENE_WIDTH * scale) / 2, (height - SCENE_HEIGHT * scale) / 2);
-}
-
-function createTitle(): Text {
-  const title = new Text({
-    text: "SKILL CHECK",
-    style: {
-      fontFamily: FONT_FAMILY,
-      fontSize: 60,
-      fontWeight: "bold",
-      fill: PALETTE.title,
-      stroke: { color: PALETTE.background, width: 10 },
+  return {
+    draw(ctx, nowMs) {
+      cheerInTurn(nowMs);
+      sharedCave().drawBehind(ctx, nowMs);
+      for (const actor of [dragon, ...heroes]) {
+        actor.draw(ctx, nowMs);
+      }
     },
-  });
-  title.anchor.set(0.5);
-  return title;
+  };
 }
 
-function createSubtitle(): Text {
-  const subtitle = new Text({
-    text: "Make a room and send the link to your friends, or practice alone.",
-    style: { fontFamily: FONT_FAMILY, fontSize: 16, fill: PALETTE.title },
+function drawCovering(ctx: Canvas, { width, height }: Size, draw: () => void) {
+  const scale = Math.max(width / WIDTH, height / HEIGHT);
+  ctx.save();
+  ctx.translate((width - WIDTH * scale) / 2, (height - HEIGHT * scale) / 2);
+  ctx.scale(scale, scale);
+  draw();
+  ctx.restore();
+}
+
+function drawTitle(ctx: Canvas, { width }: Size) {
+  const size = Math.min(92, width / 7.5);
+  drawWords(ctx, TITLE, at(width / 2, 24 + size * 0.6), { size, color: GOLD });
+}
+
+function drawFooter(ctx: Canvas, { width, height }: Size, nowMs: number) {
+  const top = height - FOOTER_HEIGHT;
+  const middle = width / 2;
+  ctx.fillStyle = "rgba(28, 18, 38, 0.78)";
+  ctx.fillRect(0, top, width, FOOTER_HEIGHT);
+  drawSkillCheckBar(ctx, middle - BAR.width / 2, top + BAR.top, nowMs);
+  const lines = wrappedLines(ctx, SUBTITLE, 16, width - 40);
+  lines.forEach((line, index) => {
+    const y = top + 78 + (index - (lines.length - 1) / 2) * 21;
+    drawWords(ctx, line, at(middle, y), { size: 16, color: CREAM });
   });
-  subtitle.anchor.set(0.5);
-  return subtitle;
+}
+
+function drawSkillCheckBar(ctx: Canvas, left: number, top: number, nowMs: number) {
+  ctx.fillStyle = INK;
+  ctx.fillRect(left - 4, top - 4, BAR.width + 8, BAR.height + 8);
+  ctx.fillStyle = "#4b3670";
+  ctx.fillRect(left, top, BAR.width, BAR.height);
+  for (const { start, end, color } of [SWEET_SPOT, CRIT_SPOT]) {
+    ctx.fillStyle = color;
+    ctx.fillRect(left + start * BAR.width, top, (end - start) * BAR.width, BAR.height);
+  }
+  const needleX = left + sweepShare(nowMs) * (BAR.width - NEEDLE_WIDTH);
+  ctx.fillStyle = INK;
+  ctx.fillRect(needleX - 3, top - 9, NEEDLE_WIDTH + 6, BAR.height + 18);
+  ctx.fillStyle = CREAM;
+  ctx.fillRect(needleX, top - 6, NEEDLE_WIDTH, BAR.height + 12);
+}
+
+function sweepShare(nowMs: number): number {
+  const phase = (nowMs % BAR.periodMs) / BAR.periodMs;
+  return phase < 0.5 ? phase * 2 : 2 - phase * 2;
 }
