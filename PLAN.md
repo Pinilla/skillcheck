@@ -74,7 +74,7 @@ The owner's difficulty rule is that no minigame should be easy to max out withou
 
 Every minigame scores on one scale, efficiency from 0 to 100, so watchers can compare any two players without knowing their class. A failed action is 0, and crit thresholds use the same scale.
 
-- A live efficiency number sits in the corner of every minigame.
+- A labelled bar at the top of every minigame shows the live efficiency, with a marked crit line, at the owner's request. The bar turns gold past the line. The time left is a smaller labelled bar on the left.
 - Each change to it pops up as floating text where it happened, such as "-15 Wall touch", "Speed 82" or "Middle ring ×0.85", followed by the final efficiency. Failures pop up in red.
 - A crit gets a large gold "CRIT!".
 - The minigame logic produces these events, not the drawing code, so every watcher sees the same text as the player.
