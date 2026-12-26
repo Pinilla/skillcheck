@@ -6,7 +6,7 @@ import type {
   MovesByDefender,
 } from "../../src/game/defenses/defense.ts";
 import { flameLayout } from "../../src/game/defenses/flame.ts";
-import { impPosition, impsLayout } from "../../src/game/defenses/imps.ts";
+import { impPosition, impsLayout, rolesAt } from "../../src/game/defenses/imps.ts";
 import {
   blanketAt,
   rocksLayout,
@@ -28,9 +28,9 @@ export function movesOfSkill(setup: DefenseSetup, skill: number, seed: number): 
     case "bite":
       return eachDefender(setup, () => blockSnaps(setup, skill, random));
     case "tail":
-      return eachDefender(setup, (id) => jumpSweeps(setup, id, skill, random));
+      return eachDefender(setup, () => jumpSweeps(setup, skill, random));
     case "flame":
-      return eachDefender(setup, (id) => blockBursts(setup, id, skill, random));
+      return passShield(setup, skill, random);
     case "imps":
       return eachDefender(setup, (id) => swatImps(setup, id, skill, random));
     case "rocks":
@@ -66,35 +66,51 @@ function blockSnaps(setup: DefenseSetup, skill: number, random: Random): Defense
     .map(({ atMs }) => press(atMs + wobble(random, skill, 700)));
 }
 
-function jumpSweeps(setup: DefenseSetup, id: string, skill: number, random: Random): DefenseMove[] {
+function jumpSweeps(setup: DefenseSetup, skill: number, random: Random): DefenseMove[] {
   const { jumpers, sweeps } = tailLayout(setup);
-  const x = jumpers.find((jumper) => jumper.id === id)?.x ?? 0;
+  const middle = jumpers.reduce((sum, { x }) => sum + x, 0) / jumpers.length;
   return sweeps
     .filter(() => !forgets(random, skill))
-    .map((sweep) => press(tailArrivalMs(sweep, x) - JUMP_MS / 2 + wobble(random, skill, 750)));
+    .map((sweep) => press(tailArrivalMs(sweep, middle) - JUMP_MS / 2 + wobble(random, skill, 750)));
 }
 
-function blockBursts(
-  setup: DefenseSetup,
-  id: string,
-  skill: number,
-  random: Random,
-): DefenseMove[] {
-  const { blockers, bursts } = flameLayout(setup);
-  const lane = blockers.findIndex((blocker) => blocker.id === id);
-  return bursts
-    .filter(({ lanes }) => lanes.includes(lane) && !forgets(random, skill))
-    .flatMap(({ atMs, endMs }) => [
-      press(atMs - 100 + Math.abs(wobble(random, skill, 1100))),
-      { kind: "release" as const, atMs: endMs + 60 },
-    ]);
+function passShield(setup: DefenseSetup, skill: number, random: Random): MovesByDefender {
+  const { blockers, bursts, firstHolder } = flameLayout(setup);
+  const moves: Record<string, DefenseMove[]> = Object.fromEntries(
+    blockers.map(({ id }) => [id, []]),
+  );
+  const movesIn = (lane: number) => moves[blockers[lane]?.id ?? ""];
+  let holder = firstHolder;
+  let safeFromMs = 500;
+  for (const { atMs, endMs, lane } of bursts) {
+    const toId = blockers[lane]?.id ?? "";
+    if (lane !== holder && !forgets(random, skill)) {
+      movesIn(holder)?.push({
+        kind: "throw",
+        atMs: safeFromMs + 80 + wobble(random, skill, 900),
+        toId,
+      });
+      holder = lane;
+    }
+    if (!forgets(random, skill)) {
+      movesIn(lane)?.push(press(atMs - 100 + Math.abs(wobble(random, skill, 1100))), {
+        kind: "release",
+        atMs: endMs + 60,
+      });
+    }
+    safeFromMs = endMs;
+  }
+  return Object.fromEntries(
+    Object.entries(moves).map(([id, own]) => [id, own.toSorted((one, two) => one.atMs - two.atMs)]),
+  );
 }
 
 function swatImps(setup: DefenseSetup, id: string, skill: number, random: Random): DefenseMove[] {
   const layout = impsLayout(setup);
-  const mine = layout.swatters.findIndex((swatter) => swatter.id === id);
+  const missedInTheDark = () => layout.hunters.length > 1 && forgets(random, skill);
   return layout.imps
-    .filter(({ target }) => target === mine && !forgets(random, skill))
+    .filter(({ atMs }) => rolesAt(layout, atMs)?.swatter.id === id)
+    .filter(() => !missedInTheDark() && !forgets(random, skill))
     .map((imp) => {
       const atMs = imp.atMs + imp.flightMs * random.between(0.45, 0.85);
       const at = impPosition(layout, imp, atMs);

@@ -1,4 +1,6 @@
 import type { DefenseMove, DefenseSetup, MovesByDefender } from "../../game/defenses/defense.ts";
+import { catchersFor, flameAt, flameLayout, holderAt } from "../../game/defenses/flame.ts";
+import { impsLayout, rolesAt } from "../../game/defenses/imps.ts";
 import { blanketAt, rocksLayout, startingX, walkWithBlanket } from "../../game/defenses/rocks.ts";
 import type { Point } from "../../game/geometry.ts";
 import { arenaPointOf } from "../arena-screen.ts";
@@ -31,6 +33,8 @@ const LEFT_KEYS = ["KeyA", "ArrowLeft"];
 const RIGHT_KEYS = ["KeyD", "ArrowRight"];
 const POINTER = "pointer";
 const POINTER_REACH = 8;
+const TEAMMATE_REACH = 80;
+const AIM_EVERY_MS = 30;
 
 export function createDefenseControls(options: ControlsOptions): DefenseControls {
   const handlers = handlersFor(options);
@@ -83,10 +87,11 @@ function handlersFor(options: ControlsOptions): Handlers {
   switch (options.setup.attack) {
     case "bite":
     case "tail":
-    case "flame":
       return buttonHandlers(options);
+    case "flame":
+      return shieldHandlers(options);
     case "imps":
-      return aimHandlers(options);
+      return huntHandlers(options);
     case "rocks":
       return steeringHandlers(options);
   }
@@ -120,16 +125,79 @@ function buttonHandlers({ record }: ControlsOptions): Handlers {
   };
 }
 
-function aimHandlers({ record }: ControlsOptions): Handlers {
+function shieldHandlers(options: ControlsOptions): Handlers {
+  const { setup, myId, movesSoFar, record } = options;
+  const layout = flameLayout(setup);
+  const myLane = layout.blockers.findIndex(({ id }) => id === myId);
+  const button = buttonHandlers(options);
+
+  function amHolding(atMs: number): boolean {
+    return holderAt(flameAt(layout, movesSoFar(), atMs).shield, atMs) === myLane;
+  }
+
+  function throwTo(lane: number | undefined, atMs: number) {
+    const toId = layout.blockers[lane ?? -1]?.id;
+    if (toId !== undefined) {
+      record({ kind: "throw", atMs, toId });
+    }
+  }
+
+  return {
+    ...button,
+    onKey(code, down, atMs) {
+      const side = sideOf(code);
+      if (side === undefined) {
+        return button.onKey(code, down, atMs);
+      }
+      if (down) {
+        throwTo(catchersFor(layout, myLane)?.[side], atMs);
+      }
+      return true;
+    },
+    onPointer(at, down, atMs) {
+      const lane = layout.blockers.findIndex(({ x }) => Math.abs(x - at.x) < TEAMMATE_REACH);
+      if (down && lane >= 0 && lane !== myLane && amHolding(atMs)) {
+        throwTo(lane, atMs);
+      } else {
+        button.onPointer(at, down, atMs);
+      }
+    },
+  };
+}
+
+function sideOf(code: string): "left" | "right" | undefined {
+  if (LEFT_KEYS.includes(code)) {
+    return "left";
+  }
+  return RIGHT_KEYS.includes(code) ? "right" : undefined;
+}
+
+function huntHandlers({ setup, myId, record }: ControlsOptions): Handlers {
+  const layout = impsLayout(setup);
+  let pointer: Point | undefined;
+  let aimed: Point | undefined;
+  let aimedAtMs = -Infinity;
   return {
     onKey: () => false,
     onPointer(at, down, atMs) {
-      if (down) {
+      if (down && rolesAt(layout, atMs)?.swatter.id === myId) {
         record({ kind: "press", atMs, at });
       }
     },
-    onPointerMove: () => {},
-    sample: () => {},
+    onPointerMove(at) {
+      pointer = at;
+    },
+    sample(nowMs) {
+      const bearing = nowMs >= 0 && rolesAt(layout, nowMs)?.bearer.id === myId;
+      if (!bearing || pointer === undefined || pointer === aimed) {
+        return;
+      }
+      if (nowMs - aimedAtMs >= AIM_EVERY_MS) {
+        aimed = pointer;
+        aimedAtMs = nowMs;
+        record({ kind: "aim", atMs: nowMs, at: pointer });
+      }
+    },
   };
 }
 

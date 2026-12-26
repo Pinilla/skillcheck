@@ -5,13 +5,17 @@ import { IMPS_DIVE } from "./imps.ts";
 import { ROCKS_FALL } from "./rocks.ts";
 import { TAIL } from "./tail.ts";
 
-export type Attack = {
-  name: string;
-  people: number;
-  leastDamage: number;
+export type Guide = {
   title: string;
   instructions: string;
   controls: string;
+};
+
+export type Attack = Guide & {
+  name: string;
+  people: number;
+  leastDamage: number;
+  alone?: Partial<Guide>;
 };
 
 export type RunningDefense = {
@@ -34,9 +38,11 @@ export const ATTACKS: Record<AttackKind, Attack> = {
     name: "Tail sweep",
     people: 2,
     leastDamage: 5,
-    title: "Jump the tail!",
-    instructions: "Jump as the tail reaches you.",
+    title: "Jump together!",
+    instructions:
+      "You're holding hands, so jump at the same moment. If one of you is early or late, you both trip.",
     controls: BUTTON,
+    alone: { title: "Jump the tail!", instructions: "Jump as the tail reaches you." },
   },
   rocks: {
     name: "Falling rocks",
@@ -45,24 +51,40 @@ export const ATTACKS: Record<AttackKind, Attack> = {
     title: "Catch the rocks!",
     instructions: "You each hold one end of the blanket. Move left and right together.",
     controls: "A and D, the left and right arrows, or hold the mouse",
+    alone: { instructions: "Move left and right to catch every rock in the blanket." },
   },
   imps: {
     name: "Imps",
     people: 2,
     leastDamage: 5,
-    title: "Swat the imps!",
-    instructions: "Click each imp before it reaches either of you. A miss slows you down.",
-    controls: "the mouse",
+    title: "Imps in the dark!",
+    instructions:
+      "One of you aims the lantern and can see their eyes. The other swats what the light shows. You swap halfway.",
+    controls: "the mouse to aim the lantern, and click to swat",
+    alone: {
+      instructions: "Your lantern follows the mouse. Look for their eyes and click each imp.",
+    },
   },
   flame: {
     name: "Fire breath",
     people: 3,
     leastDamage: 5,
-    title: "Hold the line!",
-    instructions: "Hold to block when the fire points at you. Rest when it doesn't.",
-    controls: BUTTON,
+    title: "Pass the shield!",
+    instructions:
+      "You share one shield. Hold to block with it, then throw it to whoever the fire turns to next.",
+    controls: "Space or the mouse button to block. A and D throw, or click a teammate",
+    alone: {
+      title: "Hold the line!",
+      instructions: "Hold to block when the fire comes. Rest when it doesn't.",
+      controls: BUTTON,
+    },
   },
 };
+
+export function guideFor(attack: AttackKind, people: number): Guide {
+  const { title, instructions, controls, alone } = ATTACKS[attack];
+  return { title, instructions, controls, ...(people === 1 ? alone : {}) };
+}
 
 export function startDefense(setup: DefenseSetup): RunningDefense {
   switch (setup.attack) {

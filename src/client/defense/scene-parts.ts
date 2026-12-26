@@ -26,8 +26,11 @@ export type DefenseFrame = {
   verdicts: readonly Verdict[];
 };
 
+export type Status = { hint?: string; signal?: string };
+
 export type DefenseScene = {
   draw(ctx: Canvas, frame: DefenseFrame): void;
+  status?(frame: DefenseFrame): Status;
   placeOf(verdict: Verdict): Point;
   hop(clockMs: number): void;
   react(verdict: Verdict, clockMs: number): void;
@@ -36,6 +39,7 @@ export type DefenseScene = {
 export type Defenders = {
   stand(defenderId: string, x: number, y: number): void;
   headOf(defenderId: string): Point;
+  pointOn(defenderId: string, x: number, y: number): Point;
   hop(clockMs: number): void;
   react(verdict: Verdict, clockMs: number): void;
   draw(ctx: Canvas, clockMs: number): void;
@@ -71,7 +75,13 @@ export function createDefenders(
       }),
     ]),
   );
+
+  function pointOn(id: string, x: number, y: number): Point {
+    return heroes.get(id)?.pointAt(x, y) ?? at(MIDDLE, DEFENSE_FLOOR);
+  }
+
   return {
+    pointOn,
     stand(id, x, y) {
       const hero = heroes.get(id);
       if (hero !== undefined) {
@@ -79,7 +89,7 @@ export function createDefenders(
         hero.place.y = y;
       }
     },
-    headOf: (id) => heroes.get(id)?.pointAt(0, -HEAD_HEIGHT) ?? at(MIDDLE, DEFENSE_FLOOR),
+    headOf: (id) => pointOn(id, 0, -HEAD_HEIGHT),
     hop: (clockMs) => heroes.forEach((hero) => hero.cheer(clockMs)),
     react({ defenderId, tone }, clockMs) {
       if (tone === "hit") {

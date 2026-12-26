@@ -6,7 +6,7 @@ import {
   type Action,
   type ClassId,
 } from "../../game/abilities.ts";
-import { ATTACKS } from "../../game/defenses/attacks.ts";
+import { ATTACKS, guideFor } from "../../game/defenses/attacks.ts";
 import type { AttackKind } from "../../game/defenses/defense.ts";
 import type { Effect } from "../../game/effects.ts";
 import { button, element } from "../dom.ts";
@@ -50,9 +50,9 @@ function classSection(classId: ClassId, { onPick }: PracticeMenuOptions): HTMLEl
 }
 
 function attackButton(attack: AttackKind, { onDefend }: PracticeMenuOptions): HTMLButtonElement {
-  const { name, instructions, controls } = ATTACKS[attack];
+  const { instructions, controls } = guideFor(attack, 1);
   return choiceButton({
-    title: name,
+    title: ATTACKS[attack].name,
     details: [element("span", { text: instructions }), instructionLine(`Use ${controls}.`)],
     onPick: () => onDefend(attack),
   });

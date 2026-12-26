@@ -25,31 +25,37 @@ export type FlyingImp = {
   wobble: number;
 };
 
-export type ImpSwatter = StandingDefender & { reach: number };
+export type ImpHunter = StandingDefender & { reach: number; light: number };
 
 export type ImpsLayout = {
-  swatters: ImpSwatter[];
+  hunters: ImpHunter[];
   imps: FlyingImp[];
+  swapAtMs: number;
 };
+
+export type Roles = { swatter: ImpHunter; bearer: ImpHunter };
 
 export type ImpFate = { swattedAtMs: number } | { landedAtMs: number } | undefined;
 
-type Swing = { atMs: number; at: Point; swatter: ImpSwatter };
+type Swing = { atMs: number; at: Point; swatter: ImpHunter };
 
 const FIRST_IMP_MS = 700;
-const FLIGHT_MS = 2300;
-const IMP_EVERY_MS = 620;
-const IMPS = { calm: 16, fierce: 20 };
-const REACH = 46;
+const FLIGHT_MS = 2500;
+const IMP_EVERY_MS = 740;
+const IMPS_PER_HALF = { calm: 6, fierce: 7 };
+const SWAP_PAUSE_MS = 200;
+const REACH = 50;
+const LIGHT = 125;
+const FIRST_LIGHT: Point = { x: ARENA.width / 2, y: 230 };
 const MISS_STUN_MS = 300;
-const SWATTER_GAP = 240;
+const HUNTER_GAP = 460;
 const WOBBLE_TURNS = 3;
-const DAMAGE = 7;
+const DAMAGE = 8;
 
 export const IMPS_DIVE: DefenseGame<ImpsLayout> = {
   layout: impsLayout,
   durationMs(layout) {
-    return Math.max(...layout.imps.map(({ atMs, flightMs }) => atMs + flightMs)) + 500;
+    return lastLandingMs(layout.imps) + 500;
   },
   judge(layout, moves, untilMs) {
     const verdicts: Verdict[] = [];
@@ -75,25 +81,41 @@ export const IMPS_DIVE: DefenseGame<ImpsLayout> = {
 
 export function impsLayout(setup: DefenseSetup): ImpsLayout {
   const random = createRandom(setup.seed);
+  const half = byFierceness(setup, IMPS_PER_HALF);
   const pace = paceOf(setup);
-  const imps = Array.from({ length: byFierceness(setup, IMPS) }, (_, index): FlyingImp => ({
-    atMs: FIRST_IMP_MS + index * IMP_EVERY_MS * pace,
-    flightMs: FLIGHT_MS * pace,
-    from: entryPoint(random),
-    target: index % setup.defenderIds.length,
-    wobble: random.between(25, 60),
-  }));
-  const swatters = standInRow(setup, SWATTER_GAP).map((place) => ({
+  const targets = setup.defenderIds.length;
+  const firstHalf = waveOfImps(random, half, FIRST_IMP_MS, pace, targets);
+  const swapAtMs = lastLandingMs(firstHalf) + SWAP_PAUSE_MS;
+  const secondHalf = waveOfImps(random, half, swapAtMs + FIRST_IMP_MS, pace, targets);
+  const hunters = standInRow(setup, HUNTER_GAP).map((place) => ({
     ...place,
     reach: REACH * easeOf(setup, place.id),
+    light: LIGHT * easeOf(setup, place.id),
   }));
-  return { imps, swatters };
+  return { imps: [...firstHalf, ...secondHalf], hunters, swapAtMs };
+}
+
+export function rolesAt({ hunters, swapAtMs }: ImpsLayout, nowMs: number): Roles | undefined {
+  const [first] = hunters;
+  const second = hunters.at(-1);
+  if (first === undefined || second === undefined) {
+    return undefined;
+  }
+  return nowMs < swapAtMs ? { swatter: first, bearer: second } : { swatter: second, bearer: first };
+}
+
+export function lightAt(layout: ImpsLayout, moves: MovesByDefender, nowMs: number): Point {
+  const bearerId = rolesAt(layout, nowMs)?.bearer.id ?? "";
+  const last = movesOf(moves, bearerId).findLast(
+    ({ kind, atMs }) => kind === "aim" && atMs <= nowMs,
+  );
+  return last?.kind === "aim" ? last.at : FIRST_LIGHT;
 }
 
 export function impPosition(layout: ImpsLayout, imp: FlyingImp, nowMs: number): Point {
   const along = Math.max(0, (nowMs - imp.atMs) / imp.flightMs);
-  const swatter = layout.swatters[imp.target];
-  const goal = { x: swatter?.x ?? ARENA.width / 2, y: DEFENSE_FLOOR - 50 };
+  const target = layout.hunters[imp.target];
+  const goal = { x: target?.x ?? ARENA.width / 2, y: DEFENSE_FLOOR - 50 };
   const straight = interpolate(imp.from, goal, along);
   const sway = Math.sin(along * Math.PI * WOBBLE_TURNS) * imp.wobble;
   return { x: straight.x + sway, y: straight.y + sway * 0.5 };
@@ -107,14 +129,33 @@ export function impFate(verdicts: readonly Verdict[], beat: number): ImpFate {
   return verdict.tone === "good" ? { swattedAtMs: verdict.atMs } : { landedAtMs: verdict.atMs };
 }
 
+function waveOfImps(
+  random: Random,
+  count: number,
+  firstAtMs: number,
+  pace: number,
+  targets: number,
+): FlyingImp[] {
+  const firstTarget = Math.floor(random.next() * targets);
+  return Array.from({ length: count }, (_, index) => ({
+    atMs: firstAtMs + index * IMP_EVERY_MS * pace,
+    flightMs: FLIGHT_MS * pace,
+    from: entryPoint(random),
+    target: (firstTarget + index) % targets,
+    wobble: random.between(25, 60),
+  }));
+}
+
+function lastLandingMs(imps: readonly FlyingImp[]): number {
+  return Math.max(...imps.map(({ atMs, flightMs }) => atMs + flightMs));
+}
+
 function swingsOf(layout: ImpsLayout, moves: MovesByDefender, untilMs: number): Swing[] {
-  return layout.swatters
-    .flatMap((swatter) =>
-      pressesUntil(movesOf(moves, swatter.id), untilMs).map(({ atMs, at }) => ({
-        atMs,
-        at,
-        swatter,
-      })),
+  return layout.hunters
+    .flatMap((hunter) =>
+      pressesUntil(movesOf(moves, hunter.id), untilMs)
+        .filter(({ atMs }) => rolesAt(layout, atMs)?.swatter === hunter)
+        .map(({ atMs, at }) => ({ atMs, at, swatter: hunter })),
     )
     .toSorted(byTime);
 }
@@ -143,7 +184,7 @@ function impInReach(
 function landings(layout: ImpsLayout, swatted: ReadonlySet<number>, untilMs: number): Verdict[] {
   return layout.imps.flatMap((imp, beat): Verdict[] => {
     const atMs = imp.atMs + imp.flightMs;
-    const defenderId = layout.swatters[imp.target]?.id;
+    const defenderId = layout.hunters[imp.target]?.id;
     if (swatted.has(beat) || atMs > untilMs || defenderId === undefined) {
       return [];
     }

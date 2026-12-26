@@ -3,7 +3,7 @@ import { clamp } from "../geometry.ts";
 import { createRandom } from "../random.ts";
 import {
   byFierceness,
-  easeOf,
+  easiestOf,
   movesOf,
   paceOf,
   type DefenseGame,
@@ -75,7 +75,7 @@ export function rocksLayout(setup: DefenseSetup): RocksLayout {
     holderIds: setup.defenderIds,
     rocks,
     fallMs: FALL_MS * pace,
-    margin: MARGIN * Math.max(...setup.defenderIds.map((id) => easeOf(setup, id))),
+    margin: MARGIN * easiestOf(setup),
   };
 }
 

@@ -2,8 +2,8 @@ import { ARENA } from "../arena.ts";
 import { createRandom } from "../random.ts";
 import {
   byFierceness,
-  byTime,
   easeOf,
+  easiestOf,
   movesOf,
   paceOf,
   pressesUntil,
@@ -23,6 +23,7 @@ export type TailJumper = StandingDefender & { slackMs: number };
 export type TailLayout = {
   jumpers: TailJumper[];
   sweeps: Sweep[];
+  togetherMs: number;
 };
 
 export type TailPosition = {
@@ -32,19 +33,22 @@ export type TailPosition = {
   waiting: boolean;
 };
 
+type Attempt = { jumper: TailJumper; jumpedAtMs: number | undefined };
+
 export const JUMP_MS = 550;
 
 const JUMP_HEIGHT = 105;
 const OVERSHOOT = 100;
 const TAIL_TRACK = ARENA.width + OVERSHOOT * 2;
-const JUMPER_GAP = 220;
+const JUMPER_GAP = 128;
 const FIRST_SWEEP_MS = 900;
 const WARNING_MS = 450;
 const SLACK_MS = 60;
+const TOGETHER_MS = 220;
 const SWEEPS = { calm: 8, fierce: 10 };
 const SLOWEST_SWEEP_MS = 1150;
 const FASTER_EACH_SWEEP_MS = 45;
-const DAMAGE = 10;
+const DAMAGE = { alone: 10, together: 5 };
 
 export const TAIL: DefenseGame<TailLayout> = {
   layout: tailLayout,
@@ -52,9 +56,10 @@ export const TAIL: DefenseGame<TailLayout> = {
     return Math.max(...layout.sweeps.map(({ atMs, travelMs }) => atMs + travelMs)) + 300;
   },
   judge(layout, moves, untilMs) {
-    return layout.jumpers
-      .flatMap((jumper) => judgeJumper(layout, jumper, moves, untilMs))
-      .toSorted(byTime);
+    return layout.sweeps.flatMap((sweep, beat) => {
+      const atMs = Math.max(...layout.jumpers.map(({ x }) => tailArrivalMs(sweep, x)));
+      return atMs > untilMs ? [] : judgeSweep(layout, sweep, moves, { atMs, beat });
+    });
   },
 };
 
@@ -73,7 +78,7 @@ export function tailLayout(setup: DefenseSetup): TailLayout {
     ...place,
     slackMs: SLACK_MS / easeOf(setup, place.id),
   }));
-  return { sweeps, jumpers };
+  return { sweeps, jumpers, togetherMs: TOGETHER_MS * easiestOf(setup) };
 }
 
 export function acceptedJumps(moves: readonly DefenseMove[], untilMs: number): number[] {
@@ -117,27 +122,47 @@ export function tailArrivalMs(sweep: Sweep, x: number): number {
   return sweep.atMs + sweep.travelMs * (sweep.fromLeft ? along : 1 - along);
 }
 
-function judgeJumper(
+function judgeSweep(
   layout: TailLayout,
-  jumper: TailJumper,
+  sweep: Sweep,
   moves: MovesByDefender,
-  untilMs: number,
+  when: { atMs: number; beat: number },
 ): Verdict[] {
-  const jumps = acceptedJumps(movesOf(moves, jumper.id), untilMs);
-  return layout.sweeps.flatMap((sweep, beat): Verdict[] => {
-    const atMs = tailArrivalMs(sweep, jumper.x);
-    if (atMs > untilMs) {
-      return [];
-    }
-    const cleared = jumps.some((jumpedAtMs) => {
-      const airborneMs = atMs - jumpedAtMs;
-      return airborneMs > jumper.slackMs && airborneMs < JUMP_MS - jumper.slackMs;
-    });
-    const shared = { defenderId: jumper.id, atMs, beat };
-    return [
-      cleared
-        ? { ...shared, tone: "good", text: "Hop!", damage: 0 }
-        : { ...shared, tone: "hit", text: "Oof!", damage: DAMAGE },
-    ];
+  const attempts = layout.jumpers.map((jumper) => ({
+    jumper,
+    jumpedAtMs: clearingJump(jumper, sweep, movesOf(moves, jumper.id)),
+  }));
+  const cleared = attempts.every(({ jumpedAtMs }) => jumpedAtMs !== undefined);
+  const together = cleared && spreadOf(attempts) <= layout.togetherMs;
+  const damage = attempts.length === 1 ? DAMAGE.alone : DAMAGE.together;
+  return attempts.map((attempt): Verdict => {
+    const shared = { ...when, defenderId: attempt.jumper.id };
+    return together
+      ? { ...shared, tone: "good", text: "Hop!", damage: 0 }
+      : { ...shared, tone: "hit", text: tripText(attempt, cleared), damage };
   });
+}
+
+function clearingJump(
+  jumper: TailJumper,
+  sweep: Sweep,
+  moves: readonly DefenseMove[],
+): number | undefined {
+  const arrivalMs = tailArrivalMs(sweep, jumper.x);
+  return acceptedJumps(moves, arrivalMs).find((jumpedAtMs) => {
+    const airborneMs = arrivalMs - jumpedAtMs;
+    return airborneMs > jumper.slackMs && airborneMs < JUMP_MS - jumper.slackMs;
+  });
+}
+
+function spreadOf(attempts: readonly Attempt[]): number {
+  const jumps = attempts.flatMap(({ jumpedAtMs }) => jumpedAtMs ?? []);
+  return Math.max(...jumps) - Math.min(...jumps);
+}
+
+function tripText({ jumpedAtMs }: Attempt, everyoneCleared: boolean): string {
+  if (everyoneCleared) {
+    return "Not together!";
+  }
+  return jumpedAtMs === undefined ? "Oof!" : "Pulled down!";
 }

@@ -29,13 +29,19 @@ export function createTailScene(setup: DefenseSetup, cast: Cast): DefenseScene {
   const layout = tailLayout(setup);
   const heights = new Map<string, number>();
   const dragon = createWatchingDragon(setup, () => ({ tailElsewhere: 1 }));
+  const holdingHands = layout.jumpers.length > 1;
+  const rightmost = layout.jumpers.at(-1)?.id;
   const defenders = createDefenders(setup, cast, {
     scale: HERO_SCALE,
     postureOf: (id) => {
       const height = heights.get(id) ?? 0;
       const tuck = Math.min(1, height / 60) * -16;
-      return { rootY: -height, footLy: tuck, footRy: tuck, handLy: tuck * 2, handRy: tuck * 1.4 };
+      const jump = { rootY: -height, footLy: tuck, footRy: tuck, handLy: tuck * 2 };
+      return holdingHands
+        ? { ...jump, emptyHanded: 1, handRx: 18, handRy: -4 }
+        : { ...jump, handRy: tuck * 1.4 };
     },
+    facingOf: (id) => (holdingHands && id === rightmost ? -1 : 1),
   });
   return {
     placeOf: ({ defenderId }) => defenders.headOf(defenderId),

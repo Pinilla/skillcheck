@@ -127,17 +127,21 @@ Every minigame has a start, since the owner found them rushed. Watchers see the 
 
 ### The dragon's turn
 
-The dragon attacks twice each round, in a fixed cycle of five turns: bite then fire, tail then rocks, fire then bite, imps then tail, rocks then imps. Each attack is a minigame of about 11 to 13 seconds for the players it picks. Everyone else watches live.
+The dragon attacks twice each round, in a fixed cycle of five turns: bite then fire, tail then rocks, fire then bite, imps then tail, rocks then imps. Each attack is a minigame of about 11 to 15 seconds for the players it picks. Everyone else watches live.
 
 | Attack | Players | How to defend | Damage |
 |---|---|---|---|
 | Bite | 1 | Press as the ring closes. A ring that breaks is a fake | 8, plus 14 a snap or 5 for a graze |
-| Tail sweep | 2 | Jump as the tail reaches you | 5, plus 10 a sweep |
+| Tail sweep | 2 | You hold hands, so jump at the same moment. If one is early or late, both trip | 5, plus 5 a sweep, to both |
 | Falling rocks | 2 | Each holds one end of a blanket. Move together to catch the rocks | 5, plus 8 a rock, to both |
-| Imps | 2 | Click the imps before they land. Either player can swat any imp | 5, plus 7 an imp and Confused |
-| Fire breath | 3 | Hold to block while the fire points at you, and rest to get your breath back | 5, plus 10 a burn and Blind |
+| Imps | 2 | The cave is dark. One aims a lantern and the other swats what it lights. They swap halfway | 5, plus 8 an imp and Confused |
+| Fire breath | 3 | Share one shield. Block with it, then throw it to whoever the fire turns to next | 5, plus 10 a burn and Blind |
 
-- A small party defends with everyone it has.
+- The attacks for two or three players need teamwork, at the owner's request on 2026-12-26. The bite stays the one for a single player.
+- Tail: the two jumps must come within 0.22 seconds of each other, even if each would clear the tail.
+- Imps: only the player with the lantern sees the imps' eyes in the dark. The swatter sees only what is lit. The imps fly at both players, who stand too far apart for one light to cover.
+- Fire: a red mark shows who the fire turns to next. Only the player with the shield can block, by holding a button, and blocking uses up breath. A and D throw the shield, or a click on a teammate, and it flies for 0.3 seconds.
+- A small party defends with everyone it has. Someone alone plays a version without the teamwork: jump, hold the blanket, carry the lantern and swat, or block and rest.
 - Every attack always does a little damage, at the owner's request. Defending well only lowers it. A player who makes no mistakes takes the first number in the table and no debuff, and the unit tests check this for every attack. That damage can knock someone out.
 - The dragon picks whoever hasn't defended yet this turn, sat out last turn, or did the most damage this round. It never picks someone who is offline while a teammate is there.
 - When nobody makes a mistake in a defense, the defenders still standing strike back for 30.
@@ -229,4 +233,5 @@ Each milestone ends with something the owner can play. Claude stops after every 
 
 - Letting the party choose who goes next in the player phase, so players can set up combos. The owner is thinking about it.
 - Whether two players may pick the same class.
+- Variety. The owner finds three minigames per class a bit boring, because you end up doing the same three things. They turned down team-up moves that spend two players' turns, and six moves per class with three dealt at random. They are thinking about it.
 - Revive. The owner doesn't like the heartbeat relay: it isn't clear what's happening and it doesn't work well. A redesign is on hold at the owner's request. Options raised on 2026-12-01: a solo CPR lane like the bard's songs, the relay shown as visible notes, or the defibrillator over voice from "Ideas for later". Until then the relay stays as built.
