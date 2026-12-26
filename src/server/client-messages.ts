@@ -7,7 +7,7 @@ import type { ClientMessage } from "../game/protocol.ts";
 type Fields = Record<string, unknown>;
 
 const MAX_LEAD_TAPS = 64;
-const MAX_STEPS_PER_MESSAGE = 2000;
+const MAX_ITEMS_PER_MESSAGE = 2000;
 
 export function parseClientMessage(text: string): ClientMessage | undefined {
   const fields = parseObject(text);
@@ -64,8 +64,7 @@ function helloMessage(fields: Fields): ClientMessage | undefined {
   if (typeof fields.room !== "string") {
     return undefined;
   }
-  const playerId = typeof fields.playerId === "string" ? fields.playerId : undefined;
-  return { type: "hello", room: fields.room.toUpperCase(), playerId };
+  return { type: "hello", room: fields.room.toUpperCase(), playerId: textIn(fields.playerId) };
 }
 
 function joinMessage(fields: Fields): ClientMessage | undefined {
@@ -107,13 +106,8 @@ function beginMessage(fields: Fields): ClientMessage | undefined {
 }
 
 function stepsMessage(fields: Fields): ClientMessage | undefined {
-  const steps = fields.steps;
-  if (
-    !isFiniteNumber(fields.turnId) ||
-    !Array.isArray(steps) ||
-    steps.length > MAX_STEPS_PER_MESSAGE ||
-    !steps.every(isStep)
-  ) {
+  const steps = listIn(fields.steps, isStep);
+  if (!isFiniteNumber(fields.turnId) || steps === undefined) {
     return undefined;
   }
   return { type: "steps", turnId: fields.turnId, steps };
@@ -123,26 +117,18 @@ function finishMessage(fields: Fields): ClientMessage | undefined {
   if (!isFiniteNumber(fields.turnId) || !isResult(fields.result)) {
     return undefined;
   }
+  const { failed, score, summary } = fields.result;
   return {
     type: "finish",
     turnId: fields.turnId,
-    result: {
-      failed: fields.result.failed,
-      score: fields.result.score,
-      summary: fields.result.summary,
-    },
+    result: { failed, score, summary },
     leadTaps: leadTapsIn(fields.leadTaps),
   };
 }
 
 function defenseMovesMessage(fields: Fields): ClientMessage | undefined {
-  const moves = fields.moves;
-  if (
-    !isFiniteNumber(fields.defenseId) ||
-    !Array.isArray(moves) ||
-    moves.length > MAX_STEPS_PER_MESSAGE ||
-    !moves.every(isDefenseMove)
-  ) {
+  const moves = listIn(fields.moves, isDefenseMove);
+  if (!isFiniteNumber(fields.defenseId) || moves === undefined) {
     return undefined;
   }
   return { type: "defense-moves", defenseId: fields.defenseId, moves };
@@ -171,7 +157,7 @@ function fightAbilityMessage(fields: Fields): ClientMessage | undefined {
   return {
     type: "fight-ability",
     abilityId: fields.abilityId,
-    targetId: typeof fields.targetId === "string" ? fields.targetId : undefined,
+    targetId: textIn(fields.targetId),
     seed: seedIn(fields.seed),
   };
 }
@@ -211,6 +197,15 @@ function isResult(value: unknown): value is MinigameResult {
     isFiniteNumber(value.score) &&
     typeof value.summary === "string"
   );
+}
+
+function textIn(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+function listIn<Item>(value: unknown, isItem: (item: unknown) => item is Item): Item[] | undefined {
+  const fits = Array.isArray(value) && value.length <= MAX_ITEMS_PER_MESSAGE;
+  return fits && value.every(isItem) ? value : undefined;
 }
 
 function effectsIn(value: unknown): Effect[] {

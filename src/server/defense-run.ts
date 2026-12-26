@@ -98,13 +98,13 @@ export function createDefenseRun(defense: PendingDefense, host: DefenseHost): De
       }
     },
     addMoves(defenderId, added) {
-      const own = (moves[defenderId] ??= []);
+      const own = moves[defenderId] ?? [];
       const allowed =
         startedAtMs !== undefined &&
         defense.defenderIds.includes(defenderId) &&
         own.length + added.length <= MAX_MOVES_PER_DEFENDER;
       if (allowed) {
-        own.push(...added);
+        moves[defenderId] = [...own, ...added];
       }
       return allowed;
     },
