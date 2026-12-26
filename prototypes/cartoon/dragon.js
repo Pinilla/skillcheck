@@ -12,11 +12,15 @@ const HIP = at(20, -70);
 const SHOULDER = at(-48, -178);
 const NECK_ROOT = at(-14, -216);
 
-export function createDragon() {
-  let colors = CALM;
+export function dragonColors(enraged) {
+  return enraged ? ENRAGED : CALM;
+}
+
+export function createDragon(enragedFromStart = false) {
+  let colors = dragonColors(enragedFromStart);
   return {
     setEnraged(enraged) {
-      colors = enraged ? ENRAGED : CALM;
+      colors = dragonColors(enraged);
     },
     rest: {
       lean: 0,
@@ -59,7 +63,9 @@ export function createDragon() {
       const onBody = (point) => rotated(at(point.x, point.y + (pose.hipY ?? 0)), hip, pose.lean);
       const shoulder = onBody(SHOULDER);
       drawWing(brush, onBody(at(40, -212)), pose.wing + 0.3, 0.84, colors);
-      drawTail(brush, pose, colors);
+      if (!pose.tailElsewhere) {
+        drawTail(brush, pose, colors);
+      }
       drawLeg(brush, at(-22, -62), at(-50, pose.footLy), 0.86, colors);
       drawArm(brush, at(shoulder.x - 8, shoulder.y), at(pose.handLx, pose.handLy), colors);
       drawSpikes(brush, onBody, pose);

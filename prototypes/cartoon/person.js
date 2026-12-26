@@ -63,7 +63,9 @@ export function createPerson({
       drawTorso(brush, pose);
       brush.turned(body.neck, pose.headTurn, () => drawHead(brush, pose));
     });
-    drawHeld(brush, rightHand, pose, leftHand);
+    if (!pose.emptyHanded) {
+      drawHeld(brush, rightHand, pose, leftHand);
+    }
     drawArm(brush, shoulderAt(1), rightHand, 1, body, colors);
     if (holdsWithBothHands) {
       drawLeftArm();

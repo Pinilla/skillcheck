@@ -2,7 +2,7 @@ import { createActor } from "./actor.js";
 import { BARD, BARD_CLIPS } from "./bard.js";
 import { at } from "./brush.js";
 import { CARNIE, CARNIE_CLIPS } from "./carnie.js";
-import { createCave } from "./cave.js";
+import { sharedCave } from "./cave.js";
 import { DRAGON_CLIPS, createDragon } from "./dragon.js";
 import { createEffects } from "./effects.js";
 import { GUNSLINGER, GUNSLINGER_CLIPS } from "./gunslinger.js";
@@ -22,7 +22,7 @@ const BITE_REACH = -74;
 const IMP_SCALE = 0.76;
 
 export function createFight() {
-  const cave = createCave();
+  const cave = sharedCave();
   const effects = createEffects();
   const dragonArt = createDragon();
   const dragon = createActor({

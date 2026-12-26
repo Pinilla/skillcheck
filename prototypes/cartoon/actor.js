@@ -10,7 +10,14 @@ const BLINK_EVERY_MS = 3400;
 const BLINK_MS = 130;
 const STRIDE_MS = 300;
 
-export function createActor({ character, place, scale, phase = 0, footwork = () => ({}) }) {
+export function createActor({
+  character,
+  place,
+  scale,
+  facing = 1,
+  phase = 0,
+  footwork = () => ({}),
+}) {
   let clip;
   let clipStartMs = 0;
   let firedCues = 0;
@@ -44,7 +51,7 @@ export function createActor({ character, place, scale, phase = 0, footwork = () 
       clipStartMs = nowMs;
       firedCues = 0;
     },
-    pointAt: (x, y) => at(place.x + x * scale, place.y + y * scale),
+    pointAt: (x, y) => at(place.x + x * scale * facing, place.y + y * scale),
     isBusy: () => clip !== undefined,
     advance(nowMs) {
       if (clip === undefined) {
@@ -65,8 +72,8 @@ export function createActor({ character, place, scale, phase = 0, footwork = () 
     draw(ctx, nowMs) {
       const pose = poseAt(nowMs);
       ctx.save();
-      ctx.translate(place.x + (pose.rootX ?? 0), place.y);
-      ctx.scale(scale, scale);
+      ctx.translate(place.x + (pose.rootX ?? 0) * facing, place.y);
+      ctx.scale(scale * facing, scale);
       character.shadow(ctx, pose);
       ctx.translate(0, pose.rootY ?? 0);
       character.draw(createBrush(ctx, scale), pose, nowMs + phase);

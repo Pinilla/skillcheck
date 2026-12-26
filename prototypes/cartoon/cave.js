@@ -1,6 +1,6 @@
-const WIDTH = 960;
-const HEIGHT = 540;
-export const FLOOR_Y = 330;
+import { HEIGHT, WIDTH, paintedOnce, vertical } from "./still.js";
+
+const FLOOR_Y = 330;
 
 const EMBERS = 26;
 const TORCHES = [
@@ -21,31 +21,28 @@ const RIGHT_PILLAR = "M960 110 Q914 180 922 262 Q926 318 894 352 H960 z";
 const FRONT_ROCKS =
   "M0 540 V486 Q22 462 54 474 Q82 484 92 512 Q120 506 134 540 z M960 540 V474 Q930 456 902 474 Q880 488 874 516 Q846 508 830 540 z";
 
-export function createCave() {
-  const still = paintedOnce(paintStillCave);
-  const front = paintedOnce(paintFrontRocks);
+let builtCave;
+
+export function sharedCave() {
+  builtCave ??= buildCave();
+  return builtCave;
+}
+
+function buildCave() {
+  const drawStill = paintedOnce(paintStillCave);
+  const drawFront = paintedOnce(paintFrontRocks);
   return {
     drawBehind(ctx, nowMs) {
-      ctx.drawImage(still, 0, 0, WIDTH, HEIGHT);
+      drawStill(ctx);
       for (const [index, torch] of TORCHES.entries()) {
         drawTorch(ctx, torch, nowMs + index * 700);
       }
       drawEmbers(ctx, nowMs);
     },
     drawInFront(ctx) {
-      ctx.drawImage(front, 0, 0, WIDTH, HEIGHT);
+      drawFront(ctx);
     },
   };
-}
-
-function paintedOnce(paint) {
-  const canvas = document.createElement("canvas");
-  canvas.width = WIDTH * 2;
-  canvas.height = HEIGHT * 2;
-  const ctx = canvas.getContext("2d");
-  ctx.scale(2, 2);
-  paint(ctx);
-  return canvas;
 }
 
 function paintStillCave(ctx) {
@@ -159,11 +156,4 @@ function drawEmbers(ctx, nowMs) {
     ctx.arc(x, y, 1.2 + (ember % 3) * 0.7, 0, Math.PI * 2);
     ctx.fill();
   }
-}
-
-function vertical(ctx, top, bottom, [from, to]) {
-  const gradient = ctx.createLinearGradient(0, top, 0, bottom);
-  gradient.addColorStop(0, from);
-  gradient.addColorStop(1, to);
-  return gradient;
 }

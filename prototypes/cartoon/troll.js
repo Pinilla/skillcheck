@@ -65,7 +65,9 @@ export const TROLL = {
       brush.turned(HEAD, pose.headTurn, () => drawHead(brush, pose));
     });
     const hand = at(pose.handRx, pose.handRy);
-    drawClub(brush, hand, pose.clubTurn);
+    if (!pose.emptyHanded) {
+      drawClub(brush, hand, pose.clubTurn);
+    }
     drawArm(brush, onBody(44, -94), hand, 1);
   },
 };
@@ -224,6 +226,61 @@ function drawEyes(brush, pose) {
 }
 
 export const TROLL_CLIPS = {
+  swat: () => ({
+    frames: [
+      {
+        at: 60,
+        ease: "snap",
+        pose: { tense: 1, lean: -0.1, handRy: -90, clubTurn: -0.7, glare: 1 },
+      },
+      {
+        at: 150,
+        ease: "windup",
+        pose: { tense: 1, lean: 0.16, handRx: 26, clubTurn: 0.9, jaw: 0.4 },
+      },
+      { at: 420, pose: {} },
+    ],
+  }),
+  pound: (cues) => ({
+    frames: [
+      {
+        at: 70,
+        ease: "snap",
+        pose: {
+          tense: 1,
+          lean: -0.2,
+          rootY: -26,
+          handRx: -50,
+          handRy: -150,
+          handLx: 70,
+          handLy: -146,
+          clubTurn: -1.2,
+          glare: 1,
+          jaw: 0.6,
+        },
+      },
+      {
+        at: 155,
+        ease: "windup",
+        pose: {
+          tense: 1,
+          lean: 0.3,
+          rootX: 34,
+          hipY: 12,
+          handRx: 26,
+          handRy: -20,
+          handLx: 150,
+          handLy: -14,
+          clubTurn: 0.95,
+          glare: 1,
+          jaw: 0.5,
+        },
+      },
+      { at: 300, pose: { tense: 1, lean: 0.24, rootX: 30, handRx: 20, clubTurn: 0.8, glare: 1 } },
+      { at: 520, pose: {} },
+    ],
+    cues,
+  }),
   smash: (reach, cues) => ({
     frames: [
       { at: 220, pose: { tense: 0.6, lean: -0.12, hipY: 10, glare: 1, handRx: -10, jaw: 0.1 } },

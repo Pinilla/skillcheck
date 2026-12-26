@@ -114,7 +114,11 @@ function drawHat(brush) {
 }
 
 function drawMallet(brush, hand, pose) {
-  brush.turned(hand, pose.malletTurn, () => {
+  drawTurnedMallet(brush, hand, pose.malletTurn);
+}
+
+export function drawTurnedMallet(brush, hand, turn) {
+  brush.turned(hand, turn, () => {
     brush.solid(svg("M-6 34 V-76 H6 V34 z"), HANDLE);
     brush.solid(svg("M-40 -118 H40 V-68 H-40 z"), RED);
     brush.solid(svg("M-12 -118 H12 V-68 H-12 z"), SHIRT);
