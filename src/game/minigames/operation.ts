@@ -6,6 +6,7 @@ import {
   polylineLength,
   pointAlongPolyline,
   projectOntoPolyline,
+  startOfPolyline,
   stepsBetween,
   type Point,
 } from "../geometry.ts";
@@ -25,7 +26,9 @@ import {
 
 export type OperationRoute = "one-way" | "there-and-back";
 
-export type OperationSettings = PathShape & {
+export type OperationSettings = {
+  shape: PathShape;
+  corridorWidth: number;
   route: OperationRoute;
   allowedTouches: number;
   touchPenalty: number;
@@ -36,6 +39,7 @@ export type OperationSettings = PathShape & {
 
 export type OperationLayout = {
   path: Point[];
+  deadEnds: Point[][];
   route: OperationRoute;
   legs: Point[][];
   corridorWidth: number;
@@ -72,12 +76,13 @@ const PROGRESS_SLACK_IN_CORRIDOR_WIDTHS = 1.5;
 const BASE_SCORE_FOR_FINISHING = 0.4;
 
 export function operationLayout(settings: OperationSettings, seed: number): OperationLayout {
-  const path = generateOperationPath(settings, seed);
+  const { path, deadEnds } = generateOperationPath(settings.shape, settings.corridorWidth, seed);
   const legs = settings.route === "there-and-back" ? [path, [...path].reverse()] : [path];
   const length = polylineLength(path);
   const parTimeMs = Math.round(((length * legs.length) / settings.parSpeed) * 1000);
   return {
     path,
+    deadEnds,
     route: settings.route,
     legs,
     corridorWidth: settings.corridorWidth,
@@ -164,26 +169,32 @@ export function createOperation(
   }
 
   function visit(point: Point, atMs: number) {
-    const projection = projectOntoPolyline(currentLeg(), point);
-    const clearance = layout.corridorWidth / 2 - (isCarrying() ? layout.carryRadius : 0);
-    const inside =
-      projection.distance <= clearance ||
-      isInPad(point, firstPoint(layout.path)) ||
-      isInPad(point, lastPoint(layout.path));
-    if (!inside) {
+    if (!isInsideWalls(point)) {
       onTrack = false;
       touchWall(point, atMs);
       return;
     }
     touching = false;
-    onTrack = projection.alongLength <= progressLength + progressSlack;
-    if (!onTrack) {
+    const reachable = startOfPolyline(currentLeg(), progressLength + progressSlack);
+    const { distance, alongLength } = projectOntoPolyline(reachable, point);
+    if (distance > layout.padRadius) {
+      onTrack = onTrack && !isNear(currentLeg(), point, layout.padRadius);
       return;
     }
-    progressLength = Math.max(progressLength, projection.alongLength);
+    onTrack = true;
+    progressLength = Math.max(progressLength, alongLength);
     if (isInPad(point, legEnd()) && hasCoveredLeg()) {
       completeLeg(atMs);
     }
+  }
+
+  function isInsideWalls(point: Point): boolean {
+    const clearance = layout.corridorWidth / 2 - (isCarrying() ? layout.carryRadius : 0);
+    return (
+      isInPad(point, firstPoint(layout.path)) ||
+      isInPad(point, lastPoint(layout.path)) ||
+      [layout.path, ...layout.deadEnds].some((corridor) => isNear(corridor, point, clearance))
+    );
   }
 
   function completeLeg(atMs: number) {
@@ -321,6 +332,10 @@ export function createOperation(
     }),
     result: () => result,
   };
+}
+
+function isNear(corridor: readonly Point[], point: Point, distance: number): boolean {
+  return projectOntoPolyline(corridor, point).distance <= distance;
 }
 
 function firstPoint(points: readonly Point[]): Point {

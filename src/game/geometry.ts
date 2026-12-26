@@ -49,6 +49,22 @@ export function pointAlongPolyline(points: readonly Point[], length: number): Po
   return pointAt(points, points.length - 1);
 }
 
+export function startOfPolyline(points: readonly Point[], length: number): Point[] {
+  const start: Point[] = points.slice(0, 1);
+  let remaining = length;
+  for (let index = 1; index < points.length; index++) {
+    const from = pointAt(points, index - 1);
+    const to = pointAt(points, index);
+    const segmentLength = distanceBetween(from, to);
+    if (segmentLength >= remaining) {
+      return [...start, interpolate(from, to, segmentLength === 0 ? 0 : remaining / segmentLength)];
+    }
+    start.push(to);
+    remaining -= segmentLength;
+  }
+  return start;
+}
+
 export function distanceToSegment(point: Point, start: Point, end: Point): number {
   return distanceBetween(
     point,

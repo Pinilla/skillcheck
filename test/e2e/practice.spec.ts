@@ -158,7 +158,7 @@ test("sitting out both halves of a practice revive leaves the teammate down", as
 test("tracing the stitch path without touching a wall finishes it", async ({ page }) => {
   await openPracticeMenu(page);
   await startAbility(page, "Stitch");
-  await traceOperationPath(page, operationPath("stitch"));
+  await traceOperationPath(page, everySecondPoint(operationPath("stitch")));
   await expectResult(page, LANDED, /no wall touches/);
 });
 
@@ -175,7 +175,7 @@ test("with confused on, the surgeon's needle moves upside down", async ({ page }
   await openPracticeMenu(page);
   await page.getByLabel(/Confused/).check();
   await startAbility(page, "Stitch");
-  await traceOperationPath(page, operationPath("stitch").map(mirroredVertically));
+  await traceOperationPath(page, everySecondPoint(operationPath("stitch")).map(mirroredVertically));
   await expectResult(page, LANDED, /no wall touches/);
 });
 
@@ -273,6 +273,10 @@ async function traceOperationPath(page: Page, path: readonly Point[]) {
   for (const point of path.slice(1)) {
     await moveTo(page, point, 1);
   }
+}
+
+function everySecondPoint(path: readonly Point[]): Point[] {
+  return path.filter((_, index) => index % 2 === 0 || index === path.length - 1);
 }
 
 async function shootTargetOnSignal(page: Page) {

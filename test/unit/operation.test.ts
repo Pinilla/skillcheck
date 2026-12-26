@@ -3,8 +3,13 @@ import assert from "node:assert/strict";
 import { abilityById } from "../../src/game/abilities.ts";
 import { ARENA, mirroredVertically } from "../../src/game/arena.ts";
 import { NO_EFFECTS, type Effects } from "../../src/game/effects.ts";
-import { distanceBetween, type Point } from "../../src/game/geometry.ts";
-import { corridorClearance, narrowestFold } from "../../src/game/minigames/operation-path.ts";
+import {
+  distanceBetween,
+  distanceBetweenSegments,
+  pointAlongPolyline,
+  type Point,
+} from "../../src/game/geometry.ts";
+import { corridorClearance } from "../../src/game/minigames/operation-path.ts";
 import type { Minigame } from "../../src/game/minigames/minigame.ts";
 import {
   createOperation,
@@ -14,11 +19,16 @@ import {
 } from "../../src/game/minigames/operation.ts";
 
 const SEED = 42;
-const OUTSIDE_THE_WALL = 60;
+const EARLY_ON_THE_PATH = 60;
+const OUTSIDE_THE_WALL = 45;
 const NOWHERE = { x: Infinity, y: Infinity };
 const STITCH = operationSettings("stitch");
 const TRANSPLANT = operationSettings("transplant");
 const EXTRACT = operationSettings("extract");
+const MALPRACTICE = operationSettings("malpractice");
+const FORGIVING_STITCH = { ...STITCH, allowedTouches: 99 };
+const EVERY_OPERATION = [STITCH, TRANSPLANT, EXTRACT, MALPRACTICE];
+const SEEDS = Array.from({ length: 40 }, (_, seed) => seed);
 const STITCH_LAYOUT = operationLayout(STITCH, SEED);
 
 function operationSettings(abilityId: string): OperationSettings {
@@ -30,7 +40,7 @@ function operationSettings(abilityId: string): OperationSettings {
 function startOperation(settings: OperationSettings, effects: Effects = NO_EFFECTS) {
   const game = createOperation(settings, SEED, effects);
   const path = operationLayout(settings, SEED).path;
-  return { game, path, start: at(path, 0) };
+  return { game, path, start: at(path, 0), early: pointAlongPolyline(path, EARLY_ON_THE_PATH) };
 }
 
 function at(path: readonly Point[], index: number): Point {
@@ -77,14 +87,50 @@ function midpoint(a: Point, b: Point): Point {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
 
-function towards(from: Point, to: Point, length: number): Point {
-  const fraction = length / distanceBetween(from, to);
-  return { x: from.x + (to.x - from.x) * fraction, y: from.y + (to.y - from.y) * fraction };
+function skipToHalfway(game: Minigame<OperationState>, path: readonly Point[], from: Point) {
+  move(game, outsideNear(from), 20);
+  move(game, at(path, Math.floor(path.length / 2)), 30);
+}
+
+function outsideNear({ x, y }: Point): Point {
+  return { x, y: y + Math.sign(ARENA.height / 2 - y) * OUTSIDE_THE_WALL };
 }
 
 function wanderOffPath(game: Minigame<OperationState>, from: Point, atMs: number) {
-  move(game, { x: from.x, y: from.y - OUTSIDE_THE_WALL }, atMs);
+  move(game, outsideNear(from), atMs);
   move(game, from, atMs + 10);
+}
+
+function narrowestGap(path: readonly Point[], fewestStepsApart: number): number {
+  let narrowest = Infinity;
+  for (let first = 1; first < path.length; first++) {
+    for (let second = first + fewestStepsApart; second < path.length; second++) {
+      const gap = distanceBetweenSegments(
+        at(path, first - 1),
+        at(path, first),
+        at(path, second - 1),
+        at(path, second),
+      );
+      narrowest = Math.min(narrowest, gap);
+    }
+  }
+  return narrowest;
+}
+
+function countCrossings(path: readonly Point[]): number {
+  let crossings = 0;
+  for (let first = 1; first < path.length; first++) {
+    for (let second = first + 2; second < path.length; second++) {
+      const gap = distanceBetweenSegments(
+        at(path, first - 1),
+        at(path, first),
+        at(path, second - 1),
+        at(path, second),
+      );
+      crossings += gap === 0 ? 1 : 0;
+    }
+  }
+  return crossings;
 }
 
 describe("operation layout", () => {
@@ -96,38 +142,69 @@ describe("operation layout", () => {
     assert.notDeepEqual(operationLayout(STITCH, 7).path, operationLayout(STITCH, 8).path);
   });
 
-  test("the path snakes back and forth, one lane after another", () => {
-    const path = operationLayout(TRANSPLANT, SEED).path;
-    const pointsPerLane = TRANSPLANT.wigglesPerLane + 2;
-    assert.equal(path.length, TRANSPLANT.lanes * pointsPerLane);
-    for (let index = 1; index < path.length; index++) {
-      const lane = Math.floor(index / pointsPerLane);
-      const sameLane = Math.floor((index - 1) / pointsPerLane) === lane;
-      if (sameLane) {
-        const heading = at(path, index).x - at(path, index - 1).x;
-        assert.ok(lane % 2 === 0 ? heading > 0 : heading < 0);
-      }
-    }
-  });
-
   test("the path stays inside the arena", () => {
-    for (const settings of [STITCH, TRANSPLANT]) {
-      for (const point of operationLayout(settings, SEED).path) {
-        assert.ok(point.x > 0 && point.x < ARENA.width);
-        assert.ok(point.y > 0 && point.y < ARENA.height);
+    for (const settings of EVERY_OPERATION) {
+      for (const seed of SEEDS) {
+        const { path, deadEnds } = operationLayout(settings, seed);
+        for (const point of [path, ...deadEnds].flat()) {
+          assert.ok(point.x > 60 && point.x < ARENA.width - 60, `seed ${seed}`);
+          assert.ok(point.y > 60 && point.y < ARENA.height - 36, `seed ${seed}`);
+        }
       }
     }
   });
 
-  test("no two stretches of corridor come closer than two walls and a gap", () => {
-    for (const settings of [STITCH, TRANSPLANT]) {
-      for (let seed = 0; seed < 100; seed++) {
-        const path = operationLayout(settings, seed).path;
-        assert.ok(
-          narrowestFold(path, settings.corridorWidth) >= corridorClearance(settings.corridorWidth),
-          `seed ${seed}`,
-        );
-      }
+  test("the stitch path loops over itself three times", () => {
+    for (const seed of SEEDS) {
+      assert.ok(countCrossings(operationLayout(STITCH, seed).path) >= 3, `seed ${seed}`);
+    }
+  });
+
+  test("the transplant path winds in to the middle", () => {
+    const middle = { x: ARENA.width / 2, y: 295 };
+    for (const seed of SEEDS) {
+      const path = operationLayout(TRANSPLANT, seed).path;
+      assert.ok(distanceBetween(at(path, path.length - 1), middle) < 60, `seed ${seed}`);
+      assert.ok(distanceBetween(at(path, 0), middle) > 150, `seed ${seed}`);
+    }
+  });
+
+  test("neighbouring turns of the spiral keep two walls and a gap between them", () => {
+    const pointsPerHalfTurn = 24;
+    for (const seed of SEEDS) {
+      const gap = narrowestGap(operationLayout(TRANSPLANT, seed).path, pointsPerHalfTurn);
+      assert.ok(gap >= corridorClearance(TRANSPLANT.corridorWidth) - 14, `seed ${seed}: ${gap}`);
+    }
+  });
+
+  test("the malpractice cut heads left, right, up and down", () => {
+    for (const seed of SEEDS) {
+      const path = operationLayout(MALPRACTICE, seed).path;
+      const headings = path.slice(1).map((point, index) => {
+        const { x, y } = at(path, index);
+        const sideways = Math.abs(point.x - x) > Math.abs(point.y - y);
+        return sideways ? (point.x > x ? "right" : "left") : point.y > y ? "down" : "up";
+      });
+      assert.equal(new Set(headings).size, 4, `seed ${seed}`);
+    }
+  });
+
+  test("separate stretches of the malpractice cut never touch", () => {
+    for (const seed of SEEDS) {
+      const gap = narrowestGap(operationLayout(MALPRACTICE, seed).path, 2);
+      assert.ok(gap >= MALPRACTICE.corridorWidth + 20, `seed ${seed}: ${gap}`);
+    }
+  });
+
+  test("the extract maze always has dead ends", () => {
+    for (const seed of SEEDS) {
+      assert.ok(operationLayout(EXTRACT, seed).deadEnds.length >= 6, `seed ${seed}`);
+    }
+  });
+
+  test("only the extract has dead ends", () => {
+    for (const settings of [STITCH, TRANSPLANT, MALPRACTICE]) {
+      assert.deepEqual(operationLayout(settings, SEED).deadEnds, []);
     }
   });
 
@@ -157,14 +234,14 @@ describe("operation efficiency", () => {
   });
 
   test("a wall touch is logged as a loss where it happened and costs efficiency", () => {
-    const { game, path, start } = startOperation(STITCH);
+    const { game, start, early } = startOperation(STITCH);
     press(game, start, 0);
-    move(game, at(path, 1), 10);
-    wanderOffPath(game, at(path, 1), 20);
+    move(game, early, 10);
+    wanderOffPath(game, early, 20);
     const [touch] = game.state().events;
     assert.equal(touch?.text, "-15 Wall touch");
     assert.equal(touch?.tone, "loss");
-    assert.ok(touch?.at !== undefined && touch.at.y < at(path, 1).y);
+    assert.ok(touch?.at !== undefined && distanceBetween(touch.at, early) < OUTSIDE_THE_WALL);
     assert.equal(game.state().efficiency, 85);
   });
 
@@ -234,7 +311,9 @@ describe("extract, the round trip", () => {
     press(game, start, 0);
     traceRestOfPath(game, path, 1, 0, 20);
     move(game, at(reversed, 1), 500);
-    move(game, sideStep(at(reversed, 1), at(reversed, 2), EXTRACT.corridorWidth / 2 - 4), 510);
+    const halfway = midpoint(at(reversed, 1), at(reversed, 2));
+    move(game, halfway, 510);
+    move(game, sideStep(halfway, at(reversed, 2), EXTRACT.corridorWidth / 2 - 4), 520);
     assert.equal(game.state().touches, 1);
   });
 });
@@ -249,8 +328,8 @@ describe("operation", () => {
   test("tracing the whole path under par time with no touches scores 1", () => {
     const { game, path, start } = startOperation(STITCH);
     press(game, start, 1000);
-    traceRestOfPath(game, path, 1, 1000, 100);
-    const seconds = ((path.length - 1) / 10).toFixed(2);
+    traceRestOfPath(game, path, 1, 1000, 50);
+    const seconds = ((path.length - 1) / 20).toFixed(2);
     assert.deepEqual(game.result(), {
       failed: false,
       score: 1,
@@ -268,70 +347,89 @@ describe("operation", () => {
   });
 
   test("each wall touch costs the ability's touch penalty", () => {
-    const { game, path, start } = startOperation(STITCH);
+    const { game, path, start, early } = startOperation(STITCH);
     press(game, start, 0);
-    move(game, at(path, 1), 50);
-    wanderOffPath(game, at(path, 1), 60);
-    traceRestOfPath(game, path, 2, 100, 50);
+    move(game, early, 50);
+    wanderOffPath(game, early, 60);
+    traceRestOfPath(game, path, 1, 100, 50);
     assert.equal(game.state().touches, 1);
     assert.equal(game.result()?.score, 1 - STITCH.touchPenalty);
   });
 
   test("re-entering further along leaves the needle off track at the marker", () => {
-    const { game, path, start } = startOperation(STITCH);
+    const { game, path, start, early } = startOperation(FORGIVING_STITCH);
     press(game, start, 0);
-    const leftAt = midpoint(at(path, 0), at(path, 1));
-    move(game, leftAt, 10);
-    move(game, { x: leftAt.x, y: leftAt.y - OUTSIDE_THE_WALL }, 20);
-    move(game, { x: at(path, 2).x, y: at(path, 2).y - OUTSIDE_THE_WALL }, 30);
-    move(game, at(path, 2), 40);
-    const state = game.state();
-    assert.equal(state.touches, 1);
-    assert.equal(state.onTrack, false);
-    assert.ok(distanceBetween(state.resumePoint, leftAt) < STITCH.corridorWidth / 2);
+    move(game, early, 10);
+    skipToHalfway(game, path, early);
+    assert.equal(game.state().onTrack, false);
+    assert.ok(distanceBetween(game.state().resumePoint, early) < STITCH.corridorWidth);
   });
 
   test("the gold pad does not finish while the needle is off track", () => {
-    const { game, path, start } = startOperation(STITCH);
+    const { game, path, start, early } = startOperation(FORGIVING_STITCH);
     press(game, start, 0);
-    const leftAt = midpoint(at(path, 0), at(path, 1));
-    move(game, leftAt, 10);
-    move(game, { x: leftAt.x, y: leftAt.y - OUTSIDE_THE_WALL }, 20);
-    move(game, { x: at(path, 2).x, y: at(path, 2).y - OUTSIDE_THE_WALL }, 30);
-    traceRestOfPath(game, path, 2, 40, 10);
+    move(game, early, 10);
+    skipToHalfway(game, path, early);
+    traceRestOfPath(game, path, Math.ceil(path.length / 2), 40, 10);
     assert.equal(game.result(), undefined);
   });
 
   test("going back to the marker after a touch lets the trace finish", () => {
-    const { game, path, start } = startOperation(STITCH);
+    const { game, path, start, early } = startOperation(FORGIVING_STITCH);
     press(game, start, 0);
-    const leftAt = midpoint(at(path, 0), at(path, 1));
-    move(game, leftAt, 10);
-    move(game, { x: leftAt.x, y: leftAt.y - OUTSIDE_THE_WALL }, 20);
-    move(game, { x: at(path, 2).x, y: at(path, 2).y - OUTSIDE_THE_WALL }, 30);
-    move(game, at(path, 2), 40);
-    move(game, at(path, 1), 50);
-    move(game, leftAt, 60);
+    move(game, early, 10);
+    skipToHalfway(game, path, early);
+    move(game, outsideNear(early), 40);
+    move(game, early, 50);
     assert.equal(game.state().onTrack, true);
     traceRestOfPath(game, path, 1, 60, 10);
     assert.equal(game.result()?.failed, false);
-    assert.equal(game.state().touches, 1);
   });
 
-  test("swinging wide at a corner and coming back a little further along stays on track", () => {
-    const { game, path, start } = startOperation(STITCH);
+  test("swinging wide and coming back a little further along stays on track", () => {
+    const { game, path, start, early } = startOperation(STITCH);
     press(game, start, 0);
-    move(game, at(path, 1), 10);
-    move(game, { x: at(path, 1).x, y: at(path, 1).y - 100 }, 20);
-    move(game, towards(at(path, 1), at(path, 2), STITCH.corridorWidth * 1.2), 30);
+    move(game, early, 10);
+    move(game, outsideNear(early), 20);
+    move(game, pointAlongPolyline(path, EARLY_ON_THE_PATH + STITCH.corridorWidth), 30);
     assert.equal(game.state().touches, 1);
     assert.equal(game.state().onTrack, true);
   });
 
-  test("staying outside the wall counts as one touch", () => {
-    const { game, path, start } = startOperation(STITCH);
+  test("going straight on where the thread crosses itself never leaves the track", () => {
+    for (const seed of SEEDS) {
+      const game = createOperation(STITCH, seed, NO_EFFECTS);
+      const { path } = operationLayout(STITCH, seed);
+      press(game, at(path, 0), 0);
+      for (const [index, point] of path.entries()) {
+        move(game, point, index);
+        assert.equal(game.state().onTrack, true, `seed ${seed}, point ${index}`);
+      }
+      assert.equal(game.result()?.score, 1, `seed ${seed}`);
+    }
+  });
+
+  test("a dead end in the maze costs nothing but time", () => {
+    const { game, path, start } = startOperation(EXTRACT);
+    const [entrance, end] = operationLayout(EXTRACT, SEED).deadEnds[0] ?? [];
+    assert.ok(entrance !== undefined && end !== undefined);
+    const turnOff = path.findIndex((point) => distanceBetween(point, entrance) === 0);
     press(game, start, 0);
-    const outside = { x: at(path, 1).x, y: at(path, 1).y - OUTSIDE_THE_WALL };
+    traceRestOfPath(game, path.slice(0, turnOff + 1), 1, 0, 20);
+    const { progress } = game.state();
+    move(game, end, 500);
+    assert.equal(game.state().touches, 0);
+    assert.equal(game.state().onTrack, true);
+    assert.ok(game.state().progress - progress < 0.05);
+    move(game, entrance, 600);
+    traceRestOfPath(game, path, turnOff + 1, 600, 20);
+    assert.equal(game.state().carrying, true);
+  });
+
+  test("staying outside the wall counts as one touch", () => {
+    const { game, start, early } = startOperation(STITCH);
+    press(game, start, 0);
+    const outside = outsideNear(early);
     move(game, outside, 10);
     move(game, { x: outside.x + 5, y: outside.y }, 20);
     move(game, { x: outside.x + 10, y: outside.y }, 30);

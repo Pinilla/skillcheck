@@ -31,7 +31,6 @@ const FLANK = at(4, -142);
 const FOLLOW = at(0.84, 0.18);
 const STEP_LENGTH = 34;
 const STEP_LIFT = 26;
-const TUMBLE_MS = 2600;
 
 type Hit = { atMs: number; radius: number };
 
@@ -52,9 +51,6 @@ export function createQuickDrawScene(
       const radius = quickDrawRadius(layout, state.msSinceDraw);
       const hit = state.phase === "finished" && isInside(state.shot, layout.target, radius);
       range.drawBackdrop(ctx);
-      if (state.phase === "steady") {
-        drawTumbleweed(ctx, clockMs);
-      }
       if (hit) {
         hitAtMs ??= clockMs;
         drawBrokenTarget(ctx, layout.target, radius, clockMs - hitAtMs);
@@ -205,21 +201,4 @@ function drawWeakSpot(ctx: Canvas, spot: Point, radius: number) {
   ctx.fillStyle = "rgba(255, 236, 150, 0.35)";
   ctx.fill(oval(spot.x, spot.y, radius * 1.8));
   drawTarget(ctx, spot, radius);
-}
-
-function drawTumbleweed(ctx: Canvas, clockMs: number) {
-  const share = (clockMs % TUMBLE_MS) / TUMBLE_MS;
-  const brush = createBrush(ctx);
-  const x = -40 + share * 1040;
-  const y = 440 - Math.abs(Math.sin(share * Math.PI * 5)) * 46;
-  ctx.fillStyle = "rgba(60, 25, 45, 0.35)";
-  ctx.fill(oval(x, 470, 26, 6));
-  brush.turned(at(x, y), share * 16, () => {
-    brush.solid(oval(0, 0, 28), "#c08a4a");
-    brush.outline(
-      svg("M-24 -8 Q0 -30 22 -10 M-26 6 Q4 26 25 6 M-12 -24 Q12 0 -8 25 M12 -24 Q-14 4 14 23"),
-      3,
-    );
-    brush.outline(oval(0, 0, 13), 3);
-  });
 }

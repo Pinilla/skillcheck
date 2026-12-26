@@ -23,7 +23,7 @@ export function drawHud(ctx: Canvas, { timeLeft, hint = "", signal = "", efficie
     drawWords(ctx, `${efficiency}%`, { x: 940, y: 40 }, { size: 28, color: GOLD, align: "right" });
   }
   if (signal !== "") {
-    drawWords(ctx, signal, { x: 480, y: 80 }, { size: 42, color: CREAM });
+    drawWords(ctx, signal, { x: 480, y: 50 }, { size: 34, color: CREAM });
   }
 }
 
