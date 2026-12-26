@@ -1,11 +1,10 @@
 import type { Point } from "../../game/geometry.ts";
 import { INK, at, createBrush, oval, svg, type Canvas } from "./brush.ts";
+import { SKIN, STEEL } from "./colors.ts";
 
 const SCALE = 1.45;
 const KICK_MS = 260;
-const STEEL = "#aab4c8";
 const COAT = "#e07a2c";
-const SKIN = "#f2b88c";
 const GRIP = "#4a2a1c";
 
 export function muzzlePoint(aim: Point): Point {
@@ -33,24 +32,15 @@ export function drawRevolver(ctx: Canvas, aim: Point, msSinceShot: number) {
 }
 
 export function drawCrosshair(ctx: Canvas, { x, y }: Point) {
-  for (const [color, width] of [
-    [INK, 6],
-    ["#ffffff", 2.5],
+  const crosshair = oval(x, y, 13);
+  for (const [dx, dy] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
   ] as const) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.arc(x, y, 13, 0, Math.PI * 2);
-    for (const [dx, dy] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ] as const) {
-      ctx.moveTo(x + dx * 9, y + dy * 9);
-      ctx.lineTo(x + dx * 21, y + dy * 21);
-    }
-    ctx.stroke();
+    crosshair.moveTo(x + dx * 9, y + dy * 9);
+    crosshair.lineTo(x + dx * 21, y + dy * 21);
   }
+  createBrush(ctx).rimmed(crosshair, 2.5, "#ffffff", 3.5);
 }

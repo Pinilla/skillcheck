@@ -7,8 +7,9 @@ import {
   type HeartbeatState,
 } from "../../game/minigames/heartbeat.ts";
 import type { Point } from "../../game/geometry.ts";
-import type { Judgement } from "../../game/minigames/rhythm.ts";
+import type { Judgement } from "../../game/minigames/timing.ts";
 import { at, createBrush, oval, svg, type Canvas } from "../art/brush.ts";
+import { BLUE, GOLD, GREEN } from "../art/colors.ts";
 import { sharedCave } from "../art/cave.ts";
 import { createHero } from "../art/heroes.ts";
 import { dim } from "../art/still.ts";
@@ -29,9 +30,9 @@ const SIGNALS: Record<HeartbeatPart, string> = {
   follow: "Listen...",
 };
 const JUDGEMENT_COLORS: Record<Judgement, string> = {
-  perfect: "#f2c14e",
-  great: "#6fe07a",
-  good: "#7fc8f8",
+  perfect: GOLD,
+  great: GREEN,
+  good: BLUE,
   miss: "#33234c",
 };
 

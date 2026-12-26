@@ -1,10 +1,11 @@
 import { createActor } from "./art/actor.ts";
 import { INK, at, type Canvas } from "./art/brush.ts";
+import { CREAM, GOLD } from "./art/colors.ts";
 import { sharedCave } from "./art/cave.ts";
 import { createDragon } from "./art/dragon.ts";
 import { createHero, type Hero } from "./art/heroes.ts";
 import { HEIGHT, WIDTH } from "./art/still.ts";
-import { CREAM, GOLD, drawWords, wrappedLines } from "./art/words.ts";
+import { drawWords, wrappedLines } from "./art/words.ts";
 import { button, element, showScene } from "./dom.ts";
 import type { Screen, Size } from "./screen.ts";
 

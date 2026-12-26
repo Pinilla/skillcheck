@@ -1,7 +1,8 @@
 import type { Point } from "../../game/geometry.ts";
 import { playSound } from "../sound/effects.ts";
 import type { Canvas } from "./brush.ts";
-import { GOLD, drawWords } from "./words.ts";
+import { GOLD } from "./colors.ts";
+import { drawWords } from "./words.ts";
 
 export type Countdown = {
   draw(ctx: Canvas, leftMs: number): void;

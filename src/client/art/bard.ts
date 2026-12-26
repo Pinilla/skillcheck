@@ -1,6 +1,7 @@
 import type { Point } from "../../game/geometry.ts";
 import type { Clip, Cue, Frame, Pose } from "./actor.ts";
 import { INK, at, blob, oval, svg, tube, type Brush } from "./brush.ts";
+import { GOLD } from "./colors.ts";
 import { PERSON_CLIPS, createPerson, drawEyes, drawSmile } from "./person.ts";
 
 const TUNIC = "#8e5cc7";
@@ -10,7 +11,6 @@ const HAT = "#6f42a8";
 const SKIN = "#f6bf9c";
 const HAIR = "#4a2b3f";
 const SCARF = "#3fb39b";
-const GOLD = "#f2c14e";
 const LUTE = "#eba53d";
 const NECK_WOOD = "#7d4526";
 const STRUM_BEAT_MS = 300;

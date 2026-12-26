@@ -10,10 +10,11 @@ import {
   tube,
   type Canvas,
 } from "../art/brush.ts";
+import { RED } from "../art/colors.ts";
 import { sharedCave } from "../art/cave.ts";
 import { dragonColors, type DragonColors } from "../art/dragon.ts";
 import { WIDTH } from "../art/still.ts";
-import { RED, drawWords } from "../art/words.ts";
+import { drawWords } from "../art/words.ts";
 import {
   DRAGON_PLACE,
   createDefenders,

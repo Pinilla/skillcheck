@@ -1,5 +1,11 @@
 import type { RhythmLayout } from "../../game/minigames/rhythm.ts";
-import type { NoiseVoice, ToneVoice, Voice } from "./voices.ts";
+import {
+  heldTone,
+  type NoiseVoice,
+  type TimedVoice,
+  type ToneVoice,
+  type Voice,
+} from "./voices.ts";
 
 type Chord = readonly [root: number, third: number, fifth: number];
 
@@ -12,11 +18,6 @@ export type Song = {
   kickEvery: number;
   snareEvery: number;
   hats: boolean;
-};
-
-export type SongPart = {
-  atMs: number;
-  voice: Voice;
 };
 
 export type SoundingChord = {
@@ -91,7 +92,7 @@ export function songFor(abilityId: string): Song {
   return SONGS[abilityId] ?? ANTHEM;
 }
 
-export function songParts(song: Song, layout: RhythmLayout): SongPart[] {
+export function songParts(song: Song, layout: RhythmLayout): TimedVoice[] {
   const beatMs = beatLength(layout);
   return [
     ...countIn(layout, beatMs),
@@ -116,11 +117,11 @@ function beatLength(layout: RhythmLayout): number {
   return first === undefined || second === undefined ? FALLBACK_BEAT_MS : second - first;
 }
 
-function countIn(layout: RhythmLayout, beatMs: number): SongPart[] {
+function countIn(layout: RhythmLayout, beatMs: number): TimedVoice[] {
   const firstBeatMs = layout.beatTimesMs[0] ?? 0;
   return Array.from({ length: COUNT_IN_BEATS }, (_, index) => ({
     atMs: firstBeatMs - (COUNT_IN_BEATS - index) * beatMs,
-    voice: note("square", 880, 0.05, 0.08),
+    voice: heldTone("square", 880, 0.05, 0.08),
   })).filter((part) => part.atMs >= 0);
 }
 
@@ -130,13 +131,15 @@ function beatParts(
   atMs: number,
   beat: number,
   beatMs: number,
-): SongPart[] {
+): TimedVoice[] {
   const chord = chordAt(song, layout, atMs);
   const beatSeconds = beatMs / 1000;
-  const voices: Voice[] = [note(song.bassWave, chord.bass, beatSeconds * 0.9, 0.16)];
+  const voices: Voice[] = [heldTone(song.bassWave, chord.bass, beatSeconds * 0.9, 0.16)];
   if (beat % song.beatsPerChord === 0) {
     const padSeconds = beatSeconds * song.beatsPerChord;
-    voices.push(...chord.pad.map((hertz) => note("sawtooth", hertz, padSeconds, song.padVolume)));
+    voices.push(
+      ...chord.pad.map((hertz) => heldTone("sawtooth", hertz, padSeconds, song.padVolume)),
+    );
   }
   if (beat % song.kickEvery === 0) {
     voices.push(KICK);
@@ -172,10 +175,6 @@ const HAT: NoiseVoice = {
   seconds: 0.04,
   volume: 0.12,
 };
-
-function note(wave: OscillatorType, hertz: number, seconds: number, volume: number): ToneVoice {
-  return { kind: "tone", wave, fromHertz: hertz, toHertz: hertz, seconds, volume };
-}
 
 function hertzOf(midiNote: number): number {
   return 440 * 2 ** ((midiNote - 69) / 12);

@@ -1,21 +1,23 @@
-import { ARENA } from "../arena.ts";
 import { clampToUnit } from "../geometry.ts";
 import { createRandom, type Random } from "../random.ts";
 import {
+  byFierceness,
   byTime,
   easeOf,
   movesOf,
   paceOf,
+  standInRow,
   type DefenseGame,
   type DefenseMove,
   type DefenseSetup,
   type MovesByDefender,
+  type StandingDefender,
   type Verdict,
 } from "./defense.ts";
 
 export type Burst = { atMs: number; endMs: number; lanes: number[] };
 
-export type FlameBlocker = { id: string; x: number; ease: number };
+export type FlameBlocker = StandingDefender & { ease: number };
 
 export type FlameLayout = {
   blockers: FlameBlocker[];
@@ -52,7 +54,7 @@ export function flameLayout(setup: DefenseSetup): FlameLayout {
   const random = createRandom(setup.seed);
   const pace = paceOf(setup);
   const lanes = setup.defenderIds.length;
-  const total = setup.fierce ? BURSTS.fierce : BURSTS.calm;
+  const total = byFierceness(setup, BURSTS);
   const bursts: Burst[] = [];
   let atMs = FIRST_BURST_MS;
   let lane = Math.floor(random.next() * lanes);
@@ -63,7 +65,11 @@ export function flameLayout(setup: DefenseSetup): FlameLayout {
     atMs = endMs + restAfter(everyone, lanes) * pace;
     lane = anotherLane(random, lane, lanes);
   }
-  return { bursts, blockers: placeBlockers(setup) };
+  const blockers = standInRow(setup, LANE_GAP).map((place) => ({
+    ...place,
+    ease: easeOf(setup, place.id),
+  }));
+  return { bursts, blockers };
 }
 
 export function currentBurst(layout: FlameLayout, nowMs: number): Burst | undefined {
@@ -132,15 +138,6 @@ function brace(bracing: Bracing, holding: boolean, ease: number) {
 
 function isHolding(moves: readonly DefenseMove[], nowMs: number): boolean {
   return moves.findLast(({ atMs }) => atMs <= nowMs)?.kind === "press";
-}
-
-function placeBlockers(setup: DefenseSetup): FlameBlocker[] {
-  const first = ARENA.width / 2 - (LANE_GAP * (setup.defenderIds.length - 1)) / 2;
-  return setup.defenderIds.map((id, lane) => ({
-    id,
-    x: first + LANE_GAP * lane,
-    ease: easeOf(setup, id),
-  }));
 }
 
 function restAfter(everyone: boolean, lanes: number): number {

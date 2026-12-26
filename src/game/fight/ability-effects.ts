@@ -1,5 +1,6 @@
 import { ALL_EFFECTS } from "../effects.ts";
 import type { Outcome } from "../outcome.ts";
+import { percentText } from "../wording.ts";
 import { damageDragon } from "./dragon-health.ts";
 import { FIGHT_SETTINGS, type AbilityRule } from "./rules.ts";
 import {
@@ -7,6 +8,7 @@ import {
   activeDebuffs,
   healFighter,
   livingFighters,
+  namesOf,
   noDebuffs,
   type EventDetails,
   type Fighter,
@@ -34,15 +36,11 @@ export function applyEffect(context: EffectContext) {
   const scaled = (base: number) => Math.round(base * outcome.power);
   const scaledBlock = (base: number) => Math.min(FIGHT_SETTINGS.maxBlock, base * outcome.power);
   switch (effect.kind) {
-    case "damage":
-      damageDragon(
-        draft,
-        [user],
-        scaled(effect.base),
-        note,
-        `${label} for ${scaled(effect.base)} damage.`,
-      );
+    case "damage": {
+      const amount = scaled(effect.base);
+      damageDragon(draft, [user], amount, note, `${label} for ${amount} damage.`);
       return;
+    }
     case "mend":
       mend(context, ally, scaled(effect.perTurn), effect.turns);
       return;
@@ -117,10 +115,6 @@ function othersStanding(draft: FightState, user: Fighter): Fighter[] {
   return livingFighters(draft).filter((fighter) => fighter !== user);
 }
 
-function namesOf(fighters: readonly Fighter[]): string {
-  return fighters.map(({ name }) => name).join(", ");
-}
-
 function mend(
   { note, label, user }: EffectContext,
   target: Fighter | undefined,
@@ -175,7 +169,7 @@ function guardOthers({ draft, note, user, label }: EffectContext, block: number)
     fighter.block = block;
     fighter.guardedBy = user.id;
   }
-  note(`${label}. Next dragon turn, ${percent(block)}% less damage to ${namesOf(others)}.`, {
+  note(`${label}. Next dragon turn, ${percentText(block)} less damage to ${namesOf(others)}.`, {
     tone: "gain",
     at: DRAGON_ID,
     popup: "Insulted!",
@@ -212,7 +206,7 @@ function guard({ note, label, user }: EffectContext, target: Fighter | undefined
   target.block = block;
   target.guardedBy = user.id;
   note(
-    `${label}. ${target.name} takes ${percent(block)}% less damage next dragon turn.`,
+    `${label}. ${target.name} takes ${percentText(block)} less damage next dragon turn.`,
     helpedBy(user, target, "Guarded", "shield"),
   );
 }
@@ -236,7 +230,7 @@ function inspire({ draft, note, label, user, outcome }: EffectContext) {
 function weaken({ draft, note, label, user }: EffectContext, weakening: number) {
   draft.dragon.weakening = weakening;
   draft.dragon.weakenedBy = user.id;
-  note(`${label}. The dragon's next attacks deal ${percent(weakening)}% less.`, {
+  note(`${label}. The dragon's next attacks deal ${percentText(weakening)} less.`, {
     tone: "gain",
     at: DRAGON_ID,
     popup: "Weakened",
@@ -295,8 +289,4 @@ function removeLongestDebuff(fighter: Fighter) {
     fighter.debuffs[effect] > fighter.debuffs[best] ? effect : best,
   );
   fighter.debuffs[longest] = 0;
-}
-
-function percent(fraction: number): number {
-  return Math.round(fraction * 100);
 }

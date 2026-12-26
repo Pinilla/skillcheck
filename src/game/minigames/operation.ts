@@ -1,6 +1,7 @@
 import { aimPoint } from "../arena.ts";
 import type { Effects } from "../effects.ts";
 import {
+  clamp,
   clampToUnit,
   distanceBetween,
   polylineLength,
@@ -10,19 +11,20 @@ import {
   stepsBetween,
   type Point,
 } from "../geometry.ts";
+import { firstOf, itemAt, lastOf } from "../lists.ts";
+import { countOrNoneText } from "../wording.ts";
 import { generateOperationPath, type PathShape } from "./operation-path.ts";
 import {
   createScoringLog,
   failure,
   secondsText,
-  success,
   toEfficiency,
   type Minigame,
   type MinigameInput,
   type MinigameResult,
   type ScoringEvent,
 } from "./minigame.ts";
-import { surgeonScore } from "./surgeon-score.ts";
+import { parTimes, timedScore, type ParTimes } from "./par-time.ts";
 import { createTrail } from "./trail.ts";
 
 export type OperationRoute = "one-way" | "there-and-back";
@@ -38,7 +40,7 @@ export type OperationSettings = {
   timeLimitFactor: number;
 };
 
-export type OperationLayout = {
+export type OperationLayout = ParTimes & {
   path: Point[];
   deadEnds: Point[][];
   route: OperationRoute;
@@ -47,8 +49,6 @@ export type OperationLayout = {
   carryRadius: number;
   padRadius: number;
   length: number;
-  parTimeMs: number;
-  timeLimitMs: number;
 };
 
 export type OperationPhase = "waiting" | "operating" | "finished";
@@ -81,7 +81,6 @@ export function operationLayout(settings: OperationSettings, seed: number): Oper
   const { path, deadEnds } = generateOperationPath(settings.shape, settings.corridorWidth, seed);
   const legs = settings.route === "there-and-back" ? [path, [...path].reverse()] : [path];
   const length = polylineLength(path);
-  const parTimeMs = Math.round(((length * legs.length) / settings.parSpeed) * 1000);
   return {
     path,
     deadEnds,
@@ -91,8 +90,7 @@ export function operationLayout(settings: OperationSettings, seed: number): Oper
     carryRadius: settings.carryRadius,
     padRadius: Math.max(20, settings.corridorWidth / 2 + 6),
     length,
-    parTimeMs,
-    timeLimitMs: Math.round(parTimeMs * settings.timeLimitFactor),
+    ...parTimes(length * legs.length, settings.parSpeed, settings.timeLimitFactor),
   };
 }
 
@@ -129,7 +127,7 @@ export function createOperation(
     const position = aimPoint(event.position, effects);
     if (phase === "waiting") {
       needle = position;
-      if (event.kind === "press" && isInPad(position, firstPoint(layout.path))) {
+      if (event.kind === "press" && isInPad(position, firstOf(layout.path))) {
         startOperating(event.atMs);
       }
       return;
@@ -150,8 +148,7 @@ export function createOperation(
   }
 
   function runOutOfTime(nowMs: number) {
-    scoring.add(nowMs, "Out of time!", "loss");
-    finishWith(failure("Ran out of time."));
+    finishWith(scoring.runOutOfTime(nowMs));
   }
 
   function startOperating(atMs: number) {
@@ -195,8 +192,8 @@ export function createOperation(
   function isInsideWalls(point: Point): boolean {
     const clearance = layout.corridorWidth / 2 - (isCarrying() ? layout.carryRadius : 0);
     return (
-      isInPad(point, firstPoint(layout.path)) ||
-      isInPad(point, lastPoint(layout.path)) ||
+      isInPad(point, firstOf(layout.path)) ||
+      isInPad(point, lastOf(layout.path)) ||
       [layout.path, ...layout.deadEnds].some((corridor) => isNear(corridor, point, clearance))
     );
   }
@@ -213,9 +210,9 @@ export function createOperation(
 
   function finishTrace(atMs: number) {
     const elapsed = atMs - startedAtMs;
-    const score = scoreAt(elapsed);
-    scoring.add(atMs, `Efficiency ${toEfficiency(score)}`, "gain", legEnd());
-    finishWith(success(score, `Finished in ${secondsText(elapsed)} with ${touchesText()}.`));
+    const touchesText = countOrNoneText(touches, "wall touch", "wall touches");
+    const summary = `Finished in ${secondsText(elapsed)} with ${touchesText}.`;
+    finishWith(scoring.succeed(atMs, scoreAt(elapsed), summary, legEnd()));
   }
 
   function isCarrying(): boolean {
@@ -223,15 +220,11 @@ export function createOperation(
   }
 
   function currentLeg(): readonly Point[] {
-    const leg = layout.legs[legIndex];
-    if (leg === undefined) {
-      throw new Error(`operation has no leg ${legIndex}`);
-    }
-    return leg;
+    return itemAt(layout.legs, legIndex);
   }
 
   function legEnd(): Point {
-    return lastPoint(currentLeg());
+    return lastOf(currentLeg());
   }
 
   function touchWall(at: Point, atMs: number) {
@@ -245,7 +238,7 @@ export function createOperation(
       finishWith(failure(tooManyTouchesText()));
       return;
     }
-    scoring.add(atMs, `-${toEfficiency(settings.touchPenalty)} Wall touch`, "loss", at);
+    scoring.penalize(atMs, settings.touchPenalty, "Wall touch", at);
   }
 
   function tooManyTouchesText(): string {
@@ -260,27 +253,13 @@ export function createOperation(
   }
 
   function scoreAt(elapsedMs: number): number {
-    return surgeonScore({
+    const { parTimeMs, timeLimitMs } = layout;
+    return timedScore({
       elapsedMs,
-      parTimeMs: layout.parTimeMs,
-      timeLimitMs: layout.timeLimitMs,
-      mistakes: touches,
-      mistakePenalty: settings.touchPenalty,
+      parTimeMs,
+      timeLimitMs,
+      penalty: settings.touchPenalty * touches,
     });
-  }
-
-  function efficiency(): number {
-    if (result !== undefined) {
-      return toEfficiency(result.score);
-    }
-    return toEfficiency(scoreAt(elapsedMs()));
-  }
-
-  function touchesText(): string {
-    if (touches === 0) {
-      return "no wall touches";
-    }
-    return touches === 1 ? "1 wall touch" : `${touches} wall touches`;
   }
 
   function hasRunOutOfTime(nowMs: number): boolean {
@@ -302,7 +281,7 @@ export function createOperation(
       return 0;
     }
     const endMs = finishedAtMs ?? latestMs;
-    return Math.min(layout.timeLimitMs, Math.max(0, endMs - startedAtMs));
+    return clamp(endMs - startedAtMs, 0, layout.timeLimitMs);
   }
 
   return {
@@ -333,7 +312,7 @@ export function createOperation(
       trail: trail.points(),
       elapsedMs: elapsedMs(),
       timeLimitMs: layout.timeLimitMs,
-      efficiency: efficiency(),
+      efficiency: toEfficiency(result?.score ?? scoreAt(elapsedMs())),
       events: scoring.events(),
     }),
     result: () => result,
@@ -342,20 +321,4 @@ export function createOperation(
 
 function isNear(corridor: readonly Point[], point: Point, distance: number): boolean {
   return projectOntoPolyline(corridor, point).distance <= distance;
-}
-
-function firstPoint(points: readonly Point[]): Point {
-  const point = points[0];
-  if (point === undefined) {
-    throw new Error("operation path is empty");
-  }
-  return point;
-}
-
-function lastPoint(points: readonly Point[]): Point {
-  const point = points[points.length - 1];
-  if (point === undefined) {
-    throw new Error("operation path is empty");
-  }
-  return point;
 }

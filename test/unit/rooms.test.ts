@@ -66,6 +66,18 @@ function roomWithTwo(guestClass: ClassId = "bard") {
   return { host, guest, code };
 }
 
+function roomInFight() {
+  const party = roomWithTwo();
+  party.host.say({ type: "start-fight" });
+  return party;
+}
+
+function roomWithHostPlaying() {
+  const party = roomWithTwo();
+  party.host.say({ type: "play", actionId: "quick-draw", effects: [] });
+  return { ...party, turnId: party.host.last("turn").turn.turnId };
+}
+
 describe("rooms", () => {
   test("creating a room hands back a four-letter code", () => {
     startRooms();
@@ -127,16 +139,13 @@ describe("rooms", () => {
   });
 
   test("a second minigame waits until the first one ends", () => {
-    const { host, guest } = roomWithTwo();
-    host.say({ type: "play", actionId: "quick-draw", effects: [] });
+    const { guest } = roomWithHostPlaying();
     guest.say({ type: "play", actionId: "anthem", effects: [] });
     assert.equal(guest.last("error").message, "Wait for the current minigame to end.");
   });
 
   test("the player's start time and steps reach the watchers but not the player", () => {
-    const { host, guest } = roomWithTwo();
-    host.say({ type: "play", actionId: "quick-draw", effects: [] });
-    const turnId = host.last("turn").turn.turnId;
+    const { host, guest, turnId } = roomWithHostPlaying();
     const steps = [{ kind: "advance" as const, atMs: 1016 }];
     host.say({ type: "begin", turnId, startMs: 1000 });
     host.say({ type: "steps", turnId, steps });
@@ -146,17 +155,13 @@ describe("rooms", () => {
   });
 
   test("steps from someone who isn't playing are ignored", () => {
-    const { host, guest } = roomWithTwo();
-    host.say({ type: "play", actionId: "quick-draw", effects: [] });
-    const turnId = host.last("turn").turn.turnId;
+    const { host, guest, turnId } = roomWithHostPlaying();
     guest.say({ type: "begin", turnId, startMs: 5 });
     assert.equal(host.all("begin").length, 0);
   });
 
   test("finishing hands the result to the watchers and frees the room", () => {
-    const { host, guest } = roomWithTwo();
-    host.say({ type: "play", actionId: "quick-draw", effects: [] });
-    const turnId = host.last("turn").turn.turnId;
+    const { host, guest, turnId } = roomWithHostPlaying();
     const result = { failed: false, score: 0.8, summary: "Bullseye in 400 ms." };
     host.say({ type: "finish", turnId, result });
     assert.deepEqual(guest.last("finish"), { type: "finish", turnId, result, final: true });
@@ -164,9 +169,7 @@ describe("rooms", () => {
   });
 
   test("someone joining mid-minigame gets the turn and every step so far", () => {
-    const { host, code } = roomWithTwo();
-    host.say({ type: "play", actionId: "quick-draw", effects: [] });
-    const turnId = host.last("turn").turn.turnId;
+    const { host, code, turnId } = roomWithHostPlaying();
     host.say({ type: "begin", turnId, startMs: 1000 });
     host.say({ type: "steps", turnId, steps: [{ kind: "advance", atMs: 1010 }] });
     host.say({ type: "steps", turnId, steps: [{ kind: "advance", atMs: 1020 }] });
@@ -214,8 +217,7 @@ describe("rooms", () => {
   });
 
   test("when the player drops out mid-minigame the turn is cancelled", () => {
-    const { host, guest } = roomWithTwo();
-    host.say({ type: "play", actionId: "quick-draw", effects: [] });
+    const { host, guest } = roomWithHostPlaying();
     host.session.disconnect();
     assert.equal(guest.last("cancelled").reason, "Ann dropped out.");
     assert.equal(guest.last("room").room.busy, false);
@@ -255,8 +257,7 @@ describe("rooms", () => {
   });
 
   test("starting a fight puts every connected player in it", () => {
-    const { host, guest } = roomWithTwo();
-    host.say({ type: "start-fight" });
+    const { host, guest } = roomInFight();
     const fight = guest.last("fight").fight;
     assert.deepEqual(
       fight.fighters.map((fighter) => fighter.name),
@@ -266,8 +267,7 @@ describe("rooms", () => {
   });
 
   test("a fight ability plays its minigame, then its result hits the dragon", () => {
-    const { host, guest } = roomWithTwo();
-    host.say({ type: "start-fight" });
+    const { host, guest } = roomInFight();
     host.say({ type: "fight-ability", abilityId: "quick-draw", seed: 3 });
     const turn = guest.last("turn").turn;
     assert.deepEqual(turn.play, { actionId: "quick-draw", seed: 3, effects: [] });
@@ -279,30 +279,26 @@ describe("rooms", () => {
   });
 
   test("free play waits until the fight is over", () => {
-    const { host } = roomWithTwo();
-    host.say({ type: "start-fight" });
+    const { host } = roomInFight();
     host.say({ type: "play", actionId: "quick-draw", effects: [] });
     assert.equal(host.last("error").message, "Finish the fight first.");
   });
 
   test("when the fighter whose turn it is drops, their turn is skipped", () => {
-    const { host, guest } = roomWithTwo();
-    host.say({ type: "start-fight" });
+    const { host, guest } = roomInFight();
     host.session.disconnect();
     assert.equal(guest.last("fight").fight.activeId, guest.last("joined").playerId);
   });
 
   test("someone who leaves mid-fight is out of it", () => {
-    const { host, guest } = roomWithTwo();
-    host.say({ type: "start-fight" });
+    const { host, guest } = roomInFight();
     guest.say({ type: "leave" });
     const ben = host.last("fight").fight.fighters[1];
     assert.equal(ben?.downed, true);
   });
 
   test("someone who reconnects mid-fight gets the fight back", () => {
-    const { host, guest, code } = roomWithTwo();
-    host.say({ type: "start-fight" });
+    const { guest, code } = roomInFight();
     const guestId = guest.last("joined").playerId;
     guest.session.disconnect();
     const back = connectClient();
@@ -311,8 +307,7 @@ describe("rooms", () => {
   });
 
   test("skipping a turn hands it to the next fighter for everyone", () => {
-    const { host, guest } = roomWithTwo();
-    host.say({ type: "start-fight" });
+    const { host, guest } = roomInFight();
     host.say({ type: "skip-turn" });
     assert.equal(guest.last("fight").fight.activeId, guest.last("joined").playerId);
   });

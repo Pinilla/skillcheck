@@ -3,14 +3,17 @@ import { distanceBetween, interpolate, type Point } from "../geometry.ts";
 import { createRandom, type Random } from "../random.ts";
 import {
   DEFENSE_FLOOR,
+  byFierceness,
   byTime,
   easeOf,
   movesOf,
   paceOf,
+  pressesUntil,
+  standInRow,
   type DefenseGame,
-  type DefenseMove,
   type DefenseSetup,
   type MovesByDefender,
+  type StandingDefender,
   type Verdict,
 } from "./defense.ts";
 
@@ -22,7 +25,7 @@ export type FlyingImp = {
   wobble: number;
 };
 
-export type ImpSwatter = { id: string; x: number; reach: number };
+export type ImpSwatter = StandingDefender & { reach: number };
 
 export type ImpsLayout = {
   swatters: ImpSwatter[];
@@ -73,17 +76,18 @@ export const IMPS_DIVE: DefenseGame<ImpsLayout> = {
 export function impsLayout(setup: DefenseSetup): ImpsLayout {
   const random = createRandom(setup.seed);
   const pace = paceOf(setup);
-  const imps = Array.from(
-    { length: setup.fierce ? IMPS.fierce : IMPS.calm },
-    (_, index): FlyingImp => ({
-      atMs: FIRST_IMP_MS + index * IMP_EVERY_MS * pace,
-      flightMs: FLIGHT_MS * pace,
-      from: entryPoint(random),
-      target: index % setup.defenderIds.length,
-      wobble: random.between(25, 60),
-    }),
-  );
-  return { imps, swatters: placeSwatters(setup) };
+  const imps = Array.from({ length: byFierceness(setup, IMPS) }, (_, index): FlyingImp => ({
+    atMs: FIRST_IMP_MS + index * IMP_EVERY_MS * pace,
+    flightMs: FLIGHT_MS * pace,
+    from: entryPoint(random),
+    target: index % setup.defenderIds.length,
+    wobble: random.between(25, 60),
+  }));
+  const swatters = standInRow(setup, SWATTER_GAP).map((place) => ({
+    ...place,
+    reach: REACH * easeOf(setup, place.id),
+  }));
+  return { imps, swatters };
 }
 
 export function impPosition(layout: ImpsLayout, imp: FlyingImp, nowMs: number): Point {
@@ -106,10 +110,11 @@ export function impFate(verdicts: readonly Verdict[], beat: number): ImpFate {
 function swingsOf(layout: ImpsLayout, moves: MovesByDefender, untilMs: number): Swing[] {
   return layout.swatters
     .flatMap((swatter) =>
-      movesOf(moves, swatter.id)
-        .filter((move): move is DefenseMove & { kind: "press" } => move.kind === "press")
-        .filter(({ atMs }) => atMs <= untilMs)
-        .map(({ atMs, at }) => ({ atMs, at, swatter })),
+      pressesUntil(movesOf(moves, swatter.id), untilMs).map(({ atMs, at }) => ({
+        atMs,
+        at,
+        swatter,
+      })),
     )
     .toSorted(byTime);
 }
@@ -144,15 +149,6 @@ function landings(layout: ImpsLayout, swatted: ReadonlySet<number>, untilMs: num
     }
     return [{ defenderId, atMs, beat, tone: "hit", text: "Scratch!", damage: DAMAGE }];
   });
-}
-
-function placeSwatters(setup: DefenseSetup): ImpSwatter[] {
-  const first = ARENA.width / 2 - (SWATTER_GAP * (setup.defenderIds.length - 1)) / 2;
-  return setup.defenderIds.map((id, index) => ({
-    id,
-    x: first + SWATTER_GAP * index,
-    reach: REACH * easeOf(setup, id),
-  }));
 }
 
 function entryPoint(random: Random): Point {

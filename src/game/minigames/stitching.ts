@@ -1,24 +1,24 @@
 import { aimPoint } from "../arena.ts";
 import type { Effects } from "../effects.ts";
 import { distanceBetween, stepsBetween, type Point } from "../geometry.ts";
+import { countOrNoneText } from "../wording.ts";
 import {
   createScoringLog,
   failure,
   secondsText,
-  success,
   toEfficiency,
   type Minigame,
   type MinigameInput,
   type MinigameResult,
   type ScoringEvent,
 } from "./minigame.ts";
+import { timedScore } from "./par-time.ts";
 import {
   stitchingLayout,
   type Gate,
   type StitchingLayout,
   type StitchingSettings,
 } from "./stitching-layout.ts";
-import { surgeonScore } from "./surgeon-score.ts";
 import { createTrail, type Trail } from "./trail.ts";
 
 export type StitchingPhase = "waiting" | "sewing" | "finished";
@@ -80,8 +80,7 @@ export function createStitching(
     }
     latestMs = Math.max(latestMs, nowMs);
     if (phase === "sewing" && nowMs - startedAtMs > layout.timeLimitMs) {
-      scoring.add(nowMs, "Out of time!", "loss");
-      finishWith(failure("Ran out of time."));
+      finishWith(scoring.runOutOfTime(nowMs));
     }
   }
 
@@ -159,13 +158,13 @@ export function createStitching(
       finishWith(failure(`Slipped ${slips} times. Only ${settings.allowedSlips} are allowed.`));
       return;
     }
-    scoring.add(atMs, `-${toEfficiency(settings.slipPenalty)} ${mistake}`, "loss", point);
+    scoring.penalize(atMs, settings.slipPenalty, mistake, point);
   }
 
   function finishSewing(point: Point, atMs: number) {
-    const score = scoreNow();
-    scoring.add(atMs, `Efficiency ${toEfficiency(score)}`, "gain", point);
-    finishWith(success(score, `Sewn up in ${secondsText(elapsedMs())} with ${slipsText(slips)}.`));
+    const slipsText = countOrNoneText(slips, "slip");
+    const summary = `Sewn up in ${secondsText(elapsedMs())} with ${slipsText}.`;
+    finishWith(scoring.succeed(atMs, scoreNow(), summary, point));
   }
 
   function finishWith(finalResult: MinigameResult) {
@@ -174,12 +173,12 @@ export function createStitching(
   }
 
   function scoreNow(): number {
-    return surgeonScore({
+    const { parTimeMs, timeLimitMs } = layout;
+    return timedScore({
       elapsedMs: elapsedMs(),
-      parTimeMs: layout.parTimeMs,
-      timeLimitMs: layout.timeLimitMs,
-      mistakes: slips,
-      mistakePenalty: settings.slipPenalty,
+      parTimeMs,
+      timeLimitMs,
+      penalty: settings.slipPenalty * slips,
     });
   }
 
@@ -225,11 +224,4 @@ function isInFlesh({ x, y }: Point, { flesh }: StitchingLayout): boolean {
 
 function isThrough({ center, radius }: Gate, point: Point): boolean {
   return distanceBetween(point, center) <= radius;
-}
-
-function slipsText(slips: number): string {
-  if (slips === 0) {
-    return "no slips";
-  }
-  return slips === 1 ? "1 slip" : `${slips} slips`;
 }

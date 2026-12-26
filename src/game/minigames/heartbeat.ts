@@ -4,15 +4,20 @@ import { createRandom } from "../random.ts";
 import {
   createScoringLog,
   failure,
-  success,
   toEfficiency,
   type Minigame,
   type MinigameInput,
   type MinigameResult,
   type ScoringEvent,
-  type ScoringTone,
 } from "./minigame.ts";
-import type { Judgement } from "./rhythm.ts";
+import {
+  MISS,
+  createJudgedBeats,
+  widestWindowMs,
+  type Judgement,
+  type JudgementRule,
+  type TimingWindows,
+} from "./timing.ts";
 
 export type HeartbeatSettings = {
   minBeatsPerMinute: number;
@@ -50,27 +55,12 @@ export type HeartbeatState = {
 export const HEART_CENTER = { x: 480, y: 250 };
 export const BEAT_ROW_Y = 440;
 
-type JudgementRule = {
-  judgement: Judgement;
-  windowMs: number;
-  value: number;
-  tone: ScoringTone;
-  text: string;
+const TIMING: TimingWindows = {
+  perfect: { windowMs: 60, value: 1 },
+  great: { windowMs: 120, value: 0.75 },
+  good: { windowMs: 200, value: 0.45 },
 };
-
-const JUDGEMENT_RULES: readonly JudgementRule[] = [
-  { judgement: "perfect", windowMs: 60, value: 1, tone: "gain", text: "Perfect" },
-  { judgement: "great", windowMs: 120, value: 0.75, tone: "gain", text: "Great" },
-  { judgement: "good", windowMs: 200, value: 0.45, tone: "neutral", text: "Good" },
-];
-const MISS_RULE: JudgementRule = {
-  judgement: "miss",
-  windowMs: Infinity,
-  value: 0,
-  tone: "loss",
-  text: "Miss",
-};
-const WIDEST_WINDOW_MS = 200;
+const TEXT_SPOT = { x: HEART_CENTER.x, y: HEART_CENTER.y - 120 };
 const OFF_BEAT_PENALTY = 0.05;
 const TAP_KEY = " ";
 const FAIL_BELOW: Record<HeartbeatPart, number> = { lead: 0.05, follow: 0.3 };
@@ -107,8 +97,7 @@ export function heartbeatFollowLayout(
   leadTaps: readonly number[],
 ): HeartbeatLayout {
   const beatMs = beatLength(settings, seed);
-  const leadFirstBeatMs = settings.leadInMs + settings.countInBeats * beatMs;
-  const shift = settings.leadInMs - leadFirstBeatMs;
+  const shift = -settings.countInBeats * beatMs;
   const beatsMs = Array.from(
     { length: settings.tapBeats - settings.listenBeats },
     (_, beat) => settings.leadInMs + (settings.listenBeats + beat) * beatMs,
@@ -163,14 +152,14 @@ function layoutFor(
     beatsPerMinute: Math.round(60_000 / beatLength(settings, seed)),
     pulsesMs,
     beatsMs,
-    tapsFromMs: firstBeatMs - WIDEST_WINDOW_MS,
-    endMs: lastBeatMs + WIDEST_WINDOW_MS,
+    tapsFromMs: firstBeatMs - widestWindowMs(TIMING),
+    endMs: lastBeatMs + widestWindowMs(TIMING),
     blind: effects.has("blind"),
   };
 }
 
 function createTapAlong(layout: HeartbeatLayout, startMs: number): Minigame<HeartbeatState> {
-  const judgements: (JudgementRule | undefined)[] = layout.beatsMs.map(() => undefined);
+  const beats = createJudgedBeats(layout.beatsMs, TIMING);
   const taps: number[] = [];
   const scoring = createScoringLog();
   let offBeats = 0;
@@ -192,77 +181,57 @@ function createTapAlong(layout: HeartbeatLayout, startMs: number): Minigame<Hear
 
   function judgeTap(msIntoSong: number, atMs: number) {
     const index = nearestOpenBeat(msIntoSong);
-    const beatMs = layout.beatsMs[index];
-    if (beatMs === undefined) {
+    if (index === undefined) {
       offBeats += 1;
-      scoring.add(atMs, `-${toEfficiency(OFF_BEAT_PENALTY)} Off beat`, "loss", textSpot());
+      scoring.penalize(atMs, OFF_BEAT_PENALTY, "Off beat", TEXT_SPOT);
       return;
     }
-    const offset = Math.abs(beatMs - msIntoSong);
-    const rule = JUDGEMENT_RULES.find((candidate) => offset <= candidate.windowMs) ?? MISS_RULE;
-    record(index, rule, atMs);
-  }
-
-  function nearestOpenBeat(msIntoSong: number): number {
-    let nearest = -1;
-    layout.beatsMs.forEach((beatMs, index) => {
-      const offset = Math.abs(beatMs - msIntoSong);
-      const best = layout.beatsMs[nearest];
-      if (
-        judgements[index] === undefined &&
-        offset <= WIDEST_WINDOW_MS &&
-        (best === undefined || offset < Math.abs(best - msIntoSong))
-      ) {
-        nearest = index;
-      }
-    });
-    return nearest;
-  }
-
-  function record(index: number, rule: JudgementRule, atMs: number) {
-    judgements[index] = rule;
-    scoring.add(atMs, rule.text, rule.tone, textSpot());
+    announce(beats.judge(index, msIntoSong), atMs);
     finishIfDone(atMs);
   }
 
-  function missPassedBeats(nowMs: number) {
-    const msIntoSong = nowMs - startMs;
-    layout.beatsMs.forEach((beatMs, index) => {
-      if (judgements[index] === undefined && msIntoSong > beatMs + WIDEST_WINDOW_MS) {
-        record(index, MISS_RULE, nowMs);
-      }
-    });
+  function nearestOpenBeat(msIntoSong: number): number | undefined {
+    const offsets = layout.beatsMs
+      .map((beatMs, index) => ({ index, offset: Math.abs(beatMs - msIntoSong) }))
+      .filter(({ index }) => beats.isInReach(index, msIntoSong))
+      .sort((first, second) => first.offset - second.offset);
+    return offsets[0]?.index;
+  }
+
+  function announce({ text, tone }: JudgementRule, atMs: number) {
+    scoring.add(atMs, text, tone, TEXT_SPOT);
   }
 
   function finishIfDone(nowMs: number) {
-    if (result !== undefined || judgements.some((judgement) => judgement === undefined)) {
+    if (!beats.isDone()) {
       return;
     }
     const finalScore = score(0);
     if (finalScore < FAIL_BELOW[layout.part]) {
-      scoring.add(nowMs, "Flatline", "loss", textSpot());
+      scoring.add(nowMs, "Flatline", "loss", TEXT_SPOT);
       result = failure(FAILURE_TEXT[layout.part]);
       return;
     }
-    scoring.add(nowMs, `Efficiency ${toEfficiency(finalScore)}`, "gain", textSpot());
-    result = success(finalScore, summary());
+    result = scoring.succeed(nowMs, finalScore, summary(), TEXT_SPOT);
   }
 
   function summary(): string {
-    const kept = judgements.filter((rule) => rule !== undefined && rule.value > 0).length;
+    const kept = beats.judgements().filter((judgement) => judgement !== "miss").length;
     return `${KEPT_VERB[layout.part]} ${kept} of ${layout.beatsMs.length} beats.`;
   }
 
-  function score(pendingValue: number): number {
-    const value = judgements.reduce((total, rule) => total + (rule?.value ?? pendingValue), 0);
-    return clampToUnit(value / Math.max(1, layout.beatsMs.length) - offBeats * OFF_BEAT_PENALTY);
+  function score(valueOfOpenBeat: number): number {
+    const share = beats.totalValue(valueOfOpenBeat) / Math.max(1, layout.beatsMs.length);
+    return clampToUnit(share - offBeats * OFF_BEAT_PENALTY);
   }
 
   function advanceTo(nowMs: number) {
     latestMs = Math.max(latestMs, nowMs);
-    if (result === undefined) {
-      missPassedBeats(nowMs);
+    if (result !== undefined) {
+      return;
     }
+    beats.missPassed(nowMs - startMs).forEach(() => announce(MISS, nowMs));
+    finishIfDone(nowMs);
   }
 
   function phase(): HeartbeatPhase {
@@ -272,10 +241,6 @@ function createTapAlong(layout: HeartbeatLayout, startMs: number): Minigame<Hear
     return latestMs - startMs < layout.tapsFromMs ? "listening" : "tapping";
   }
 
-  function efficiency(): number {
-    return toEfficiency(result === undefined ? score(1) : result.score);
-  }
-
   return {
     input,
     advanceTo,
@@ -283,9 +248,9 @@ function createTapAlong(layout: HeartbeatLayout, startMs: number): Minigame<Hear
       phase: phase(),
       layout,
       msSinceStart: latestMs - startMs,
-      judgements: judgements.map((rule) => rule?.judgement),
+      judgements: beats.judgements(),
       taps,
-      efficiency: efficiency(),
+      efficiency: toEfficiency(result?.score ?? score(1)),
       events: scoring.events(),
     }),
     result: () => result,
@@ -297,8 +262,4 @@ function isTap(event: MinigameInput): boolean {
     return event.key === TAP_KEY;
   }
   return event.kind === "press";
-}
-
-function textSpot() {
-  return { x: HEART_CENTER.x, y: HEART_CENTER.y - 120 };
 }

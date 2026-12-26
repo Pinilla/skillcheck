@@ -7,14 +7,15 @@ import {
 } from "../../game/fight/state.ts";
 import type { Point } from "../../game/geometry.ts";
 import { createActor } from "../art/actor.ts";
-import { INK, at, createBrush, oval, polygon, type Canvas } from "../art/brush.ts";
+import { at, createBrush, oval, polygon, type Canvas } from "../art/brush.ts";
+import { BLUE, CREAM, GOLD, GREEN, RED } from "../art/colors.ts";
 import { sharedCave } from "../art/cave.ts";
-import { DRAGON_CLIPS, createDragon } from "../art/dragon.ts";
+import { DRAGON_CHEST, DRAGON_CLIPS, createDragon } from "../art/dragon.ts";
 import { createEffects } from "../art/effects.ts";
 import { createHero, type Hero } from "../art/heroes.ts";
 import { drawPill } from "../art/hud.ts";
 import { TONE_COLORS } from "../art/popups.ts";
-import { CREAM, GOLD, GREEN, RED, drawWords } from "../art/words.ts";
+import { drawWords } from "../art/words.ts";
 import { createHeroMoves } from "./hero-moves.ts";
 
 export type Staging = { landsAfterMs: number; lastsMs: number };
@@ -122,7 +123,7 @@ export function createFightStage(): FightStage {
 
   function chestOf(id: string): Point {
     return id === DRAGON_ID
-      ? dragon.pointAt(-71, -176)
+      ? dragon.pointAt(DRAGON_CHEST.x, DRAGON_CHEST.y)
       : (figures.get(id)?.hero.pointAt(0, -CHEST_HEIGHT) ?? dragon.place);
   }
 
@@ -237,14 +238,7 @@ function drawShield(ctx: Canvas, center: Point) {
   const bubble = oval(center.x, center.y, 62, 76);
   ctx.fillStyle = "rgba(127, 200, 248, 0.2)";
   ctx.fill(bubble);
-  for (const [color, width] of [
-    [INK, 9],
-    ["#7fc8f8", 5],
-  ] as const) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.stroke(bubble);
-  }
+  createBrush(ctx).rimmed(bubble, 5, BLUE);
 }
 
 function drawTurnMarker(ctx: Canvas, head: Point, clockMs: number) {

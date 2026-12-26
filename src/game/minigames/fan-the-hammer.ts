@@ -1,11 +1,11 @@
 import { aimPoint } from "../arena.ts";
 import type { Effects } from "../effects.ts";
 import { distanceBetween, type Point } from "../geometry.ts";
+import { itemAt } from "../lists.ts";
 import { createRandom } from "../random.ts";
 import {
   createScoringLog,
   failure,
-  success,
   toEfficiency,
   type Minigame,
   type MinigameInput,
@@ -154,17 +154,20 @@ export function createFanTheHammer(
   }
 
   function finishIfDone(nowMs: number) {
-    const unresolved = layout.targets.length - hitCount() - escaped.size;
-    if (unresolved > 0 && bulletsLeft > 0) {
+    if (hitsStillPossible() > 0) {
       return;
     }
-    const score = totalHitValue() / layout.targets.length;
     if (hitCount() === 0) {
       result = failure("Hit nothing.");
       return;
     }
-    scoring.add(nowMs, `Efficiency ${toEfficiency(score)}`, "gain");
-    result = success(score, `Hit ${hitCount()} of ${layout.targets.length} targets.`);
+    const score = totalHitValue() / layout.targets.length;
+    const summary = `Hit ${hitCount()} of ${layout.targets.length} targets.`;
+    result = scoring.succeed(nowMs, score, summary);
+  }
+
+  function hitsStillPossible(): number {
+    return Math.min(layout.targets.length - hitCount() - escaped.size, bulletsLeft);
   }
 
   function advanceTo(nowMs: number) {
@@ -205,20 +208,12 @@ export function createFanTheHammer(
   }
 
   function efficiency(): number {
-    if (result !== undefined) {
-      return toEfficiency(result.score);
-    }
-    const unresolved = layout.targets.length - hitCount() - escaped.size;
-    const stillPossible = Math.min(unresolved, bulletsLeft);
-    return toEfficiency((totalHitValue() + stillPossible) / layout.targets.length);
+    const bestPossible = (totalHitValue() + hitsStillPossible()) / layout.targets.length;
+    return toEfficiency(result?.score ?? bestPossible);
   }
 
   function targetAt(index: number): FanTarget {
-    const target = layout.targets[index];
-    if (target === undefined) {
-      throw new Error(`no target ${index}`);
-    }
-    return target;
+    return itemAt(layout.targets, index);
   }
 
   function phase(): FanTheHammerState["phase"] {

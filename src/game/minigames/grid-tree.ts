@@ -1,4 +1,5 @@
-import type { Random } from "../random.ts";
+import { lastOf } from "../lists.ts";
+import { pickOne, type Random } from "../random.ts";
 
 export type Grid = { columns: number; rows: number };
 
@@ -7,17 +8,17 @@ export type GridTree = ReadonlyMap<number, readonly number[]>;
 export type GridEdge = readonly [number, number];
 
 export function growTree(grid: Grid, wandering: number, random: Random): GridTree {
-  const first = pickFrom([...Array(grid.columns * grid.rows).keys()], random);
+  const first = pickOne([...Array(grid.columns * grid.rows).keys()], random);
   const tree = new Map<number, number[]>([[first, []]]);
   const growing = [first];
   while (growing.length > 0) {
-    const cell = random.next() < wandering ? last(growing) : pickFrom(growing, random);
+    const cell = random.next() < wandering ? lastOf(growing) : pickOne(growing, random);
     const free = neighboursOf(grid, cell).filter((neighbour) => !tree.has(neighbour));
     if (free.length === 0) {
       growing.splice(growing.indexOf(cell), 1);
       continue;
     }
-    const next = pickFrom(free, random);
+    const next = pickOne(free, random);
     tree.get(cell)?.push(next);
     tree.set(next, [cell]);
     growing.push(next);
@@ -27,7 +28,7 @@ export function growTree(grid: Grid, wandering: number, random: Random): GridTre
 
 export function longestWalk(tree: GridTree): number[] {
   const [anyCell = 0] = tree.keys();
-  return farthestWalk(tree, last(farthestWalk(tree, anyCell)));
+  return farthestWalk(tree, lastOf(farthestWalk(tree, anyCell)));
 }
 
 export function branchesOff(tree: GridTree, walk: readonly number[], depth: number): GridEdge[] {
@@ -56,7 +57,7 @@ function farthestWalk(tree: GridTree, start: number): number[] {
       }
     }
   }
-  return walkBack(cameFrom, last([...cameFrom.keys()])).reverse();
+  return walkBack(cameFrom, lastOf([...cameFrom.keys()])).reverse();
 }
 
 function walkBack(cameFrom: ReadonlyMap<number, number | undefined>, end: number): number[] {
@@ -80,16 +81,4 @@ function neighboursOf({ columns, rows }: Grid, cell: number): number[] {
     ...(row > 0 ? [cell - columns] : []),
     ...(row < rows - 1 ? [cell + columns] : []),
   ];
-}
-
-function pickFrom(cells: readonly number[], random: Random): number {
-  return cells[Math.floor(random.next() * cells.length)] ?? last(cells);
-}
-
-function last(cells: readonly number[]): number {
-  const cell = cells.at(-1);
-  if (cell === undefined) {
-    throw new Error("there are no cells to choose from");
-  }
-  return cell;
 }

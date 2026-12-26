@@ -1,42 +1,26 @@
-import { expect, test, type Page } from "@playwright/test";
-import {
-  ABILITIES,
-  CLASS_NAMES,
-  abilityById,
-  type AbilityMinigame,
-} from "../../src/game/abilities.ts";
+import { expect, type Page } from "@playwright/test";
+import { ABILITIES, CLASS_NAMES } from "../../src/game/abilities.ts";
 import { mirroredVertically } from "../../src/game/arena.ts";
 import { ATTACKS } from "../../src/game/defenses/attacks.ts";
 import { NO_EFFECTS } from "../../src/game/effects.ts";
 import type { Point } from "../../src/game/geometry.ts";
 import { operationLayout } from "../../src/game/minigames/operation.ts";
 import { stitchingLayout } from "../../src/game/minigames/stitching-layout.ts";
-import { quickDrawLayout } from "../../src/game/minigames/quick-draw.ts";
 import { LANE_KEYS, rhythmLayout } from "../../src/game/minigames/rhythm.ts";
 import { typingBurstLayout } from "../../src/game/minigames/typing-burst.ts";
 import { typingLineLayout } from "../../src/game/minigames/typing-line.ts";
-import { arenaToView, fitArena } from "../../src/client/arena-layout.ts";
+import {
+  SEED,
+  VIEWPORT,
+  clickAt,
+  minigameOf,
+  moveTo,
+  shootTargetOnSignal,
+  test,
+} from "../support/browser-players.ts";
 
-const SEED = 4242;
-const VIEWPORT = { width: 960, height: 540 };
 const LANDED = /^(CRIT!|GOOD|WEAK)$/;
 const BULLSEYE = /^Bullseye in \d+ ms\.$/;
-const pageErrors = new WeakMap<Page, string[]>();
-
-test.beforeEach(async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  page.on("console", (message) => {
-    if (message.type() === "error") {
-      errors.push(message.text());
-    }
-  });
-  pageErrors.set(page, errors);
-});
-
-test.afterEach(async ({ page }) => {
-  expect(pageErrors.get(page)).toEqual([]);
-});
 
 test("the title screen leads to a practice menu with every ability", async ({ page }) => {
   await openPracticeMenu(page);
@@ -96,7 +80,7 @@ test("typing words during smash scores them", async ({ page }) => {
   const layout = typingBurstLayout(minigameOf("smash", "typing-burst").settings, SEED, NO_EFFECTS);
   await expect(page.locator("body")).toHaveAttribute("data-phase", "smashing", { timeout: 5000 });
   await page.keyboard.type(layout.words.slice(0, 3).join(""));
-  await expectResult(page, LANDED, /^Smashed \d+ letters with 0 typos\.$/, 15_000);
+  await expectResult(page, LANDED, /^Smashed \d+ letters with no typos\.$/, 15_000);
 });
 
 test("fetching the extract and carrying it back finishes it", async ({ page }) => {
@@ -105,7 +89,7 @@ test("fetching the extract and carrying it back finishes it", async ({ page }) =
   const path = operationPath("extract");
   await tracePath(page, path);
   for (const point of [...path].reverse().slice(1)) {
-    await moveTo(page, point, 1);
+    await moveTo(page, point);
   }
   await expectResult(page, LANDED, /no wall touches/);
 });
@@ -272,15 +256,8 @@ async function pressSpaceAsTheResultAppears(page: Page) {
 async function tracePath(page: Page, path: readonly Point[]) {
   await clickAt(page, path[0]);
   for (const point of path.slice(1)) {
-    await moveTo(page, point, 1);
+    await moveTo(page, point);
   }
-}
-
-async function shootTargetOnSignal(page: Page) {
-  const target = quickDrawLayout(minigameOf("quick-draw", "quick-draw").settings, SEED).target;
-  await moveTo(page, { x: target.x, y: 100 }, 1);
-  await expect(page.locator("body")).toHaveAttribute("data-phase", "draw", { timeout: 12_000 });
-  await clickAt(page, target);
 }
 
 async function expectResult(
@@ -295,20 +272,6 @@ async function expectResult(
   await expect(page.locator(".score")).toHaveText(/^Efficiency \d{1,3}\. A crit needs \d{2}\.$/);
 }
 
-async function clickAt(page: Page, arenaPoint: Point | undefined) {
-  await moveTo(page, arenaPoint, 1);
-  await page.mouse.down();
-  await page.mouse.up();
-}
-
-async function moveTo(page: Page, arenaPoint: Point | undefined, steps: number) {
-  if (arenaPoint === undefined) {
-    throw new Error("no point to move to");
-  }
-  const viewPoint = arenaToView(fitArena(VIEWPORT.width, VIEWPORT.height), arenaPoint);
-  await page.mouse.move(viewPoint.x, viewPoint.y, { steps });
-}
-
 function sewingPath(): Point[] {
   const { start, guide } = stitchingLayout(minigameOf("stitch", "stitching").settings, SEED);
   return [start, ...guide.flat()];
@@ -316,24 +279,6 @@ function sewingPath(): Point[] {
 
 function operationPath(abilityId: string): Point[] {
   return operationLayout(minigameOf(abilityId, "operation").settings, SEED).path;
-}
-
-function minigameOf<Kind extends AbilityMinigame["kind"]>(
-  abilityId: string,
-  kind: Kind,
-): Extract<AbilityMinigame, { kind: Kind }> {
-  const minigame = abilityById(abilityId)?.minigame;
-  if (minigame === undefined || !isKind(minigame, kind)) {
-    throw new Error(`${abilityId} is not a ${kind} minigame`);
-  }
-  return minigame;
-}
-
-function isKind<Kind extends AbilityMinigame["kind"]>(
-  minigame: AbilityMinigame,
-  kind: Kind,
-): minigame is Extract<AbilityMinigame, { kind: Kind }> {
-  return minigame.kind === kind;
 }
 
 function abilityButton(page: Page, name: string) {

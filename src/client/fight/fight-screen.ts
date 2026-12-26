@@ -1,6 +1,6 @@
 import type { Ability } from "../../game/abilities.ts";
 import { ARENA } from "../../game/arena.ts";
-import type { DefenseMove } from "../../game/defenses/defense.ts";
+import { withMoves, type DefenseMove, type MovesByDefender } from "../../game/defenses/defense.ts";
 import { allyTargets, needsAlly } from "../../game/fight/fight.ts";
 import {
   fighterById,
@@ -34,7 +34,6 @@ export type FightScreen = {
   receiveMoves(defenseId: number, defenderId: string, moves: readonly DefenseMove[]): void;
   stopWaiting(): void;
   wantsScreen(): boolean;
-  dismiss(): void;
   show(): void;
   hide(): void;
 };
@@ -44,7 +43,7 @@ type DefenseStart = Extract<ServerMessage, { type: "defense-start" }>;
 type StartedDefense = {
   defenseId: number;
   startedAtMs: number;
-  moves: Record<string, DefenseMove[]>;
+  moves: MovesByDefender;
 };
 
 type Shown = {
@@ -149,7 +148,7 @@ export function createFightScreen(
     playSound("roar");
     warningTimer = setTimeout(() => {
       warningTimer = undefined;
-      if (defense.defenderIds.includes(handlers.myId() ?? "")) {
+      if (amDefending(defense)) {
         handlers.send({ type: "defense-ready", defenseId: defense.id });
       }
     }, WARNING_MS);
@@ -159,7 +158,7 @@ export function createFightScreen(
     started = {
       defenseId: start.defenseId,
       startedAtMs: performance.now() - start.elapsedMs,
-      moves: Object.fromEntries(Object.entries(start.moves).map(([id, moves]) => [id, [...moves]])),
+      moves: start.moves,
     };
     if (shown !== undefined) {
       skipToDefense();
@@ -188,7 +187,7 @@ export function createFightScreen(
       moves: started.moves,
       sendMoves: (moves) => handlers.send({ type: "defense-moves", defenseId: defense.id, moves }),
       onEnd: () => {
-        if (defense.defenderIds.includes(handlers.myId() ?? "")) {
+        if (amDefending(defense)) {
           handlers.send({ type: "defense-done", defenseId: defense.id });
         }
       },
@@ -197,11 +196,16 @@ export function createFightScreen(
 
   function castOf(defense: PendingDefense): Cast {
     const fight = latest;
+    const fighterOf = (id: string) => (fight === undefined ? undefined : fighterById(fight, id));
     return {
       myId: defense.defenderIds.find((id) => id === handlers.myId()),
-      classOf: (id) => (fight === undefined ? "troll" : fighterById(fight, id)?.classId) ?? "troll",
-      nameOf: (id) => (fight === undefined ? "" : fighterById(fight, id)?.name) ?? "",
+      classOf: (id) => fighterOf(id)?.classId ?? "troll",
+      nameOf: (id) => fighterOf(id)?.name ?? "",
     };
+  }
+
+  function amDefending(defense: PendingDefense): boolean {
+    return castOf(defense).myId !== undefined;
   }
 
   function endDefense() {
@@ -218,7 +222,7 @@ export function createFightScreen(
     if (started?.defenseId !== defenseId) {
       return;
     }
-    (started.moves[defenderId] ??= []).push(...moves);
+    started.moves = withMoves(started.moves, defenderId, moves);
     session?.receive(defenderId, moves);
   }
 
@@ -348,9 +352,6 @@ export function createFightScreen(
       render();
     },
     wantsScreen: () => latest !== undefined && !dismissed,
-    dismiss() {
-      dismissed = true;
-    },
     show() {
       if (shown !== undefined) {
         return;

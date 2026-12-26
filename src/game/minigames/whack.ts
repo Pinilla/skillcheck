@@ -1,17 +1,16 @@
 import type { Effects } from "../effects.ts";
 import { clampToUnit, type Point } from "../geometry.ts";
-import { createRandom, type Random } from "../random.ts";
+import { createRandom, pickOne, shuffled, type Random } from "../random.ts";
+import { countText } from "../wording.ts";
 import {
   createScoringLog,
   failure,
-  success,
   toEfficiency,
   type Minigame,
   type MinigameInput,
   type MinigameResult,
   type ScoringEvent,
 } from "./minigame.ts";
-import { pickOne, shuffled } from "./typing.ts";
 
 export type PopKind = "mole" | "helmet" | "bomb" | "bunny";
 
@@ -76,8 +75,8 @@ type PopProgress = {
   endedAtMs: number | undefined;
 };
 
-export const HOLE_COLUMNS_X = [300, 480, 660] as const;
-export const HOLE_ROWS_Y = [200, 335, 470] as const;
+const HOLE_COLUMNS_X = [300, 480, 660] as const;
+const HOLE_ROWS_Y = [200, 335, 470] as const;
 
 const KEY_ROWS: readonly (readonly HoleKey[])[] = [
   [
@@ -198,7 +197,7 @@ export function createWhack(
 
   function penalize(penalty: number, text: string, hole: number, atMs: number) {
     penalties += penalty;
-    scoring.add(atMs, `-${toEfficiency(penalty)} ${text}`, "loss", scorePoint(hole));
+    scoring.penalize(atMs, penalty, text, scorePoint(hole));
   }
 
   function popUpIn(hole: number, atMs: number): number | undefined {
@@ -239,16 +238,8 @@ export function createWhack(
       result = failure("Hit no moles.");
       return;
     }
-    const finalScore = score();
-    scoring.add(nowMs, `Efficiency ${toEfficiency(finalScore)}`, "gain");
-    result = success(finalScore, `Bonked ${bonked} of ${targetCount} moles${decoyText()}.`);
-  }
-
-  function decoyText(): string {
-    if (decoysHit === 0) {
-      return "";
-    }
-    return ` and ${decoysHit} ${decoysHit === 1 ? "decoy" : "decoys"}`;
+    const decoys = decoysHit === 0 ? "" : ` and ${countText(decoysHit, "decoy")}`;
+    result = scoring.succeed(nowMs, score(), `Bonked ${bonked} of ${targetCount} moles${decoys}.`);
   }
 
   function countBonked(): number {

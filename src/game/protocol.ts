@@ -35,7 +35,6 @@ export type Turn = {
   playerId: string;
   play: MinigamePlay;
   revive?: ReviveRoles;
-  targetId?: string;
 };
 
 export type ClientMessage =
@@ -72,4 +71,3 @@ export type ServerMessage =
 
 export const MAX_PLAYERS = 4;
 export const MAX_NAME_LENGTH = 16;
-export const ROOM_CODE_PATTERN = /^[A-Z2-9]{4}$/;

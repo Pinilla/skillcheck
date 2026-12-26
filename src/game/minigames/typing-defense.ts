@@ -1,17 +1,23 @@
 import type { Effects } from "../effects.ts";
 import { clampToUnit, type Point } from "../geometry.ts";
-import { createRandom } from "../random.ts";
+import { itemAt } from "../lists.ts";
+import { createRandom, shuffled } from "../random.ts";
 import {
   createScoringLog,
   failure,
-  success,
   toEfficiency,
   type Minigame,
   type MinigameInput,
   type MinigameResult,
   type ScoringEvent,
 } from "./minigame.ts";
-import { isStraySpace, isTypedCharacter, sameLetter, scrambledWord, shuffled } from "./typing.ts";
+import {
+  createTypoCounter,
+  isStraySpace,
+  isTypedCharacter,
+  sameLetter,
+  scrambledWord,
+} from "./typing.ts";
 import { GUARD_WORDS } from "./word-lists.ts";
 
 export type TypingDefenseSettings = {
@@ -53,8 +59,8 @@ export type TypingDefenseState = {
   events: readonly ScoringEvent[];
 };
 
-export const WORD_START_X = 900;
 export const ALLY_POSITION: Point = { x: 90, y: 300 };
+const WORD_START_X = 900;
 const WORD_END_X = 140;
 const LANE_TOP = 140;
 const LANE_BOTTOM = 470;
@@ -77,7 +83,7 @@ export function typingDefenseLayout(
   };
 }
 
-export function incomingWordPosition(
+function incomingWordPosition(
   layout: TypingDefenseLayout,
   word: IncomingWord,
   msSinceStart: number,
@@ -97,9 +103,8 @@ export function createTypingDefense(
   const through = new Set<number>();
   const typed = layout.words.map(() => 0);
   const scoring = createScoringLog();
+  const typos = createTypoCounter(scoring, settings.typoPenalty, ALLY_POSITION);
   let lockedIndex: number | undefined;
-  let typos = 0;
-  let lastTypoAtMs: number | undefined;
   let latestMs = startMs;
   let result: MinigameResult | undefined;
 
@@ -119,11 +124,8 @@ export function createTypingDefense(
       return;
     }
     lockedIndex ??= wordStartingWith(key, atMs);
-    if (
-      lockedIndex === undefined ||
-      !sameLetter(key, wordAt(lockedIndex).text[typed[lockedIndex] ?? 0])
-    ) {
-      registerTypo(atMs);
+    if (lockedIndex === undefined || !sameLetter(key, nextLetterOfLockedWord())) {
+      typos.add(atMs);
       return;
     }
     const index = lockedIndex;
@@ -148,12 +150,6 @@ export function createTypingDefense(
     return flying[0]?.index;
   }
 
-  function registerTypo(atMs: number) {
-    typos += 1;
-    lastTypoAtMs = atMs;
-    scoring.add(atMs, `-${toEfficiency(settings.typoPenalty)} Typo`, "loss", ALLY_POSITION);
-  }
-
   function block(index: number, atMs: number) {
     blocked.add(index);
     lockedIndex = undefined;
@@ -166,8 +162,7 @@ export function createTypingDefense(
     if (lockedIndex === index) {
       lockedIndex = undefined;
     }
-    const cost = toEfficiency(1 / layout.words.length);
-    scoring.add(nowMs, `-${cost} Got through`, "loss", ALLY_POSITION);
+    scoring.penalize(nowMs, 1 / layout.words.length, "Got through", ALLY_POSITION);
   }
 
   function finishIfDone(nowMs: number) {
@@ -178,17 +173,13 @@ export function createTypingDefense(
       result = failure("Every word got through.");
       return;
     }
-    const finalScore = score();
-    scoring.add(nowMs, `Efficiency ${toEfficiency(finalScore)}`, "gain");
-    result = success(
-      finalScore,
-      `Blocked ${blocked.size} of ${layout.words.length} words with ${typos} typos.`,
-    );
+    const summary = `Blocked ${blocked.size} of ${layout.words.length} words with ${typos.text()}.`;
+    result = scoring.succeed(nowMs, score(), summary);
   }
 
   function score(): number {
     const stoppedShare = (layout.words.length - through.size) / layout.words.length;
-    return clampToUnit(stoppedShare - typos * settings.typoPenalty);
+    return clampToUnit(stoppedShare - typos.penalty());
   }
 
   function advanceTo(nowMs: number) {
@@ -224,11 +215,7 @@ export function createTypingDefense(
   }
 
   function wordAt(index: number): IncomingWord {
-    const word = layout.words[index];
-    if (word === undefined) {
-      throw new Error(`no incoming word ${index}`);
-    }
-    return word;
+    return itemAt(layout.words, index);
   }
 
   return {
@@ -243,7 +230,7 @@ export function createTypingDefense(
         typed: typed[index] ?? 0,
       })),
       lockedIndex,
-      msSinceLastTypo: lastTypoAtMs === undefined ? undefined : latestMs - lastTypoAtMs,
+      msSinceLastTypo: typos.msSinceLatest(latestMs),
       msSinceStart: latestMs - startMs,
       efficiency: toEfficiency(result?.score ?? score()),
       events: scoring.events(),

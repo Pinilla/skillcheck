@@ -26,6 +26,10 @@ export function button(text: string, onClick: () => void, className = "button"):
   return created;
 }
 
+export function isPlainKey(event: KeyboardEvent): boolean {
+  return !(event.repeat || event.ctrlKey || event.metaKey || event.altKey);
+}
+
 export function showScene(scene: string) {
   document.body.dataset.scene = scene;
 }

@@ -87,9 +87,13 @@ function midpoint(a: Point, b: Point): Point {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
 
-function skipToHalfway(game: Minigame<OperationState>, path: readonly Point[], from: Point) {
-  move(game, outsideNear(from), 20);
+function operationSkippedToHalfway() {
+  const { game, path, start, early } = startOperation(FORGIVING_CUT);
+  press(game, start, 0);
+  move(game, early, 10);
+  move(game, outsideNear(early), 20);
   move(game, at(path, Math.floor(path.length / 2)), 30);
+  return { game, path, early };
 }
 
 function outsideNear({ x, y }: Point): Point {
@@ -335,28 +339,19 @@ describe("operation", () => {
   });
 
   test("re-entering further along leaves the needle off track at the marker", () => {
-    const { game, path, start, early } = startOperation(FORGIVING_CUT);
-    press(game, start, 0);
-    move(game, early, 10);
-    skipToHalfway(game, path, early);
+    const { game, early } = operationSkippedToHalfway();
     assert.equal(game.state().onTrack, false);
     assert.ok(distanceBetween(game.state().resumePoint, early) < CUT.corridorWidth);
   });
 
   test("the gold pad does not finish while the needle is off track", () => {
-    const { game, path, start, early } = startOperation(FORGIVING_CUT);
-    press(game, start, 0);
-    move(game, early, 10);
-    skipToHalfway(game, path, early);
+    const { game, path } = operationSkippedToHalfway();
     traceRestOfPath(game, path, Math.ceil(path.length / 2), 40, 10);
     assert.equal(game.result(), undefined);
   });
 
   test("going back to the marker after a touch lets the trace finish", () => {
-    const { game, path, start, early } = startOperation(FORGIVING_CUT);
-    press(game, start, 0);
-    move(game, early, 10);
-    skipToHalfway(game, path, early);
+    const { game, path, early } = operationSkippedToHalfway();
     move(game, outsideNear(early), 40);
     move(game, early, 50);
     assert.equal(game.state().onTrack, true);

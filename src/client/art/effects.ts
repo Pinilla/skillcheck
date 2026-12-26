@@ -1,6 +1,7 @@
 import { ARENA } from "../../game/arena.ts";
-import { clampToUnit, type Point } from "../../game/geometry.ts";
-import { INK, createBrush, svg, type Canvas } from "./brush.ts";
+import { clamp, clampToUnit, type Point } from "../../game/geometry.ts";
+import { INK, at, createBrush, star, svg, type Canvas } from "./brush.ts";
+import { GLOW, GOLD, GREEN } from "./colors.ts";
 import { drawWords, widthOf } from "./words.ts";
 
 export type CharmKind = keyof typeof CHARMS;
@@ -51,7 +52,7 @@ type Saying = Timed & { at: Point; text: string; color: string; size: number };
 
 const CHARMS = {
   cross: {
-    color: "#6fe07a",
+    color: GREEN,
     shape: "M-5 -15 h10 v10 h10 v10 h-10 v10 h-10 v-10 h-10 v-10 h10 z",
   },
   poison: {
@@ -63,13 +64,13 @@ const CHARMS = {
     shape: "M-2 8 V-18 L16 -23 V-13 L4 -10 V10 Q2 18 -7 17 Q-15 15 -12 8 Q-8 4 -2 8 z",
   },
   puck: {
-    color: "#f2c14e",
+    color: GOLD,
     shape: "M0 -18 L5 -6 L18 -5 L8 3 L12 16 L0 9 L-12 16 L-8 3 L-18 -5 L-5 -6 z",
   },
 };
 const SPARKS: Spray = {
   count: 12,
-  colors: ["#fff4c9", "#f2c14e", "#ff8a2b"],
+  colors: ["#fff4c9", GOLD, "#ff8a2b"],
   speed: 380,
   angle: 0,
   spread: Math.PI * 2,
@@ -90,7 +91,8 @@ const SAYING_MS = 1200;
 const SAYING_RISE = 52;
 const EDGE_MARGIN = 14;
 const TRACER_WIDTH = 7;
-const STAR_POINTS = 16;
+const FLASH_TIPS = 8;
+const FLASH_WAIST = 0.48;
 
 export function createEffects(): VisualEffects {
   let particles: Particle[] = [];
@@ -215,20 +217,9 @@ function drawFlash(ctx: Canvas, flash: Flash, nowMs: number) {
   ctx.save();
   ctx.translate(flash.at.x, flash.at.y);
   ctx.rotate(share * 0.5);
-  createBrush(ctx).solid(star(size), "#f2c14e");
-  createBrush(ctx).flat(star(size * 0.6), "#fffbe8");
+  createBrush(ctx).solid(star(at(0, 0), FLASH_TIPS, size, FLASH_WAIST), GOLD);
+  createBrush(ctx).flat(star(at(0, 0), FLASH_TIPS, size * 0.6, FLASH_WAIST), GLOW);
   ctx.restore();
-}
-
-function star(size: number): Path2D {
-  const path = new Path2D();
-  for (let point = 0; point < STAR_POINTS; point++) {
-    const radius = point % 2 === 0 ? size : size * 0.48;
-    const angle = (point / STAR_POINTS) * Math.PI * 2;
-    path.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
-  }
-  path.closePath();
-  return path;
 }
 
 function drawTracer(ctx: Canvas, tracer: Tracer, nowMs: number) {
@@ -259,5 +250,5 @@ function drawSaying(ctx: Canvas, saying: Saying, nowMs: number) {
 
 function keptInside(x: number, width: number): number {
   const reach = width / 2 + EDGE_MARGIN;
-  return Math.min(ARENA.width - reach, Math.max(reach, x));
+  return clamp(x, reach, ARENA.width - reach);
 }

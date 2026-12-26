@@ -4,22 +4,23 @@ import { WALL_THICKNESS } from "../../game/minigames/operation-path.ts";
 import type { OperationLayout, OperationState } from "../../game/minigames/operation.ts";
 import {
   INK,
-  blob,
   createBrush,
   oval,
   polygon,
+  polylines,
+  star,
   svg,
-  tube,
   type Brush,
   type Canvas,
 } from "../art/brush.ts";
-import { HEIGHT, WIDTH, paintedOnce } from "../art/still.ts";
+import { BLUE, GOLD, RED } from "../art/colors.ts";
+import { paintedOnce } from "../art/still.ts";
 import type { MinigameScene } from "./minigame-scene.ts";
 import {
+  BLADE,
   FLESH,
-  GOLD,
-  STEEL,
   WALL,
+  drawBeckoningPad,
   drawDarkness,
   drawHand,
   drawStartPad,
@@ -31,6 +32,7 @@ const GERM = "#a65ad8";
 const ARROW = "#ef9f8b";
 const TRAIL_CROSS_SIZE = 4;
 const ARROW_GAP = 72;
+
 export function createOperationScene(
   layout: OperationLayout,
   effects: Effects,
@@ -87,11 +89,7 @@ function touchesText({ allowedTouches, touches }: OperationState): string {
 }
 
 function tracedCorridors({ path, deadEnds }: OperationLayout): Path2D {
-  const track = new Path2D();
-  for (const corridor of [path, ...deadEnds]) {
-    corridor.forEach(({ x, y }, index) => (index === 0 ? track.moveTo(x, y) : track.lineTo(x, y)));
-  }
-  return track;
+  return polylines([path, ...deadEnds]);
 }
 
 function paintArrows(brush: Brush, layout: OperationLayout) {
@@ -110,22 +108,13 @@ function headingAt(path: readonly Point[], along: number): { place: Point; angle
   };
 }
 
-function strokeTrack(ctx: Canvas, track: Path2D, width: number, color: string) {
-  ctx.lineWidth = width;
-  ctx.strokeStyle = color;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.stroke(track);
-}
-
 function paintTable(ctx: Canvas, layout: OperationLayout, patient: Patient) {
   paintPatient(ctx, patient);
   const brush = createBrush(ctx);
   const track = tracedCorridors(layout);
   const { corridorWidth } = layout;
-  strokeTrack(ctx, track, corridorWidth + WALL_THICKNESS * 2 + 9, INK);
-  strokeTrack(ctx, track, corridorWidth + WALL_THICKNESS * 2, WALL);
-  strokeTrack(ctx, track, corridorWidth, FLESH);
+  brush.rimmed(track, corridorWidth + WALL_THICKNESS * 2, WALL, 9);
+  brush.stroke(track, corridorWidth, FLESH);
   if (layout.deadEnds.length === 0) {
     paintArrows(brush, layout);
   }
@@ -133,10 +122,9 @@ function paintTable(ctx: Canvas, layout: OperationLayout, patient: Patient) {
 
 function drawBuzz(ctx: Canvas, track: Path2D, { corridorWidth }: OperationLayout, clockMs: number) {
   const bright = Math.floor(clockMs / 60) % 2 === 0;
-  ctx.save();
-  strokeTrack(ctx, track, corridorWidth + WALL_THICKNESS * 2, bright ? "#fff27a" : "#ff8a2b");
-  strokeTrack(ctx, track, corridorWidth, FLESH);
-  ctx.restore();
+  const brush = createBrush(ctx);
+  brush.stroke(track, corridorWidth + WALL_THICKNESS * 2, bright ? "#fff27a" : "#ff8a2b");
+  brush.stroke(track, corridorWidth, FLESH);
 }
 
 function drawTrail(ctx: Canvas, trail: readonly Point[]) {
@@ -155,19 +143,19 @@ function drawTrail(ctx: Canvas, trail: readonly Point[]) {
 }
 
 function drawStart(ctx: Canvas, layout: OperationLayout, state: OperationState, clockMs: number) {
-  const { x, y } = layout.path[0] ?? state.resumePoint;
-  const pulse = state.phase === "waiting" ? 1 + Math.sin(clockMs / 160) * 0.07 : 1;
-  drawStartPad(ctx, { x, y }, layout.padRadius * pulse);
+  const start = layout.path[0] ?? state.resumePoint;
+  if (state.phase === "waiting") {
+    drawBeckoningPad(ctx, start, layout.padRadius, clockMs);
+  } else {
+    drawStartPad(ctx, start, layout.padRadius);
+  }
 }
 
 function drawGoal(ctx: Canvas, { layout, carrying, goal }: OperationState, clockMs: number) {
   const brush = createBrush(ctx);
   if (carrying) {
-    ctx.strokeStyle = GOLD;
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.arc(goal.x, goal.y, layout.padRadius + 8 + Math.sin(clockMs / 120) * 3, 0, Math.PI * 2);
-    ctx.stroke();
+    const radius = layout.padRadius + 8 + Math.sin(clockMs / 120) * 3;
+    brush.stroke(oval(goal.x, goal.y, radius), 6, GOLD);
     return;
   }
   if (layout.route === "there-and-back") {
@@ -175,17 +163,7 @@ function drawGoal(ctx: Canvas, { layout, carrying, goal }: OperationState, clock
     return;
   }
   brush.solid(oval(goal.x, goal.y, layout.padRadius), GOLD);
-  brush.solid(starAt(goal, layout.padRadius * 0.62), "#fff4c9");
-}
-
-function starAt({ x, y }: Point, radius: number): Path2D {
-  return polygon(
-    Array.from({ length: 10 }, (_, index) => {
-      const reach = index % 2 === 0 ? radius : radius * 0.5;
-      const angle = (index / 10) * Math.PI * 2 - Math.PI / 2;
-      return [x + Math.cos(angle) * reach, y + Math.sin(angle) * reach] as const;
-    }),
-  );
+  brush.solid(star(goal, 5, layout.padRadius * 0.62, 0.5, -Math.PI / 2), "#fff4c9");
 }
 
 function drawGerm(brush: Brush, { x, y }: Point, radius: number, clockMs: number) {
@@ -213,16 +191,8 @@ function drawResumePoint(ctx: Canvas, state: OperationState) {
     return;
   }
   const radius = 16 + Math.sin(state.elapsedMs / 90) * 4;
-  for (const [color, width] of [
-    [INK, 9],
-    ["#7fc8f8", 4.5],
-  ] as const) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.beginPath();
-    ctx.arc(state.resumePoint.x, state.resumePoint.y, radius, 0, Math.PI * 2);
-    ctx.stroke();
-  }
+  const { x, y } = state.resumePoint;
+  createBrush(ctx).rimmed(oval(x, y, radius), 4.5, BLUE, 4.5);
 }
 
 function drawTool(
@@ -246,9 +216,9 @@ function drawTool(
       [68, 74],
       [40, 60],
     ]),
-    STEEL,
+    BLADE,
   );
   drawHand(brush);
-  brush.solid(oval(0, 0, 5.5), touching ? "#ff5a4a" : "#ffffff");
+  brush.solid(oval(0, 0, 5.5), touching ? RED : "#ffffff");
   ctx.restore();
 }

@@ -1,5 +1,11 @@
-import { ABILITIES, CLASS_NAMES, type Action, type ClassId } from "../../game/abilities.ts";
-import type { Effect, Effects } from "../../game/effects.ts";
+import {
+  CLASS_IDS,
+  CLASS_NAMES,
+  abilitiesOf,
+  type Action,
+  type ClassId,
+} from "../../game/abilities.ts";
+import type { Effect } from "../../game/effects.ts";
 import { MAX_NAME_LENGTH, type PlayerSummary, type RoomSummary } from "../../game/protocol.ts";
 import { button, element } from "../dom.ts";
 import { actionButton, effectToggles } from "../menu-parts.ts";
@@ -18,18 +24,11 @@ export type LobbyOptions = {
   me: PlayerSummary;
   link: string;
   notice: string | undefined;
-  effects: Effects;
-  onToggleEffect(effect: Effect, on: boolean): void;
+  effects: Set<Effect>;
   onPlay(action: Action): void;
   onRevive(player: PlayerSummary): void;
   onStartFight(): void;
   onLeave(): void;
-};
-
-export type MessagePanelOptions = {
-  title: string;
-  text: string;
-  actions: { label: string; onClick(): void }[];
 };
 
 const COPIED_TEXT = "Copied!";
@@ -63,21 +62,8 @@ export function renderLobby(ui: HTMLElement, options: LobbyOptions) {
       ...myAbilities(options),
       element("h2", { text: "Revive a teammate" }),
       ...reviveButtons(options),
-      effectToggles(options.effects, options.onToggleEffect),
+      effectToggles(options.effects),
       button("Leave room", options.onLeave, "button secondary"),
-    ]),
-  );
-}
-
-export function renderMessagePanel(ui: HTMLElement, options: MessagePanelOptions) {
-  const buttons = options.actions.map((action, index) =>
-    button(action.label, action.onClick, index === 0 ? "button" : "button secondary"),
-  );
-  ui.replaceChildren(
-    element("section", { className: "panel message" }, [
-      element("h1", { text: options.title }),
-      element("p", { text: options.text }),
-      element("div", { className: "actions" }, buttons),
     ]),
   );
 }
@@ -109,8 +95,7 @@ function nameField(options: JoinFormOptions): HTMLInputElement {
 }
 
 function classChoices(options: JoinFormOptions, nameInput: HTMLInputElement): HTMLElement[] {
-  const classIds = Object.keys(CLASS_NAMES) as ClassId[];
-  return classIds.map((classId) => {
+  return CLASS_IDS.map((classId) => {
     const holder = options.room.players.find((player) => player.classId === classId);
     const label =
       holder === undefined ? CLASS_NAMES[classId] : `${CLASS_NAMES[classId]} (${holder.name})`;
@@ -172,7 +157,7 @@ function playerTags(player: PlayerSummary, myId: string | undefined): string {
 }
 
 function myAbilities(options: LobbyOptions): HTMLButtonElement[] {
-  return ABILITIES.filter((ability) => ability.classId === options.me.classId).map((ability) => {
+  return abilitiesOf(options.me.classId).map((ability) => {
     const picked = actionButton(ability, options.onPlay);
     picked.disabled = options.room.busy;
     return picked;

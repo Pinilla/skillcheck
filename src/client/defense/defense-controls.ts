@@ -2,6 +2,7 @@ import type { DefenseMove, DefenseSetup, MovesByDefender } from "../../game/defe
 import { blanketAt, rocksLayout, startingX, walkWithBlanket } from "../../game/defenses/rocks.ts";
 import type { Point } from "../../game/geometry.ts";
 import { arenaPointOf } from "../arena-screen.ts";
+import { isPlainKey } from "../dom.ts";
 import type { Screen } from "../screen.ts";
 
 export type DefenseControls = {
@@ -36,8 +37,7 @@ export function createDefenseControls(options: ControlsOptions): DefenseControls
   const { screen, startedAtMs } = options;
 
   function onKey(event: KeyboardEvent) {
-    const modified = event.ctrlKey || event.metaKey || event.altKey;
-    if (event.repeat || modified) {
+    if (!isPlainKey(event)) {
       return;
     }
     const used = handlers.onKey(

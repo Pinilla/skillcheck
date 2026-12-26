@@ -3,14 +3,14 @@ import type { Point } from "../../game/geometry.ts";
 import type { Actor } from "../art/actor.ts";
 import { BARD_CLIPS } from "../art/bard.ts";
 import { at } from "../art/brush.ts";
+import { GOLD } from "../art/colors.ts";
 import { CARNIE_CLIPS } from "../art/carnie.ts";
-import { DRAGON_CLIPS } from "../art/dragon.ts";
+import { DRAGON_CHEST, DRAGON_CLIPS } from "../art/dragon.ts";
 import type { CharmKind, VisualEffects } from "../art/effects.ts";
 import { GUNSLINGER_CLIPS } from "../art/gunslinger.ts";
 import type { Hero } from "../art/heroes.ts";
 import { SURGEON_CLIPS } from "../art/surgeon.ts";
 import { TROLL_CLIPS } from "../art/troll.ts";
-import { GOLD } from "../art/words.ts";
 
 export type HeroMoves = {
   attack(hero: Hero, crowding: number, nowMs: number): number;
@@ -34,7 +34,7 @@ export function createHeroMoves(
   effects: VisualEffects,
   onImpact: () => void,
 ): HeroMoves {
-  const chest = () => dragon.pointAt(-71, -176);
+  const chest = () => dragon.pointAt(DRAGON_CHEST.x, DRAGON_CHEST.y);
 
   function hitDragon(place: Point, size: number, strength: number, nowMs: number) {
     effects.impact(place, nowMs, size);

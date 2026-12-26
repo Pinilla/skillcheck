@@ -7,9 +7,10 @@ import {
   type Bracing,
 } from "../../game/defenses/flame.ts";
 import { INK, at, createBrush, oval, svg, type Canvas } from "../art/brush.ts";
+import { BLUE, RED, STEEL } from "../art/colors.ts";
 import { sharedCave } from "../art/cave.ts";
 import { drawPill } from "../art/hud.ts";
-import { RED, drawWords } from "../art/words.ts";
+import { drawWords } from "../art/words.ts";
 import {
   DRAGON_MOUTH,
   createDefenders,
@@ -91,7 +92,7 @@ function drawLane(ctx: Canvas, { x, breath, blocking, burning, warned }: Lane, c
     const jolt = Math.abs(Math.sin(clockMs / 70)) * 10;
     drawWords(ctx, "!", at(x, SHIELD_Y - 66 - jolt), { size: 66, color: RED });
   }
-  const breathColor = breath < LOW_BREATH ? RED : "#7fc8f8";
+  const breathColor = breath < LOW_BREATH ? RED : BLUE;
   drawPill(ctx, x - 52, BLOCKER_FEET + 38, 104, 17, breath, breathColor);
 }
 
@@ -146,5 +147,5 @@ function drawShield(ctx: Canvas, x: number) {
     ),
     3,
   );
-  brush.solid(oval(x, SHIELD_Y - 3, 20, 11), "#aab4c8");
+  brush.solid(oval(x, SHIELD_Y - 3, 20, 11), STEEL);
 }

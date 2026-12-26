@@ -2,9 +2,10 @@ import type { Attack } from "../../game/defenses/attacks.ts";
 import { DEFENSE_INTRO_MS } from "../../game/defenses/defense.ts";
 import { clampToUnit } from "../../game/geometry.ts";
 import { at, type Canvas } from "../art/brush.ts";
+import { GOLD, LILAC } from "../art/colors.ts";
 import { createCountdown } from "../art/countdown.ts";
 import { drawCard } from "../art/still.ts";
-import { GOLD, drawWords, wrappedLines } from "../art/words.ts";
+import { drawWords, wrappedLines } from "../art/words.ts";
 
 export type TitleCard = {
   draw(ctx: Canvas, sinceOpenedMs: number): void;
@@ -38,5 +39,5 @@ function drawAttackText(ctx: Canvas, { title, instructions, controls }: Attack) 
     drawWords(ctx, line, at(480, 126 + index * LINE_HEIGHT), { size: 22 });
   });
   const controlsY = 128 + lines.length * LINE_HEIGHT;
-  drawWords(ctx, `Use ${controls}.`, at(480, controlsY), { size: 16, color: "#cbb8dc" });
+  drawWords(ctx, `Use ${controls}.`, at(480, controlsY), { size: 16, color: LILAC });
 }

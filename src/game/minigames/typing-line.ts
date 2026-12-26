@@ -1,23 +1,21 @@
 import type { Effects } from "../effects.ts";
-import { clampToUnit } from "../geometry.ts";
-import { createRandom } from "../random.ts";
+import { clamp } from "../geometry.ts";
+import { createRandom, pickOne } from "../random.ts";
 import {
   createScoringLog,
-  failure,
   secondsText,
-  speedScore,
-  success,
   toEfficiency,
   type Minigame,
   type MinigameInput,
   type MinigameResult,
   type ScoringEvent,
 } from "./minigame.ts";
+import { parTimes, timedScore, type ParTimes } from "./par-time.ts";
 import {
   TYPING_FEEDBACK_POINT,
+  createTypoCounter,
   isStraySpace,
   isTypedCharacter,
-  pickOne,
   sameLetter,
   scrambledText,
 } from "./typing.ts";
@@ -30,11 +28,9 @@ export type TypingLineSettings = {
   readingMs: number;
 };
 
-export type TypingLineLayout = {
+export type TypingLineLayout = ParTimes & {
   text: string;
   shownText: string;
-  parTimeMs: number;
-  timeLimitMs: number;
 };
 
 export type TypingLineState = {
@@ -49,8 +45,6 @@ export type TypingLineState = {
   events: readonly ScoringEvent[];
 };
 
-const BASE_SCORE_FOR_FINISHING = 0.4;
-
 export function typingLineLayout(
   settings: TypingLineSettings,
   seed: number,
@@ -58,12 +52,10 @@ export function typingLineLayout(
 ): TypingLineLayout {
   const random = createRandom(seed);
   const text = `${pickOne(INSULT_OPENERS, random)}, ${pickOne(INSULTS, random)}`;
-  const parTimeMs = Math.round((text.length / settings.parCharactersPerSecond) * 1000);
   return {
     text,
     shownText: effects.has("confused") ? scrambledText(text, random) : text,
-    parTimeMs,
-    timeLimitMs: Math.round(parTimeMs * settings.timeLimitFactor),
+    ...parTimes(text.length, settings.parCharactersPerSecond, settings.timeLimitFactor),
   };
 }
 
@@ -75,10 +67,9 @@ export function createTypingLine(
 ): Minigame<TypingLineState> {
   const layout = typingLineLayout(settings, seed, effects);
   const scoring = createScoringLog();
+  const typos = createTypoCounter(scoring, settings.typoPenalty, TYPING_FEEDBACK_POINT);
   let clockStartMs: number | undefined;
   let typedCount = 0;
-  let typos = 0;
-  let lastTypoAtMs: number | undefined;
   let latestMs = startMs;
   let finishedAtMs: number | undefined;
   let result: MinigameResult | undefined;
@@ -106,33 +97,19 @@ export function createTypingLine(
       }
       return;
     }
-    typos += 1;
-    lastTypoAtMs = atMs;
-    scoring.add(atMs, `-${toEfficiency(settings.typoPenalty)} Typo`, "loss", TYPING_FEEDBACK_POINT);
+    typos.add(atMs);
   }
 
   function finish(atMs: number) {
-    const elapsed = elapsedAt(atMs);
-    const score = scoreAt(elapsed);
+    const elapsedMs = elapsedAt(atMs);
+    const summary = `Typed it in ${secondsText(elapsedMs)} with ${typos.text()}.`;
     finishedAtMs = atMs;
-    scoring.add(atMs, `Efficiency ${toEfficiency(score)}`, "gain", TYPING_FEEDBACK_POINT);
-    result = success(score, `Typed it in ${secondsText(elapsed)} with ${typosText()}.`);
-  }
-
-  function typosText(): string {
-    if (typos === 0) {
-      return "no typos";
-    }
-    return typos === 1 ? "1 typo" : `${typos} typos`;
+    result = scoring.succeed(atMs, scoreAt(elapsedMs), summary, TYPING_FEEDBACK_POINT);
   }
 
   function scoreAt(elapsedMs: number): number {
-    const speed = speedScore(elapsedMs, layout.parTimeMs, layout.timeLimitMs);
-    return clampToUnit(
-      BASE_SCORE_FOR_FINISHING +
-        (1 - BASE_SCORE_FOR_FINISHING) * speed -
-        typos * settings.typoPenalty,
-    );
+    const { parTimeMs, timeLimitMs } = layout;
+    return timedScore({ elapsedMs, parTimeMs, timeLimitMs, penalty: typos.penalty() });
   }
 
   function advanceTo(nowMs: number) {
@@ -145,8 +122,7 @@ export function createTypingLine(
     }
     if (clockStartMs !== undefined && nowMs - clockStartMs > layout.timeLimitMs) {
       finishedAtMs = clockStartMs + layout.timeLimitMs;
-      scoring.add(nowMs, "Out of time!", "loss", TYPING_FEEDBACK_POINT);
-      result = failure("Ran out of time.");
+      result = scoring.runOutOfTime(nowMs, TYPING_FEEDBACK_POINT);
     }
   }
 
@@ -154,7 +130,7 @@ export function createTypingLine(
     if (clockStartMs === undefined) {
       return 0;
     }
-    return Math.min(layout.timeLimitMs, Math.max(0, nowMs - clockStartMs));
+    return clamp(nowMs - clockStartMs, 0, layout.timeLimitMs);
   }
 
   function phase(): TypingLineState["phase"] {
@@ -171,14 +147,11 @@ export function createTypingLine(
       phase: phase(),
       layout,
       typedCount,
-      typos,
-      msSinceLastTypo: lastTypoAtMs === undefined ? undefined : latestMs - lastTypoAtMs,
+      typos: typos.count(),
+      msSinceLastTypo: typos.msSinceLatest(latestMs),
       msSinceStart: latestMs - startMs,
       elapsedMs: elapsedAt(finishedAtMs ?? latestMs),
-      efficiency:
-        result === undefined
-          ? toEfficiency(scoreAt(elapsedAt(latestMs)))
-          : toEfficiency(result.score),
+      efficiency: toEfficiency(result?.score ?? scoreAt(elapsedAt(latestMs))),
       events: scoring.events(),
     }),
     result: () => result,

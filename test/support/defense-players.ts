@@ -15,6 +15,7 @@ import {
   type RocksLayout,
 } from "../../src/game/defenses/rocks.ts";
 import { JUMP_MS, tailArrivalMs, tailLayout } from "../../src/game/defenses/tail.ts";
+import { clamp } from "../../src/game/geometry.ts";
 import { createRandom, type Random } from "../../src/game/random.ts";
 
 const NOWHERE = { x: 0, y: 0 };
@@ -134,5 +135,5 @@ function middleOfTwins(layout: RocksLayout, beat: number): number {
 }
 
 function clampToArena(x: number): number {
-  return Math.min(ARENA.width, Math.max(0, x));
+  return clamp(x, 0, ARENA.width);
 }

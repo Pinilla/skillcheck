@@ -1,5 +1,6 @@
 import type { Point } from "../../game/geometry.ts";
 import { INK, type Canvas } from "./brush.ts";
+import { CREAM, RED } from "./colors.ts";
 
 export type WordStyle = {
   size: number;
@@ -11,7 +12,7 @@ export type TypedText = {
   typed: string;
   next: string;
   rest: string;
-  typo: boolean;
+  msSinceTypo: number | undefined;
 };
 
 export type TypedStyle = {
@@ -21,10 +22,8 @@ export type TypedStyle = {
 };
 
 export const FONT = '"Trebuchet MS", "Arial Black", sans-serif';
-export const CREAM = "#fff4dc";
-export const GOLD = "#f2c14e";
-export const RED = "#ff5a4a";
-export const GREEN = "#6fe07a";
+
+const TYPO_FLASH_MS = 220;
 
 export function drawWords(
   ctx: Canvas,
@@ -59,7 +58,7 @@ export function widthOf(ctx: Canvas, text: string, size: number): number {
 
 export function drawTyped(
   ctx: Canvas,
-  { typed, next, rest, typo }: TypedText,
+  { typed, next, rest, msSinceTypo = Infinity }: TypedText,
   at: Point,
   { size, colors, faded = 1 }: TypedStyle,
 ) {
@@ -68,7 +67,7 @@ export function drawTyped(
   const drawPart = (text: string, x: number, color: string) =>
     drawPlainWords(ctx, text, { x, y: at.y }, { size, color, align: "left" });
   drawPart(typed, at.x, colors.typed);
-  drawPart(next, nextX, typo ? RED : colors.next);
+  drawPart(next, nextX, msSinceTypo < TYPO_FLASH_MS ? RED : colors.next);
   if (nextWidth > 0) {
     ctx.fillRect(nextX, at.y + size * 0.52, nextWidth, size * 0.12);
   }

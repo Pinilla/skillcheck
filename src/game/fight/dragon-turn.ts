@@ -8,6 +8,7 @@ import {
   dropProtection,
   hurtFighter,
   livingFighters,
+  namesOf,
   type Fighter,
   type FightState,
   type Note,
@@ -63,7 +64,7 @@ export function beginNextAttack(draft: FightState, note: Note): boolean {
     eases: Object.fromEntries(defenders.map((fighter) => [fighter.id, spendBoost(fighter)])),
     fierce: draft.dragon.enraged,
   };
-  note(`${ATTACKS[attack].name}! ${listNames(defenders)} must defend.`, { at: DRAGON_ID });
+  note(`${ATTACKS[attack].name}! ${namesOf(defenders)} must defend.`, { at: DRAGON_ID });
   return true;
 }
 
@@ -204,12 +205,6 @@ function addHitDebuff(fighter: Fighter, attack: AttackKind) {
 function counterattack(draft: FightState, defenders: readonly Fighter[], note: Note) {
   const amount = FIGHT_SETTINGS.defense.counterattack;
   const verb = defenders.length === 1 ? "strikes" : "strike";
-  const text = `Perfect defense! ${listNames(defenders)} ${verb} back for ${amount} damage.`;
+  const text = `Perfect defense! ${namesOf(defenders)} ${verb} back for ${amount} damage.`;
   damageDragon(draft, defenders, amount, note, text);
-}
-
-function listNames(fighters: readonly Fighter[]): string {
-  const names = fighters.map(({ name }) => name);
-  const last = names.pop() ?? "Nobody";
-  return names.length === 0 ? last : `${names.join(", ")} and ${last}`;
 }

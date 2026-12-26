@@ -2,14 +2,15 @@ import type { Effects } from "../../game/effects.ts";
 import { clampToUnit, interpolate, type Point } from "../../game/geometry.ts";
 import type { Gate, StitchingLayout } from "../../game/minigames/stitching-layout.ts";
 import type { StitchingState, ThreadSection } from "../../game/minigames/stitching.ts";
-import { INK, createBrush, oval, polygon, svg, type Canvas } from "../art/brush.ts";
+import { INK, createBrush, oval, polygon, polylines, svg, type Canvas } from "../art/brush.ts";
+import { GOLD, RED } from "../art/colors.ts";
 import { paintedOnce } from "../art/still.ts";
 import type { MinigameScene } from "./minigame-scene.ts";
 import {
+  BLADE,
   FLESH,
-  GOLD,
-  STEEL,
   WALL,
+  drawBeckoningPad,
   drawDarkness,
   drawHand,
   drawStartPad,
@@ -17,6 +18,7 @@ import {
 } from "./surgery-art.ts";
 
 const THREAD = "#3f7fe0";
+const THREAD_WIDTH = 5;
 const GASH = "#8e1f33";
 const HOLE = "#5e1628";
 const EDGE_WIDTH = 11;
@@ -45,11 +47,11 @@ export function createStitchingScene(
       drawTable(ctx);
       drawWound(ctx, layout, closing.reachedAt(state, clockMs));
       drawHoles(ctx, layout, state.passedGates);
-      drawThread(ctx, state.thread, true);
+      drawThreadUnderSkin(ctx, state.thread);
       if (!state.threaded) {
         drawWaitingNeedle(ctx, layout);
       }
-      drawThread(ctx, state.thread, false);
+      drawThreadAboveSkin(ctx, state.thread);
       drawPad(ctx, layout, state, clockMs);
       if (blind) {
         drawDarkness(ctx, state.needle ?? layout.start);
@@ -140,28 +142,18 @@ function drawHoles(ctx: Canvas, { gates }: StitchingLayout, passedGates: number)
   });
 }
 
-function drawThread(ctx: Canvas, sections: readonly ThreadSection[], underSkin: boolean) {
-  const thread = new Path2D();
-  for (const section of sections) {
-    if (section.underSkin === underSkin) {
-      section.points.forEach(({ x, y }, index) =>
-        index === 0 ? thread.moveTo(x, y) : thread.lineTo(x, y),
-      );
-    }
-  }
+function drawThreadUnderSkin(ctx: Canvas, thread: readonly ThreadSection[]) {
+  const hidden = thread.filter(({ underSkin }) => underSkin).map(({ points }) => points);
   ctx.save();
-  if (underSkin) {
-    ctx.globalAlpha = 0.6;
-    ctx.setLineDash([9, 9]);
-  } else {
-    createBrush(ctx).outline(thread, 9);
-  }
-  ctx.strokeStyle = THREAD;
-  ctx.lineWidth = 5;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.stroke(thread);
+  ctx.globalAlpha = 0.6;
+  ctx.setLineDash([9, 9]);
+  createBrush(ctx).stroke(polylines(hidden), THREAD_WIDTH, THREAD);
   ctx.restore();
+}
+
+function drawThreadAboveSkin(ctx: Canvas, thread: readonly ThreadSection[]) {
+  const visible = thread.filter(({ underSkin }) => !underSkin).map(({ points }) => points);
+  createBrush(ctx).rimmed(polylines(visible), THREAD_WIDTH, THREAD);
 }
 
 function drawWaitingNeedle(ctx: Canvas, { gates, needleTip }: StitchingLayout) {
@@ -179,13 +171,16 @@ function drawWaitingNeedle(ctx: Canvas, { gates, needleTip }: StitchingLayout) {
       `Q${x} ${crown - down * 8} ${x + 6} ${crown} Q${x + half + 4} ${y} ${x + half} ${neck} z`,
   );
   const brush = createBrush(ctx);
-  brush.solid(needle, STEEL);
+  brush.solid(needle, BLADE);
   brush.flat(oval(x, y, 7, eye.radius), INK);
 }
 
 function drawPad(ctx: Canvas, layout: StitchingLayout, state: StitchingState, clockMs: number) {
-  const pulse = state.phase === "waiting" ? 1 + Math.sin(clockMs / 160) * 0.07 : 1;
-  drawStartPad(ctx, layout.start, layout.padRadius * pulse);
+  if (state.phase === "waiting") {
+    drawBeckoningPad(ctx, layout.start, layout.padRadius, clockMs);
+  } else {
+    drawStartPad(ctx, layout.start, layout.padRadius);
+  }
 }
 
 function drawNextGate(
@@ -218,19 +213,13 @@ function drawGuide(ctx: Canvas, stretch: readonly Point[]) {
   }
   ctx.save();
   ctx.setLineDash([2, 13]);
-  createBrush(ctx).outline(guide, 7);
-  ctx.strokeStyle = GOLD;
-  ctx.lineWidth = 4;
-  ctx.stroke(guide);
+  createBrush(ctx).rimmed(guide, 4, GOLD, 3);
   ctx.restore();
 }
 
 function drawGlow(ctx: Canvas, { center, radius }: Gate, clockMs: number) {
   const ring = oval(center.x, center.y, radius + 5 + Math.sin(clockMs / 110) * 2.5);
-  createBrush(ctx).outline(ring, 10);
-  ctx.strokeStyle = GOLD;
-  ctx.lineWidth = 5.5;
-  ctx.stroke(ring);
+  createBrush(ctx).rimmed(ring, 5.5, GOLD, 4.5);
 }
 
 function drawTool(ctx: Canvas, { needle, threaded, strayed }: StitchingState) {
@@ -241,14 +230,11 @@ function drawTool(ctx: Canvas, { needle, threaded, strayed }: StitchingState) {
   ctx.save();
   ctx.translate(needle.x, needle.y);
   if (threaded) {
-    brush.solid(svg("M0 0 Q30 14 58 56 L48 62 Q26 24 0 0 z"), STEEL);
+    brush.solid(svg("M0 0 Q30 14 58 56 L48 62 Q26 24 0 0 z"), BLADE);
   } else {
-    brush.outline(svg("M0 0 Q20 30 50 50"), 9);
-    ctx.strokeStyle = THREAD;
-    ctx.lineWidth = 5;
-    ctx.stroke(svg("M0 0 Q20 30 50 50"));
+    brush.rimmed(svg("M0 0 Q20 30 50 50"), THREAD_WIDTH, THREAD);
   }
   drawHand(brush);
-  brush.solid(oval(0, 0, 4.5), strayed ? "#ff5a4a" : "#ffffff");
+  brush.solid(oval(0, 0, 4.5), strayed ? RED : "#ffffff");
   ctx.restore();
 }

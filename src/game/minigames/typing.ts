@@ -1,5 +1,15 @@
 import type { Point } from "../geometry.ts";
-import type { Random } from "../random.ts";
+import { shuffled, type Random } from "../random.ts";
+import { countOrNoneText } from "../wording.ts";
+import type { ScoringLog } from "./minigame.ts";
+
+export type TypoCounter = {
+  add(atMs: number): void;
+  count(): number;
+  penalty(): number;
+  msSinceLatest(nowMs: number): number | undefined;
+  text(): string;
+};
 
 export const TYPING_FEEDBACK_POINT: Point = { x: 480, y: 400 };
 
@@ -15,26 +25,24 @@ export function isTypedCharacter(key: string): boolean {
   return key.length === 1;
 }
 
-export function shuffled<Item>(items: readonly Item[], random: Random): Item[] {
-  const copy = [...items];
-  for (let index = copy.length - 1; index > 0; index--) {
-    const swapWith = Math.floor(random.next() * (index + 1));
-    const current = copy[index];
-    const other = copy[swapWith];
-    if (current !== undefined && other !== undefined) {
-      copy[index] = other;
-      copy[swapWith] = current;
-    }
-  }
-  return copy;
-}
-
-export function pickOne<Item>(items: readonly Item[], random: Random): Item {
-  const item = items[Math.floor(random.next() * items.length)];
-  if (item === undefined) {
-    throw new Error("cannot pick from an empty list");
-  }
-  return item;
+export function createTypoCounter(
+  scoring: ScoringLog,
+  penaltyPerTypo: number,
+  at: Point,
+): TypoCounter {
+  let count = 0;
+  let latestAtMs: number | undefined;
+  return {
+    add(atMs) {
+      count += 1;
+      latestAtMs = atMs;
+      scoring.penalize(atMs, penaltyPerTypo, "Typo", at);
+    },
+    count: () => count,
+    penalty: () => count * penaltyPerTypo,
+    msSinceLatest: (nowMs) => (latestAtMs === undefined ? undefined : nowMs - latestAtMs),
+    text: () => countOrNoneText(count, "typo"),
+  };
 }
 
 export function scrambledText(text: string, random: Random): string {

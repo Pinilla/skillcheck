@@ -1,6 +1,8 @@
 import { ARENA } from "../arena.ts";
+import { clamp } from "../geometry.ts";
 import { createRandom } from "../random.ts";
 import {
+  byFierceness,
   easeOf,
   movesOf,
   paceOf,
@@ -60,7 +62,7 @@ export function rocksLayout(setup: DefenseSetup): RocksLayout {
   const rocks: FallingRock[] = [];
   let atMs = FIRST_ROCK_MS;
   let x = ARENA.width / 2;
-  for (let index = 0; index < (setup.fierce ? ROCKS.fierce : ROCKS.calm); index++) {
+  for (let index = 0; index < byFierceness(setup, ROCKS); index++) {
     x = insideEdges(x + random.between(-MAX_STRIDE, MAX_STRIDE));
     rocks.push({ atMs, x });
     if (index % TWIN_EVERY === TWIN_EVERY - 1) {
@@ -104,18 +106,18 @@ export function walkWithBlanket(
 ): number {
   const stride = RUN_PER_MS * elapsedMs;
   if (partnerX === undefined) {
-    return clamp(x + direction * stride, WALL + START_HALF_WIDTH);
+    return keptInside(x + direction * stride, WALL + START_HALF_WIDTH);
   }
   const outward = x < partnerX ? -1 : 1;
   const gap = Math.abs(partnerX - x);
   if (gap > LONGEST && direction !== outward) {
     const inward = direction === 0 ? Math.min(stride, gap - LONGEST) : stride;
-    return clamp(x - outward * inward, WALL);
+    return keptInside(x - outward * inward, WALL);
   }
   const effort = direction === outward && gap > LONGEST ? 1 - (gap - LONGEST) / STRETCH : 1;
   const wanted = x + direction * stride * Math.max(0, effort);
   const nearest = partnerX + outward * SHORTEST;
-  return clamp(outward < 0 ? Math.min(wanted, nearest) : Math.max(wanted, nearest), WALL);
+  return keptInside(outward < 0 ? Math.min(wanted, nearest) : Math.max(wanted, nearest), WALL);
 }
 
 function judgeRock(
@@ -157,9 +159,9 @@ function startOf(side: number): number {
 }
 
 function insideEdges(x: number): number {
-  return clamp(x, EDGE);
+  return keptInside(x, EDGE);
 }
 
-function clamp(x: number, margin: number): number {
-  return Math.min(ARENA.width - margin, Math.max(margin, x));
+function keptInside(x: number, margin: number): number {
+  return clamp(x, margin, ARENA.width - margin);
 }

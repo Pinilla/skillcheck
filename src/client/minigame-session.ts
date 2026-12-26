@@ -8,7 +8,7 @@ import {
   createHeartbeatLead,
   heartbeatFollowLayout,
   heartbeatLeadLayout,
-  type HeartbeatSettings,
+  type HeartbeatLayout,
 } from "../game/minigames/heartbeat.ts";
 import type {
   Minigame,
@@ -31,6 +31,7 @@ import type { Canvas } from "./art/brush.ts";
 import { createCurtain } from "./art/curtain.ts";
 import { drawHud } from "./art/hud.ts";
 import { createPopups } from "./art/popups.ts";
+import { createGuardScene } from "./minigame-scenes/guard-scene.ts";
 import type { MinigameScene } from "./minigame-scenes/minigame-scene.ts";
 import { createOperationScene } from "./minigame-scenes/operation-scene.ts";
 import { createReviveScene } from "./minigame-scenes/revive-scene.ts";
@@ -39,14 +40,11 @@ import {
   createFanTheHammerScene,
   createQuickDrawScene,
 } from "./minigame-scenes/shooting-scenes.ts";
+import { createSmashScene } from "./minigame-scenes/smash-scene.ts";
 import { createSongScene } from "./minigame-scenes/song-scene.ts";
 import { createStitchingScene } from "./minigame-scenes/stitching-scene.ts";
 import type { Patient } from "./minigame-scenes/surgery-art.ts";
-import {
-  createGuardScene,
-  createSmashScene,
-  createTrashTalkScene,
-} from "./minigame-scenes/typing-scenes.ts";
+import { createTrashTalkScene } from "./minigame-scenes/trash-talk-scene.ts";
 import { createWhackScene } from "./minigame-scenes/whack-scene.ts";
 import { playSound } from "./sound/effects.ts";
 import { startThumps } from "./sound/heartbeat-thumps.ts";
@@ -188,46 +186,28 @@ function createStartedSession(
         dispose: () => song.stop(),
       });
     }
-    case "heartbeat":
-      return play.leadTaps === undefined
-        ? heartbeatLead(action, minigame.settings, play, clock)
-        : heartbeatFollow(action, minigame.settings, play, clock, play.leadTaps);
+    case "heartbeat": {
+      const { settings } = minigame;
+      const { leadTaps } = play;
+      if (leadTaps === undefined) {
+        const game = createHeartbeatLead(settings, seed, effects, startMs);
+        return bind(action, {
+          game,
+          ...audibleHeart(heartbeatLeadLayout(settings, seed, effects), clock),
+          relayTaps: () => game.state().taps,
+        });
+      }
+      return bind(action, {
+        game: createHeartbeatFollow(settings, seed, effects, startMs, leadTaps),
+        ...audibleHeart(heartbeatFollowLayout(settings, seed, effects, leadTaps), clock),
+      });
+    }
   }
 }
 
-function heartbeatLead(
-  action: Action,
-  settings: HeartbeatSettings,
-  play: MinigamePlay,
-  clock: SessionClock,
-): MinigameSession {
-  const effects: Effects = new Set(play.effects);
-  const layout = heartbeatLeadLayout(settings, play.seed, effects);
-  const game = createHeartbeatLead(settings, play.seed, effects, clock.startMs);
+function audibleHeart(layout: HeartbeatLayout, clock: SessionClock) {
   const thumps = startThumps(layout.pulsesMs, localStart(clock));
-  return bind(action, {
-    game,
-    scene: createReviveScene(layout),
-    relayTaps: () => game.state().taps,
-    dispose: () => thumps.stop(),
-  });
-}
-
-function heartbeatFollow(
-  action: Action,
-  settings: HeartbeatSettings,
-  play: MinigamePlay,
-  clock: SessionClock,
-  leadTaps: readonly number[],
-): MinigameSession {
-  const effects: Effects = new Set(play.effects);
-  const layout = heartbeatFollowLayout(settings, play.seed, effects, leadTaps);
-  const thumps = startThumps(layout.pulsesMs, localStart(clock));
-  return bind(action, {
-    game: createHeartbeatFollow(settings, play.seed, effects, clock.startMs, leadTaps),
-    scene: createReviveScene(layout),
-    dispose: () => thumps.stop(),
-  });
+  return { scene: createReviveScene(layout), dispose: () => thumps.stop() };
 }
 
 function localStart(clock: SessionClock): number {

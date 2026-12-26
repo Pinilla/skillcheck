@@ -39,7 +39,7 @@ Players act in a fixed order within the player phase for now.
 - A browser game at a web address, played in Chrome or Firefox on Windows and Linux desktops. Each player is on their own computer. Nobody installs anything, and a deploy reaches everyone on their next page load.
 - Two to four players per fight.
 - Private game for the owner's friends. No Steam release planned.
-- The server runs on server1, so friends can join without the owner's desktop being on.
+- The server runs on the owner's home server, so friends can join without the owner's desktop being on.
 - The group talks over its own voice chat during play.
 - Minigames run on the player's own machine, because they need tight timing that network lag would ruin. The server receives the result.
 
@@ -47,7 +47,7 @@ Players act in a fixed order within the player phase for now.
 
 - TypeScript for both client and server, following the owner's code style: oxlint with `curly: "all"` and Prettier at print width 100.
 - The client draws with a 2D canvas library such as PixiJS.
-- A Node server on server1 talks to clients over WebSockets and owns the fight state, which covers turns, health, positions and boss decisions. Clients send actions and minigame results, and the server applies them.
+- A Node server talks to clients over WebSockets and owns the fight state, which covers turns, health, positions and boss decisions. Clients send actions and minigame results, and the server applies them.
 - Each minigame starts from a seed the server sends, so every client generates the same targets, paths and notes. The active player's client streams its inputs through the server, and the watching clients replay them on the same seed. Watchers see the minigame a fraction of a second behind, which doesn't matter because they aren't playing.
 - No anti-cheat. The players are friends.
 - Automated tests drive the client in a headless browser with scripted input, so Claude can play through fights without the owner.
@@ -281,7 +281,7 @@ Each milestone ends with something the owner can play. Claude stops after every 
 
 ## 10. How Claude works once handed off
 
-- Skill Check follows the owner's app workflow, the `app-workflow` skill. It has a public GitHub repo with an MIT license, a deploy script, and a service page in `~/homelab/services/`. Claude merges its own PRs once all checks pass. The owner doesn't review PRs.
+- Skill Check follows the owner's app workflow, the `app-workflow` skill. It has a public GitHub repo with an MIT license and a deploy script. Claude merges its own PRs once all checks pass. The owner doesn't review PRs.
 - Milestone 1 adds Skill Check to the `app-workflow` skill's table of apps.
 - During the build, each milestone deploys to the live site as soon as it passes its tests. Claude then tells the owner it's ready to play and stops until the owner has played it. This replaces the usual question about deploy strategy until the game reaches the owner's friends. After that, Skill Check joins the list of apps in the owner's CLAUDE.md and every change starts with that question.
 - Claude decides alone on code, numbers, tuning, which asset packs to use, and anything marked as Claude's call.

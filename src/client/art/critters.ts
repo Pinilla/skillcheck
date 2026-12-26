@@ -1,9 +1,9 @@
-import { INK, blob, oval, polygon, svg, type Brush, type Corner } from "./brush.ts";
+import { INK, blob, oval, polygon, star, svg, type Brush, type Corner } from "./brush.ts";
+import { GLOW, STEEL, TOOTH } from "./colors.ts";
 
 const FUR = "#9a6238";
 const MUZZLE = "#f0b98d";
 const NOSE = "#e8637d";
-const STEEL = "#aab4c8";
 const BUNNY = "#f6f1f7";
 const EAR = "#f3a5bd";
 const SHELL = "#39436e";
@@ -23,7 +23,7 @@ export function drawMole(brush: Brush, { helmet, dazed }: { helmet: boolean; daz
     FUR,
   );
   brush.solid(oval(0, -38, 27, 21), MUZZLE);
-  brush.solid(svg("M-10 -32 h20 v13 q-10 6 -20 0 z"), "#fffaf0");
+  brush.solid(svg("M-10 -32 h20 v13 q-10 6 -20 0 z"), TOOTH);
   brush.outline(svg("M0 -32 v15"), brush.line * 0.7);
   brush.solid(oval(0, -51, 10, 7), NOSE);
   drawFace(brush, dazed, -66, 15);
@@ -85,13 +85,8 @@ export function drawBomb(brush: Brush, clockMs: number) {
 }
 
 function drawSpark(brush: Brush, x: number, y: number, size: number) {
-  const points = Array.from({ length: 12 }, (_, index) => {
-    const radius = index % 2 === 0 ? size : size * 0.5;
-    const angle = (index / 12) * Math.PI * 2;
-    return [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius] as const;
-  });
-  brush.solid(polygon(points), "#ffb52e");
-  brush.flat(oval(x, y, size * 0.32), "#fffbe8");
+  brush.solid(star({ x, y }, 6, size, 0.5), "#ffb52e");
+  brush.flat(oval(x, y, size * 0.32), GLOW);
 }
 
 function drawFace(brush: Brush, dazed: boolean, y: number, apart: number) {

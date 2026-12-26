@@ -11,6 +11,7 @@ import {
   type WhackState,
 } from "../../game/minigames/whack.ts";
 import { INK, at, createBrush, oval, svg, type Brush, type Canvas } from "../art/brush.ts";
+import { GOLD } from "../art/colors.ts";
 import { drawTurnedMallet } from "../art/carnie.ts";
 import { drawBomb, drawBunny, drawMole } from "../art/critters.ts";
 import { createHero } from "../art/heroes.ts";
@@ -238,7 +239,7 @@ function paintAwning(brush: Brush) {
 function paintBalloons(brush: Brush) {
   for (const [x, y, color] of [
     [838, 250, "#4fa8dc"],
-    [902, 220, "#f2c14e"],
+    [902, 220, GOLD],
     [874, 160, "#e2588f"],
   ] as const) {
     brush.outline(svg(`M${x} ${y + 40} Q${x + 14} 380 872 500`), 3);

@@ -1,6 +1,7 @@
 import type { Point } from "../../game/geometry.ts";
 import { TARGET_RINGS } from "../../game/minigames/targets.ts";
-import { INK, createBrush, oval, svg, type Brush, type Canvas } from "../art/brush.ts";
+import { INK, createBrush, oval, star, svg, type Brush, type Canvas } from "../art/brush.ts";
+import { CREAM, GLOW, GOLD } from "../art/colors.ts";
 import { drawCrosshair, drawRevolver, muzzlePoint } from "../art/revolver.ts";
 import { HEIGHT, WIDTH, dim, paintedOnce, vertical } from "../art/still.ts";
 import { FONT } from "../art/words.ts";
@@ -23,7 +24,6 @@ const BREAK_MS = 460;
 const FLASH_MS = 110;
 const BLIND_DARKNESS = 0.82;
 const RED = "#e5423a";
-const CREAM = "#fff4dc";
 
 export function createRange(blind: boolean): Range {
   const drawTown = paintedOnce(paintTown);
@@ -103,13 +103,8 @@ function drawBulletHole(ctx: Canvas, { x, y }: Point) {
 function drawFlash(ctx: Canvas, { x, y }: Point, share: number) {
   const brush = createBrush(ctx);
   const size = 54 * (0.7 + share * 0.6);
-  const points = Array.from({ length: 16 }, (_, index) => {
-    const reach = index % 2 === 0 ? size : size * 0.45;
-    const angle = (index / 16) * Math.PI * 2;
-    return `${x + Math.cos(angle) * reach} ${y - 14 + Math.sin(angle) * reach}`;
-  });
-  brush.solid(svg(`M${points.join(" L")} z`), "#f2c14e");
-  brush.flat(oval(x, y - 14, size * 0.36), "#fffbe8");
+  brush.solid(star({ x, y: y - 14 }, 8, size, 0.45), GOLD);
+  brush.flat(oval(x, y - 14, size * 0.36), GLOW);
 }
 
 function paintTown(ctx: Canvas) {

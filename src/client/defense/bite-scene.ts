@@ -1,12 +1,12 @@
 import { biteLayout, jawGap, snapCue, type SnapCue } from "../../game/defenses/bite.ts";
 import type { DefenseSetup } from "../../game/defenses/defense.ts";
 import { INK, at, blob, createBrush, oval, svg, type Brush, type Canvas } from "../art/brush.ts";
+import { BLUE, CREAM, GOLD, GREEN, LILAC, TOOTH } from "../art/colors.ts";
 import { dragonColors, type DragonColors } from "../art/dragon.ts";
 import { HEIGHT, WIDTH } from "../art/still.ts";
-import { CREAM, GOLD, GREEN, drawWords } from "../art/words.ts";
+import { drawWords } from "../art/words.ts";
 import { createDefenders, type Cast, type DefenseScene } from "./scene-parts.ts";
 
-const TOOTH = "#fffaf0";
 const GUM = "#e86a86";
 const MOUTH_CENTER = at(480, 290);
 const RING = { x: 92, y: 88 };
@@ -139,7 +139,7 @@ function drawSnout(brush: Brush, gum: number, colors: DragonColors) {
 
 function drawCue(ctx: Canvas, cue: SnapCue | undefined, propping: boolean) {
   if (propping) {
-    drawRing(ctx, 1, 14, "#7fc8f8");
+    drawRing(ctx, 1, 14, BLUE);
     return;
   }
   if (cue === undefined) {
@@ -150,7 +150,7 @@ function drawCue(ctx: Canvas, cue: SnapCue | undefined, propping: boolean) {
     ctx.setLineDash([26, 22]);
     drawRing(ctx, 1.7, 8, "#b8a8cc");
     ctx.setLineDash([]);
-    drawWords(ctx, "FAKE!", above, { size: 46, color: "#cbb8dc" });
+    drawWords(ctx, "FAKE!", above, { size: 46, color: LILAC });
     return;
   }
   drawRing(ctx, 1, 5, CREAM);
@@ -161,12 +161,6 @@ function drawCue(ctx: Canvas, cue: SnapCue | undefined, propping: boolean) {
 }
 
 function drawRing(ctx: Canvas, scale: number, width: number, color: string) {
-  for (const [stroke, extra] of [
-    [INK, 7],
-    [color, 0],
-  ] as const) {
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = width + extra;
-    ctx.stroke(oval(MOUTH_CENTER.x, MOUTH_CENTER.y, RING.x * scale, RING.y * scale));
-  }
+  const ring = oval(MOUTH_CENTER.x, MOUTH_CENTER.y, RING.x * scale, RING.y * scale);
+  createBrush(ctx).rimmed(ring, width, color, 7);
 }

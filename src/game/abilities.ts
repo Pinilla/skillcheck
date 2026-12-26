@@ -45,6 +45,8 @@ export const CLASS_NAMES: Record<ClassId, string> = {
   bard: "Bard",
 };
 
+export const CLASS_IDS = Object.keys(CLASS_NAMES) as ClassId[];
+
 const SURGEON_PATH = { parSpeed: 350, timeLimitFactor: 2 };
 
 const BARD_SONG = { leadInMs: 1600 };
@@ -416,6 +418,10 @@ export const REVIVE: Action = {
     },
   },
 };
+
+export function abilitiesOf(classId: ClassId): Ability[] {
+  return ABILITIES.filter((ability) => ability.classId === classId);
+}
 
 export function abilityById(id: string): Ability | undefined {
   return ABILITIES.find((ability) => ability.id === id);

@@ -1,18 +1,22 @@
 import type { Effects } from "../effects.ts";
 import type { Point } from "../geometry.ts";
-import { createRandom, type Random } from "../random.ts";
+import { createRandom, shuffled, type Random } from "../random.ts";
 import {
   createScoringLog,
   failure,
-  success,
   toEfficiency,
   type Minigame,
   type MinigameInput,
   type MinigameResult,
   type ScoringEvent,
-  type ScoringTone,
 } from "./minigame.ts";
-import { shuffled } from "./typing.ts";
+import {
+  MISS,
+  createJudgedBeats,
+  type Judgement,
+  type JudgementRule,
+  type TimingWindows,
+} from "./timing.ts";
 
 export type RhythmSettings = {
   beatsPerMinute: number;
@@ -36,8 +40,6 @@ export type RhythmLayout = {
   endMs: number;
 };
 
-export type Judgement = "perfect" | "great" | "good" | "miss";
-
 export type RhythmState = {
   phase: "playing" | "finished";
   layout: RhythmLayout;
@@ -50,31 +52,15 @@ export type RhythmState = {
 
 export const LANE_KEYS = ["ArrowLeft", "ArrowDown", "ArrowUp", "ArrowRight"] as const;
 export type LaneKey = (typeof LANE_KEYS)[number];
-export const LANE_X = [330, 430, 530, 630] as const;
 export const HIT_LINE_Y = 140;
 export const NOTE_TRAVEL = 440;
 
-type JudgementRule = {
-  judgement: Judgement;
-  windowMs: number;
-  value: number;
-  tone: ScoringTone;
-  text: string;
+const LANE_X = [330, 430, 530, 630] as const;
+const TIMING: TimingWindows = {
+  perfect: { windowMs: 50, value: 1 },
+  great: { windowMs: 100, value: 0.8 },
+  good: { windowMs: 150, value: 0.5 },
 };
-
-const JUDGEMENT_RULES: readonly JudgementRule[] = [
-  { judgement: "perfect", windowMs: 50, value: 1, tone: "gain", text: "Perfect" },
-  { judgement: "great", windowMs: 100, value: 0.8, tone: "gain", text: "Great" },
-  { judgement: "good", windowMs: 150, value: 0.5, tone: "neutral", text: "Good" },
-];
-const MISS_RULE: JudgementRule = {
-  judgement: "miss",
-  windowMs: Infinity,
-  value: 0,
-  tone: "loss",
-  text: "Miss",
-};
-const WIDEST_WINDOW_MS = 150;
 const AFTER_LAST_NOTE_MS = 400;
 
 export function rhythmLayout(
@@ -104,7 +90,10 @@ export function createRhythm(
   startMs: number,
 ): Minigame<RhythmState> {
   const layout = rhythmLayout(settings, seed, effects);
-  const judgements: (JudgementRule | undefined)[] = layout.notes.map(() => undefined);
+  const beats = createJudgedBeats(
+    layout.notes.map(({ atMs }) => atMs),
+    TIMING,
+  );
   const lastPressByLane: (number | undefined)[] = LANE_KEYS.map(() => undefined);
   const scoring = createScoringLog();
   let latestMs = startMs;
@@ -126,70 +115,44 @@ export function createRhythm(
   function judgePress(lane: number, atMs: number) {
     const msIntoSong = atMs - startMs;
     const index = layout.notes.findIndex(
-      (note, noteIndex) =>
-        judgements[noteIndex] === undefined &&
-        note.lane === lane &&
-        Math.abs(note.atMs - msIntoSong) <= WIDEST_WINDOW_MS,
+      (note, noteIndex) => note.lane === lane && beats.isInReach(noteIndex, msIntoSong),
     );
-    const note = layout.notes[index];
-    if (note === undefined) {
-      return;
+    if (index >= 0) {
+      announce(beats.judge(index, msIntoSong), lane, atMs);
+      finishIfDone(atMs);
     }
-    const offset = Math.abs(note.atMs - msIntoSong);
-    const rule = JUDGEMENT_RULES.find((candidate) => offset <= candidate.windowMs) ?? MISS_RULE;
-    record(index, rule, atMs);
   }
 
-  function record(index: number, rule: JudgementRule, atMs: number) {
-    judgements[index] = rule;
-    const lane = layout.notes[index]?.lane ?? 0;
-    scoring.add(atMs, rule.text, rule.tone, { x: laneX(lane), y: HIT_LINE_Y - 40 });
-    finishIfDone(atMs);
-  }
-
-  function missPassedNotes(nowMs: number) {
-    const msIntoSong = nowMs - startMs;
-    layout.notes.forEach((note, index) => {
-      if (judgements[index] === undefined && msIntoSong > note.atMs + WIDEST_WINDOW_MS) {
-        record(index, MISS_RULE, nowMs);
-      }
-    });
+  function announce({ text, tone }: JudgementRule, lane: number, atMs: number) {
+    scoring.add(atMs, text, tone, { x: laneX(lane), y: HIT_LINE_Y - 40 });
   }
 
   function finishIfDone(nowMs: number) {
-    if (result !== undefined || judgements.some((judgement) => judgement === undefined)) {
+    if (!beats.isDone()) {
       return;
     }
-    const finalScore = totalValue() / layout.notes.length;
+    const finalScore = beats.totalValue(0) / layout.notes.length;
     if (finalScore === 0) {
       result = failure("Missed every note.");
       return;
     }
-    scoring.add(nowMs, `Efficiency ${toEfficiency(finalScore)}`, "gain");
-    result = success(finalScore, `${countOf("perfect")} perfect, ${countOf("miss")} missed.`);
+    const summary = `${countOf("perfect")} perfect, ${countOf("miss")} missed.`;
+    result = scoring.succeed(nowMs, finalScore, summary);
   }
 
-  function totalValue(): number {
-    return judgements.reduce((total, rule) => total + (rule?.value ?? 0), 0);
-  }
-
-  function countOf(judgement: Judgement): number {
-    return judgements.filter((rule) => rule?.judgement === judgement).length;
+  function countOf(wanted: Judgement): number {
+    return beats.judgements().filter((judgement) => judgement === wanted).length;
   }
 
   function advanceTo(nowMs: number) {
     latestMs = Math.max(latestMs, nowMs);
-    if (result === undefined) {
-      missPassedNotes(nowMs);
-    }
-  }
-
-  function efficiency(): number {
     if (result !== undefined) {
-      return toEfficiency(result.score);
+      return;
     }
-    const pending = judgements.filter((rule) => rule === undefined).length;
-    return toEfficiency((totalValue() + pending) / layout.notes.length);
+    for (const index of beats.missPassed(nowMs - startMs)) {
+      announce(MISS, layout.notes[index]?.lane ?? 0, nowMs);
+    }
+    finishIfDone(nowMs);
   }
 
   return {
@@ -198,10 +161,10 @@ export function createRhythm(
     state: () => ({
       phase: result === undefined ? "playing" : "finished",
       layout,
-      judgements: judgements.map((rule) => rule?.judgement),
+      judgements: beats.judgements(),
       msSinceStart: latestMs - startMs,
       lastPressByLane,
-      efficiency: efficiency(),
+      efficiency: toEfficiency(result?.score ?? beats.totalValue(1) / layout.notes.length),
       events: scoring.events(),
     }),
     result: () => result,

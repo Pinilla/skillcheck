@@ -1,4 +1,8 @@
+import { itemAt, lastOf } from "./lists.ts";
+
 export type Point = { x: number; y: number };
+
+type Segment = { start: Point; end: Point; length: number };
 
 export type PolylineProjection = {
   distance: number;
@@ -10,66 +14,39 @@ export function distanceBetween(a: Point, b: Point): number {
 }
 
 export function polylineLength(points: readonly Point[]): number {
-  let length = 0;
-  for (let index = 1; index < points.length; index++) {
-    length += distanceBetween(pointAt(points, index - 1), pointAt(points, index));
-  }
-  return length;
+  return segmentsOf(points).reduce((total, { length }) => total + length, 0);
 }
 
 export function projectOntoPolyline(points: readonly Point[], point: Point): PolylineProjection {
   let best: PolylineProjection = { distance: Infinity, alongLength: 0 };
   let lengthBefore = 0;
-  for (let index = 1; index < points.length; index++) {
-    const start = pointAt(points, index - 1);
-    const end = pointAt(points, index);
+  for (const { start, end, length } of segmentsOf(points)) {
     const fraction = closestFractionOnSegment(start, end, point);
-    const closest = interpolate(start, end, fraction);
-    const distance = distanceBetween(closest, point);
-    const segmentLength = distanceBetween(start, end);
+    const distance = distanceBetween(interpolate(start, end, fraction), point);
     if (distance < best.distance) {
-      best = { distance, alongLength: lengthBefore + fraction * segmentLength };
+      best = { distance, alongLength: lengthBefore + fraction * length };
     }
-    lengthBefore += segmentLength;
+    lengthBefore += length;
   }
   return best;
 }
 
 export function pointAlongPolyline(points: readonly Point[], length: number): Point {
-  let remaining = Math.max(0, length);
-  for (let index = 1; index < points.length; index++) {
-    const start = pointAt(points, index - 1);
-    const end = pointAt(points, index);
-    const segmentLength = distanceBetween(start, end);
-    if (remaining <= segmentLength && segmentLength > 0) {
-      return interpolate(start, end, remaining / segmentLength);
-    }
-    remaining -= segmentLength;
-  }
-  return pointAt(points, points.length - 1);
+  return lastOf(startOfPolyline(points, Math.max(0, length)));
 }
 
 export function startOfPolyline(points: readonly Point[], length: number): Point[] {
-  const start: Point[] = points.slice(0, 1);
+  const covered: Point[] = points.slice(0, 1);
   let remaining = length;
-  for (let index = 1; index < points.length; index++) {
-    const from = pointAt(points, index - 1);
-    const to = pointAt(points, index);
-    const segmentLength = distanceBetween(from, to);
-    if (segmentLength >= remaining) {
-      return [...start, interpolate(from, to, segmentLength === 0 ? 0 : remaining / segmentLength)];
+  for (const segment of segmentsOf(points)) {
+    if (segment.length >= remaining) {
+      const fraction = segment.length === 0 ? 0 : remaining / segment.length;
+      return [...covered, interpolate(segment.start, segment.end, fraction)];
     }
-    start.push(to);
-    remaining -= segmentLength;
+    covered.push(segment.end);
+    remaining -= segment.length;
   }
-  return start;
-}
-
-export function distanceToSegment(point: Point, start: Point, end: Point): number {
-  return distanceBetween(
-    point,
-    interpolate(start, end, closestFractionOnSegment(start, end, point)),
-  );
+  return covered;
 }
 
 export function distanceBetweenSegments(a: Point, b: Point, c: Point, d: Point): number {
@@ -97,8 +74,26 @@ export function stepsBetween(start: Point, end: Point, stepLength: number): Poin
   return steps;
 }
 
+export function clamp(value: number, least: number, most: number): number {
+  return Math.min(most, Math.max(least, value));
+}
+
 export function clampToUnit(value: number): number {
-  return Math.min(1, Math.max(0, value));
+  return clamp(value, 0, 1);
+}
+
+function segmentsOf(points: readonly Point[]): Segment[] {
+  return points.slice(1).map((end, index) => {
+    const start = itemAt(points, index);
+    return { start, end, length: distanceBetween(start, end) };
+  });
+}
+
+function distanceToSegment(point: Point, start: Point, end: Point): number {
+  return distanceBetween(
+    point,
+    interpolate(start, end, closestFractionOnSegment(start, end, point)),
+  );
 }
 
 function closestFractionOnSegment(start: Point, end: Point, point: Point): number {
@@ -121,12 +116,4 @@ function segmentsCross(a: Point, b: Point, c: Point, d: Point): boolean {
 
 function turnDirection(from: Point, to: Point, point: Point): number {
   return Math.sign((to.x - from.x) * (point.y - from.y) - (to.y - from.y) * (point.x - from.x));
-}
-
-function pointAt(points: readonly Point[], index: number): Point {
-  const point = points[index];
-  if (point === undefined) {
-    throw new Error(`polyline has no point ${index}`);
-  }
-  return point;
 }

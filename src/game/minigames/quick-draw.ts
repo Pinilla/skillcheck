@@ -1,4 +1,3 @@
-import { aimPoint } from "../arena.ts";
 import type { Effects } from "../effects.ts";
 import type { Point } from "../geometry.ts";
 import { createRandom } from "../random.ts";
@@ -6,13 +5,12 @@ import {
   createScoringLog,
   failure,
   speedScore,
-  success,
   toEfficiency,
   type Minigame,
-  type MinigameInput,
   type MinigameResult,
   type ScoringEvent,
 } from "./minigame.ts";
+import { createOneShot } from "./one-shot.ts";
 import {
   approachingRadius,
   randomTargetPosition,
@@ -20,7 +18,6 @@ import {
   ringText,
   ringTone,
   type TargetArea,
-  type TargetRing,
 } from "./targets.ts";
 
 export type QuickDrawSettings = {
@@ -73,101 +70,60 @@ export function createQuickDraw(
   startMs: number,
 ): Minigame<QuickDrawState> {
   const layout = quickDrawLayout(settings, seed);
-  const drawAtMs = startMs + layout.drawDelayMs;
-  let crosshair: Point | undefined;
-  let shot: Point | undefined;
-  let latestMs = startMs;
-  let finishedAtMs: number | undefined;
-  let result: MinigameResult | undefined;
   const scoring = createScoringLog();
+  const oneShot = createOneShot(
+    {
+      effects,
+      scoring,
+      opensAtMs: startMs + layout.drawDelayMs,
+      windowMs: settings.worstReactionMs,
+      tooSlowSummary: "Too slow. The target got away.",
+      judgeShot,
+      bestScoreAt: reactionScore,
+    },
+    startMs,
+  );
 
-  function input(event: MinigameInput) {
-    if (result !== undefined || event.kind === "key") {
-      return;
-    }
-    latestMs = Math.max(latestMs, event.atMs);
-    crosshair = aimPoint(event.position, effects);
-    if (event.kind === "press") {
-      shoot(crosshair, event.atMs);
-    }
-  }
-
-  function shoot(at: Point, atMs: number) {
-    shot = at;
-    finishedAtMs = atMs;
-    result = judgeShot(at, atMs);
-  }
-
-  function judgeShot(at: Point, atMs: number): MinigameResult {
-    const reactionMs = atMs - drawAtMs;
+  function judgeShot(at: Point, atMs: number, reactionMs: number): MinigameResult {
     if (reactionMs < 0) {
       scoring.add(atMs, "Misfire!", "loss", at);
       return failure("Drew before the signal.");
-    }
-    if (reactionMs > settings.worstReactionMs) {
-      return tooSlow(atMs);
     }
     const ring = ringHit(at, layout.target, quickDrawRadius(layout, reactionMs));
     if (ring === undefined) {
       scoring.add(atMs, "Missed!", "loss", at);
       return failure("Missed the target.");
     }
-    return scoreHit(at, atMs, reactionMs, ring);
-  }
-
-  function scoreHit(at: Point, atMs: number, reactionMs: number, ring: TargetRing) {
     const speed = reactionScore(reactionMs);
-    const score = speed * ring.multiplier;
+    const summary = `${ring.name} in ${Math.round(reactionMs)} ms.`;
     scoring.add(atMs, `Speed ${toEfficiency(speed)}`, "gain", at);
     scoring.add(atMs, ringText(ring), ringTone(ring), at);
-    scoring.add(atMs, `Efficiency ${toEfficiency(score)}`, "gain", layout.target);
-    return success(score, `${ring.name} in ${Math.round(reactionMs)} ms.`);
-  }
-
-  function tooSlow(atMs: number): MinigameResult {
-    scoring.add(atMs, "Too slow!", "loss");
-    return failure("Too slow. The target got away.");
+    return scoring.succeed(atMs, speed * ring.multiplier, summary, layout.target);
   }
 
   function reactionScore(reactionMs: number): number {
     return speedScore(reactionMs, settings.bestReactionMs, settings.worstReactionMs);
   }
 
-  function efficiency(): number {
-    if (result !== undefined) {
-      return toEfficiency(result.score);
-    }
-    if (latestMs < drawAtMs) {
-      return 100;
-    }
-    return toEfficiency(reactionScore(latestMs - drawAtMs));
-  }
-
   function phase(): QuickDrawPhase {
-    if (result !== undefined) {
+    if (oneShot.result() !== undefined) {
       return "finished";
     }
-    return latestMs >= drawAtMs ? "draw" : "steady";
+    return oneShot.msOpen() >= 0 ? "draw" : "steady";
   }
 
   return {
-    input,
-    advanceTo(nowMs) {
-      latestMs = Math.max(latestMs, nowMs);
-      if (result === undefined && nowMs - drawAtMs > settings.worstReactionMs) {
-        finishedAtMs = drawAtMs + settings.worstReactionMs;
-        result = tooSlow(nowMs);
-      }
-    },
+    input: oneShot.input,
+    advanceTo: oneShot.advanceTo,
     state: () => ({
       phase: phase(),
       layout,
-      crosshair,
-      shot,
-      msSinceDraw: Math.max(0, (finishedAtMs ?? latestMs) - drawAtMs),
-      efficiency: efficiency(),
+      crosshair: oneShot.crosshair(),
+      shot: oneShot.shot(),
+      msSinceDraw: Math.max(0, oneShot.msOpen()),
+      efficiency: oneShot.efficiency(),
       events: scoring.events(),
     }),
-    result: () => result,
+    result: oneShot.result,
   };
 }

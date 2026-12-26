@@ -14,12 +14,16 @@ export function createBrush(ctx: Canvas, scale = 1) {
   const line = OUTLINE / Math.sqrt(scale);
   const light = { x: LIGHT_SHIFT.x / scale, y: LIGHT_SHIFT.y / scale };
 
-  function outline(path: Path2D, width = line) {
-    ctx.strokeStyle = INK;
+  function stroke(path: Path2D, width: number, color: string) {
+    ctx.strokeStyle = color;
     ctx.lineWidth = width;
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     ctx.stroke(path);
+  }
+
+  function outline(path: Path2D, width = line) {
+    stroke(path, width, INK);
   }
 
   function shaded(path: Path2D, color: string) {
@@ -40,7 +44,12 @@ export function createBrush(ctx: Canvas, scale = 1) {
   return {
     ctx,
     line,
+    stroke,
     outline,
+    rimmed(path: Path2D, width: number, color: string, rim = 4) {
+      outline(path, width + rim);
+      stroke(path, width, color);
+    },
     shaded,
     solid(path: Path2D, color: string) {
       shaded(path, color);
@@ -102,6 +111,24 @@ export function polygon(points: readonly Corner[]): Path2D {
   points.forEach(([x, y]) => path.lineTo(x, y));
   path.closePath();
   return path;
+}
+
+export function polylines(lines: readonly (readonly Point[])[]): Path2D {
+  const path = new Path2D();
+  for (const line of lines) {
+    line.forEach(({ x, y }, index) => (index === 0 ? path.moveTo(x, y) : path.lineTo(x, y)));
+  }
+  return path;
+}
+
+export function star(center: Point, tips: number, radius: number, waist: number, turn = 0): Path2D {
+  return polygon(
+    Array.from({ length: tips * 2 }, (_, index) => {
+      const reach = index % 2 === 0 ? radius : radius * waist;
+      const angle = (index / (tips * 2)) * Math.PI * 2 + turn;
+      return [center.x + Math.cos(angle) * reach, center.y + Math.sin(angle) * reach] as const;
+    }),
+  );
 }
 
 export function oval(x: number, y: number, radiusX: number, radiusY = radiusX, turn = 0): Path2D {

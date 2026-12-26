@@ -1,24 +1,19 @@
 import { actionById, type Action, type ClassId } from "../../game/abilities.ts";
 import type { Effect } from "../../game/effects.ts";
 import { failure, type MinigameResult } from "../../game/minigames/minigame.ts";
-import { judge } from "../../game/outcome.ts";
 import type { PlayerSummary, RoomSummary, ServerMessage, Turn } from "../../game/protocol.ts";
 import { showScene } from "../dom.ts";
+import { renderMessagePanel } from "../message-panel.ts";
 import { runMinigame, type RunningMinigame } from "../minigame-runner.ts";
 import { createMinigameSession, type MinigameSession } from "../minigame-session.ts";
 import { addressWithRoom, fixedSeed, shareLink } from "../page-options.ts";
-import { renderResultPanel } from "../practice/result-panel.ts";
 import { recordSteps } from "../recording-session.ts";
+import { renderResultPanel } from "../result-panel.ts";
 import { createFightScreen } from "../fight/fight-screen.ts";
 import { watchClock, watchMinigame, type WatchedMinigame } from "../watch-runner.ts";
 import type { Screen } from "../screen.ts";
 import { openConnection } from "./connection.ts";
-import {
-  renderJoinForm,
-  renderLobby,
-  renderMessagePanel,
-  renderTurnBanner,
-} from "./room-panels.ts";
+import { renderJoinForm, renderLobby, renderTurnBanner } from "./room-panels.ts";
 import {
   forgetPlayerId,
   rememberName,
@@ -26,6 +21,7 @@ import {
   storedName,
   storedPlayerId,
 } from "./saved-seat.ts";
+import { createTurnWording } from "./turn-wording.ts";
 
 type Stage =
   | { kind: "home" }
@@ -64,6 +60,10 @@ export function openRoom(
   let stage: Stage = { kind: "home" };
   let pendingTurn: Turn | undefined;
   const effects = new Set<Effect>();
+  const wording = createTurnWording({
+    myId: () => myId,
+    nameOf: (playerId) => room?.players.find((player) => player.id === playerId)?.name ?? "Someone",
+  });
   const fightScreen = createFightScreen(screen, ui, {
     myId: () => myId,
     send: (message) => connection.send(message),
@@ -197,7 +197,6 @@ export function openRoom(
       link: shareLink(current.code),
       notice,
       effects,
-      onToggleEffect: toggleEffect,
       onPlay: (action) => {
         connection.send({
           type: "play",
@@ -217,14 +216,6 @@ export function openRoom(
       onStartFight: () => connection.send({ type: "start-fight", seed: fixedSeed() }),
       onLeave: leave,
     });
-  }
-
-  function toggleEffect(effect: Effect, on: boolean) {
-    if (on) {
-      effects.add(effect);
-    } else {
-      effects.delete(effect);
-    }
   }
 
   function showMissingRoom(missingCode: string) {
@@ -264,7 +255,7 @@ export function openRoom(
   }
 
   function playTurn(turn: Turn, action: Action) {
-    renderTurnBanner(ui, playingText(turn, action));
+    renderTurnBanner(ui, wording.playing(turn, action));
     showScene("minigame");
     const startMs = performance.now();
     const session = recordSteps(
@@ -298,7 +289,7 @@ export function openRoom(
   }
 
   function awaitWatching(turn: Turn, action: Action) {
-    renderTurnBanner(ui, watchingText(turn, action));
+    renderTurnBanner(ui, wording.watching(turn, action));
     showScene("watching");
     stage = { kind: "watching", turn, action, watched: undefined, final: true };
   }
@@ -344,7 +335,7 @@ export function openRoom(
     }
     if (!final) {
       showScene("waiting");
-      renderMessagePanel(ui, { title: "Revive", text: handOffText(turn), actions: [] });
+      renderMessagePanel(ui, { title: "Revive", text: wording.handOff(turn), actions: [] });
       return;
     }
     if (fightScreen.wantsScreen()) {
@@ -360,9 +351,8 @@ export function openRoom(
     renderResultPanel(ui, {
       action,
       result,
-      outcome: judge(result, action.critThreshold),
-      heading: resultHeading(turn, action),
-      primary: { label: "Back to the room", onClick: backHome },
+      heading: wording.resultHeading(turn, action),
+      actions: [{ label: "Back to the room", onClick: backHome }],
     });
   }
 
@@ -401,54 +391,6 @@ export function openRoom(
     if (stage.kind === "fight") {
       fightScreen.hide();
     }
-  }
-
-  function playerName(playerId: string): string {
-    return room?.players.find((player) => player.id === playerId)?.name ?? "Someone";
-  }
-
-  function called(playerId: string): string {
-    return playerId === myId ? "you" : playerName(playerId);
-  }
-
-  function playingText(turn: Turn, action: Action): string {
-    if (turn.revive === undefined) {
-      return `Everyone is watching you play ${action.name}.`;
-    }
-    if (isReviveLead(turn)) {
-      return `${playerName(turn.revive.reviverId)} is reviving you. Tap Space or click with the heartbeat.`;
-    }
-    return `Tap along to ${playerName(turn.revive.downedId)}'s heartbeat.`;
-  }
-
-  function watchingText(turn: Turn, action: Action): string {
-    if (turn.revive === undefined) {
-      return `Watching ${playerName(turn.playerId)} play ${action.name}`;
-    }
-    const { reviverId, downedId } = turn.revive;
-    if (isReviveLead(turn)) {
-      return `${playerName(downedId)} taps the heartbeat for ${called(reviverId)}`;
-    }
-    return `${playerName(reviverId)} taps along to bring ${called(downedId)} back`;
-  }
-
-  function handOffText(turn: Turn): string {
-    const reviverId = turn.revive?.reviverId ?? "";
-    return reviverId === myId
-      ? "Your turn: tap along to their heartbeat."
-      : `Passing the heartbeat to ${playerName(reviverId)}...`;
-  }
-
-  function resultHeading(turn: Turn, action: Action): string {
-    if (turn.revive !== undefined) {
-      const downed = called(turn.revive.downedId);
-      return turn.revive.reviverId === myId
-        ? `You revive ${downed}`
-        : `${playerName(turn.revive.reviverId)} revives ${downed}`;
-    }
-    return turn.playerId === myId
-      ? `Your ${action.name}`
-      : `${playerName(turn.playerId)}'s ${action.name}`;
   }
 
   function onKeyDown(event: KeyboardEvent) {

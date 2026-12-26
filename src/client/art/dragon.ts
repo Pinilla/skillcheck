@@ -22,6 +22,7 @@ import {
   type Brush,
   type Corner,
 } from "./brush.ts";
+import { TOOTH } from "./colors.ts";
 
 const CALM: DragonColors = { hide: "#58a846", belly: "#f4dc8a", wing: "#e58f2e", eye: "#ffe067" };
 const ENRAGED: DragonColors = {
@@ -35,9 +36,10 @@ export type DragonColors = { hide: string; belly: string; wing: string; eye: str
 export type Dragon = Character & { setEnraged(enraged: boolean): void };
 
 const HORN = "#f7ead0";
-const TOOTH = "#fffaf0";
 const MOUTH = "#4a1030";
 const TONGUE = "#e86a86";
+
+export const DRAGON_CHEST = at(-71, -176);
 
 const HIP = at(20, -70);
 const SHOULDER = at(-48, -178);

@@ -1,21 +1,24 @@
 import { ARENA } from "../arena.ts";
 import { createRandom } from "../random.ts";
 import {
+  byFierceness,
   byTime,
   easeOf,
   movesOf,
   paceOf,
-  pressTimes,
+  pressesUntil,
+  standInRow,
   type DefenseGame,
   type DefenseMove,
   type DefenseSetup,
   type MovesByDefender,
+  type StandingDefender,
   type Verdict,
 } from "./defense.ts";
 
 export type Sweep = { atMs: number; travelMs: number; fromLeft: boolean };
 
-export type TailJumper = { id: string; x: number; slackMs: number };
+export type TailJumper = StandingDefender & { slackMs: number };
 
 export type TailLayout = {
   jumpers: TailJumper[];
@@ -34,6 +37,7 @@ export const JUMP_MS = 550;
 const JUMP_HEIGHT = 105;
 const OVERSHOOT = 100;
 const TAIL_TRACK = ARENA.width + OVERSHOOT * 2;
+const JUMPER_GAP = 220;
 const FIRST_SWEEP_MS = 900;
 const WARNING_MS = 450;
 const SLACK_MS = 60;
@@ -59,18 +63,22 @@ export function tailLayout(setup: DefenseSetup): TailLayout {
   const pace = paceOf(setup);
   const sweeps: Sweep[] = [];
   let atMs = FIRST_SWEEP_MS;
-  for (let index = 0; index < (setup.fierce ? SWEEPS.fierce : SWEEPS.calm); index++) {
+  for (let index = 0; index < byFierceness(setup, SWEEPS); index++) {
     const steadyMs = SLOWEST_SWEEP_MS - index * FASTER_EACH_SWEEP_MS;
     const travelMs = (steadyMs + random.between(-175, 175)) * pace;
     sweeps.push({ atMs, travelMs, fromLeft: random.next() < 0.5 });
     atMs += travelMs + random.between(120, 470);
   }
-  return { sweeps, jumpers: placeJumpers(setup) };
+  const jumpers = standInRow(setup, JUMPER_GAP).map((place) => ({
+    ...place,
+    slackMs: SLACK_MS / easeOf(setup, place.id),
+  }));
+  return { sweeps, jumpers };
 }
 
 export function acceptedJumps(moves: readonly DefenseMove[], untilMs: number): number[] {
   const jumps: number[] = [];
-  for (const atMs of pressTimes(moves, untilMs)) {
+  for (const { atMs } of pressesUntil(moves, untilMs)) {
     const last = jumps.at(-1);
     if (last === undefined || atMs - last > JUMP_MS) {
       jumps.push(atMs);
@@ -107,16 +115,6 @@ export function tailPosition(layout: TailLayout, nowMs: number): TailPosition | 
 export function tailArrivalMs(sweep: Sweep, x: number): number {
   const along = (x + OVERSHOOT) / TAIL_TRACK;
   return sweep.atMs + sweep.travelMs * (sweep.fromLeft ? along : 1 - along);
-}
-
-function placeJumpers(setup: DefenseSetup): TailJumper[] {
-  const gap = 220;
-  const first = ARENA.width / 2 - (gap * (setup.defenderIds.length - 1)) / 2;
-  return setup.defenderIds.map((id, index) => ({
-    id,
-    x: first + gap * index,
-    slackMs: SLACK_MS / easeOf(setup, id),
-  }));
 }
 
 function judgeJumper(

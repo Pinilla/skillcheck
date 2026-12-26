@@ -1,5 +1,5 @@
 import { ARENA } from "../../game/arena.ts";
-import type { Canvas } from "./brush.ts";
+import { INK, type Canvas } from "./brush.ts";
 
 export const WIDTH = ARENA.width;
 export const HEIGHT = ARENA.height;
@@ -50,7 +50,7 @@ export function dim(ctx: Canvas, strength: number) {
 
 export function drawCard(ctx: Canvas, x: number, y: number, width: number, height: number) {
   ctx.fillStyle = "#33234c";
-  ctx.strokeStyle = "#1c1226";
+  ctx.strokeStyle = INK;
   ctx.lineWidth = 6;
   ctx.beginPath();
   ctx.roundRect(x, y, width, height, 26);

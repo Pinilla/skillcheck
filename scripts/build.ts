@@ -4,7 +4,8 @@ import { basename, join } from "node:path";
 
 const SOURCE_DIR = "src/client";
 const OUT_DIR = "dist/client";
-const ENTRY_SCRIPT = "main.js";
+const SCRIPT_REFERENCE = "./main.js";
+const STYLES_REFERENCE = '<link rel="stylesheet" href="./styles.css" />';
 
 await emptyOutputDir();
 const bundleName = await bundleClient();
@@ -42,9 +43,15 @@ function entryBundleName(metafile: Metafile): string {
 
 async function writeIndexPage(bundleName: string) {
   const page = await readFile(join(SOURCE_DIR, "index.html"), "utf8");
-  const scriptReference = `./${ENTRY_SCRIPT}`;
-  if (!page.includes(scriptReference)) {
-    throw new Error(`index.html must load ${scriptReference}`);
+  const styles = await readFile(join(SOURCE_DIR, "styles.css"), "utf8");
+  const styledPage = withReplacement(page, STYLES_REFERENCE, `<style>\n${styles}</style>`);
+  const finishedPage = withReplacement(styledPage, SCRIPT_REFERENCE, `./${bundleName}`);
+  await writeFile(join(OUT_DIR, "index.html"), finishedPage);
+}
+
+function withReplacement(page: string, reference: string, replacement: string): string {
+  if (!page.includes(reference)) {
+    throw new Error(`index.html must contain ${reference}`);
   }
-  await writeFile(join(OUT_DIR, "index.html"), page.replace(scriptReference, `./${bundleName}`));
+  return page.replace(reference, () => replacement);
 }

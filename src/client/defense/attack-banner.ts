@@ -1,5 +1,6 @@
 import { ATTACKS } from "../../game/defenses/attacks.ts";
 import type { DefenseSetup } from "../../game/defenses/defense.ts";
+import { listText } from "../../game/wording.ts";
 import { element } from "../dom.ts";
 import type { Cast } from "./scene-parts.ts";
 
@@ -21,7 +22,7 @@ export function attackBanner(setup: DefenseSetup, cast: Cast): HTMLElement {
 function playersText(setup: DefenseSetup, cast: Cast): string {
   const others = setup.defenderIds.filter((id) => id !== cast.myId).map((id) => cast.nameOf(id));
   if (cast.myId === undefined) {
-    return `${others.join(" and ")} must defend. You can watch.`;
+    return `${listText(others)} must defend. You can watch.`;
   }
-  return others.length === 0 ? "It's coming for you." : `You and ${others.join(" and ")}.`;
+  return others.length === 0 ? "It's coming for you." : `${listText(["You", ...others])}.`;
 }

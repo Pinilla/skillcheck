@@ -22,6 +22,8 @@ export type NoiseVoice = {
 
 export type Voice = ToneVoice | NoiseVoice;
 
+export type TimedVoice = { atMs: number; voice: Voice };
+
 export type PlayingVoice = { stop(): void };
 
 const SILENCE = 0.001;
@@ -29,6 +31,30 @@ const ATTACK_SECONDS = 0.005;
 const NOISE_SECONDS = 2;
 
 let noiseBuffer: AudioBuffer | undefined;
+
+export function heldTone(
+  wave: OscillatorType,
+  hertz: number,
+  seconds: number,
+  volume: number,
+): ToneVoice {
+  return { kind: "tone", wave, fromHertz: hertz, toHertz: hertz, seconds, volume };
+}
+
+export function scheduleVoices(
+  output: AudioOutput | undefined,
+  voices: readonly TimedVoice[],
+  startMs: number,
+): PlayingVoice {
+  if (output === undefined) {
+    return { stop: () => undefined };
+  }
+  const startSeconds = output.context.currentTime - (performance.now() - startMs) / 1000;
+  const playing = voices.map(({ atMs, voice }) =>
+    playVoice(output, voice, startSeconds + atMs / 1000),
+  );
+  return { stop: () => playing.forEach((voice) => voice.stop()) };
+}
 
 export function playVoice(output: AudioOutput, voice: Voice, atSeconds: number): PlayingVoice {
   const startSeconds = Math.max(atSeconds + (voice.delay ?? 0), output.context.currentTime);
