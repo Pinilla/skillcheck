@@ -13,11 +13,11 @@ So a rule has to give the same answer everywhere from the same seed and input.
 
 ## PLAN.md
 
-It is long. Search it for the ability, attack or class you're changing instead of reading it whole.
+It holds the rules as they are now. Search it for the ability, attack or class you're changing instead of reading it whole.
 
-- Part 4 is in date order, and later sections replace earlier ones. "The fight without a grid (2026-12-24)" is the current fight. Anything about tiles, ranges, action points or taunting is history.
+- Part 4 has the fight rules by topic, and ends with ideas the owner tried and dropped.
 - Part 10 says what Claude decides alone and what to ask the owner first.
-- When a rule or number the plan states changes, update the plan in the same PR.
+- When a rule or number the plan states changes, replace it in the plan in the same PR. Don't add a dated section of changes. The git history keeps the old rule.
 
 ## Code style
 
