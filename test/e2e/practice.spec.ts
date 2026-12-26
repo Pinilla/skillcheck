@@ -44,6 +44,11 @@ test("the title screen leads to a practice menu with every ability", async ({ pa
   }
 });
 
+test("an ability's card shows its base damage", async ({ page }) => {
+  await openPracticeMenu(page);
+  await expect(abilityButton(page, "Quick draw").getByText("45 damage")).toBeVisible();
+});
+
 for (const classId of Object.keys(CLASS_NAMES)) {
   test(`every ${classId} ability starts and escape returns to the menu`, async ({ page }) => {
     test.setTimeout(60_000);
@@ -140,7 +145,7 @@ test("the numpad whacks moles even with num lock off", async ({ page }) => {
     }
     expect(await page.locator("body").getAttribute("data-scene")).toBe("result");
   }).toPass({ timeout: 25_000, intervals: [50] });
-  await expectResult(page, LANDED, /^Bonked \d+ of 22 moles/, 5000);
+  await expectResult(page, LANDED, /^Bonked \d+ of 25 moles/, 5000);
 });
 
 test("sitting out both halves of a practice revive leaves the teammate down", async ({ page }) => {

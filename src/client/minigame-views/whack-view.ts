@@ -2,6 +2,7 @@ import { Container, Graphics, Text, type Sprite } from "pixi.js";
 import type { Effects } from "../../game/effects.ts";
 import {
   holeCenter,
+  risenShare,
   type HoleKey,
   type PopKind,
   type PopState,
@@ -30,11 +31,10 @@ const HOLE_WIDTH = 62;
 const HOLE_HEIGHT = 20;
 const POP_SIZE = 92;
 const FEET_Y = HOLE_HEIGHT + 8;
-const RISE_MS = 90;
 const SQUASH_MS = 160;
 const SQUASHED_HEIGHT = 0.35;
 const WHACK_FLASH_MS = 120;
-const BLIND_VISIBLE_MS = 350;
+const BLIND_VISIBLE_MS = 500;
 
 const POP_SPRITES: Record<PopKind, SpriteName> = {
   mole: "mole",
@@ -49,7 +49,7 @@ export function createWhackView(layout: WhackLayout, effects: Effects): WhackVie
   const hud = createHud();
   const blind = effects.has("blind");
   const hint = whackHint(effects.has("confused"), blind);
-  const holes = layout.holeKeys.map((key, hole) => createHole(hole, key));
+  const holes = layout.holeKeys.map((key, hole) => createHole(hole, key, layout.upMs));
   view.addChild(drawArenaPanel(), drawBooth(), ...holes.map((hole) => hole.view), hud.view);
   return {
     view,
@@ -94,7 +94,7 @@ function isVisible(pop: PopState, blind: boolean): boolean {
   }
 }
 
-function createHole(hole: number, key: HoleKey): Hole {
+function createHole(hole: number, key: HoleKey, upMs: number): Hole {
   const center = holeCenter(hole);
   const view = new Container();
   const flash = drawFlash();
@@ -115,14 +115,10 @@ function createHole(hole: number, key: HoleKey): Hole {
       const shown = shownKind === undefined ? undefined : sprites.get(shownKind);
       if (pop !== undefined && shown !== undefined) {
         shown.height = POP_SIZE * (pop.status === "whacked" ? SQUASHED_HEIGHT : 1);
-        shown.y = FEET_Y + POP_SIZE * (1 - risenShare(pop));
+        shown.y = FEET_Y + POP_SIZE * (1 - risenShare(pop, upMs));
       }
     },
   };
-}
-
-function risenShare(pop: PopState): number {
-  return Math.min(1, pop.msSinceRise / RISE_MS);
 }
 
 function drawOpening(): Graphics {

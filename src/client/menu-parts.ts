@@ -1,5 +1,6 @@
 import type { Action } from "../game/abilities.ts";
 import { ALL_EFFECTS, type Effect, type Effects } from "../game/effects.ts";
+import { impactsOf, type Impact } from "../game/fight/impact.ts";
 import { button, element } from "./dom.ts";
 
 export type EffectToggleHandler = (effect: Effect, on: boolean) => void;
@@ -20,10 +21,22 @@ export function actionButton(action: Action, onPick: (action: Action) => void): 
   const picked = button("", () => onPick(action), "button ability");
   picked.append(
     element("strong", { text: action.name }),
+    impactLine(action.id),
     element("span", { text: action.description }),
     element("span", { className: "instructions", text: action.instructions }),
   );
   return picked;
+}
+
+export function impactLine(actionId: string): HTMLElement {
+  return element("span", { className: "impacts" }, impactsOf(actionId).map(impactText));
+}
+
+function impactText({ amount, label, tone }: Impact): HTMLElement {
+  return element("span", { className: `impact impact-${tone}` }, [
+    element("strong", { text: amount }),
+    document.createTextNode(` ${label}`),
+  ]);
 }
 
 function effectToggle(

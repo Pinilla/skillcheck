@@ -1,8 +1,9 @@
-import { ABILITIES, CLASS_NAMES, type Ability } from "../../game/abilities.ts";
+import { ABILITIES, CLASS_NAMES, REVIVE, type Ability } from "../../game/abilities.ts";
 import { ALL_EFFECTS, type Effect } from "../../game/effects.ts";
 import { abilityBlocker, downedTeammates, reviveRefusal } from "../../game/fight/fight.ts";
 import { fighterById, type Fighter, type FightState } from "../../game/fight/state.ts";
 import { button, element } from "../dom.ts";
+import { impactLine } from "../menu-parts.ts";
 
 export type TargetChoice = {
   id: string;
@@ -149,8 +150,11 @@ function myAbilities(options: FightPanelOptions): HTMLElement[] {
   return ABILITIES.filter((ability) => ability.classId === me.classId).map((ability) => {
     const blocker = abilityBlocker(options.fight, me.id, ability.id);
     const picked = button("", () => options.onAbility(ability), "button ability fight-ability");
-    picked.append(element("strong", { text: ability.name }));
-    picked.append(element("span", { text: blocker ?? ability.description }));
+    picked.append(
+      element("strong", { text: ability.name }),
+      impactLine(ability.id),
+      element("span", { text: blocker ?? ability.description }),
+    );
     picked.disabled = blocker !== undefined;
     return picked;
   });
@@ -164,8 +168,9 @@ function reviveButtons(options: FightPanelOptions): HTMLElement[] {
   return downedTeammates(options.fight, myId).map((downed) => {
     const blocker = reviveRefusal(options.fight, myId, downed.id);
     const revive = button("", () => options.onRevive(downed), "button ability fight-revive");
-    revive.append(element("strong", { text: `Revive ${downed.name}` }));
     revive.append(
+      element("strong", { text: `Revive ${downed.name}` }),
+      impactLine(REVIVE.id),
       element("span", { text: blocker ?? "They tap their heartbeat, then you tap along." }),
     );
     revive.disabled = blocker !== undefined;
