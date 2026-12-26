@@ -1,4 +1,5 @@
 import { REVIVE } from "../abilities.ts";
+import { percentText } from "../wording.ts";
 import { ABILITY_RULES, FIGHT_SETTINGS, type AbilityEffect } from "./rules.ts";
 
 export type ImpactTone = "damage" | "healing" | "protection" | "support";
@@ -19,7 +20,7 @@ export function impactsOf(actionId: string): Impact[] {
 
 function reviveImpact(): Impact {
   const { baseHealthFraction } = FIGHT_SETTINGS.revive;
-  return { amount: percent(baseHealthFraction), label: "health back", tone: "healing" };
+  return { amount: percentText(baseHealthFraction), label: "health back", tone: "healing" };
 }
 
 function effectImpacts(effect: AbilityEffect): Impact[] {
@@ -36,33 +37,15 @@ function effectImpacts(effect: AbilityEffect): Impact[] {
         { amount: `${effect.hitBack}`, label: "hit back", tone: "damage" },
       ];
     case "guard":
-      return [
-        {
-          amount: percent(effect.baseBlock),
-          label: "less damage to one ally",
-          tone: "protection",
-        },
-      ];
+      return [protection(effect.baseBlock, "less damage to one ally")];
     case "guard-others":
-      return [
-        {
-          amount: percent(effect.baseBlock),
-          label: "less damage to others",
-          tone: "protection",
-        },
-      ];
+      return [protection(effect.baseBlock, "less damage to others")];
     case "shield-others":
       return [{ amount: `${effect.shield}`, label: "shield for others", tone: "protection" }];
     case "inspire":
       return [{ amount: "Easier", label: "minigames for allies", tone: "support" }];
     case "weaken":
-      return [
-        {
-          amount: percent(effect.baseWeakening),
-          label: "less dragon damage",
-          tone: "protection",
-        },
-      ];
+      return [protection(effect.baseWeakening, "less dragon damage")];
     case "stagger":
       return [{ amount: "1", label: "dragon attack skipped", tone: "protection" }];
     case "cure":
@@ -72,6 +55,6 @@ function effectImpacts(effect: AbilityEffect): Impact[] {
   }
 }
 
-function percent(fraction: number): string {
-  return `${Math.round(fraction * 100)}%`;
+function protection(fraction: number, label: string): Impact {
+  return { amount: percentText(fraction), label, tone: "protection" };
 }

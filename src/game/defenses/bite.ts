@@ -1,9 +1,11 @@
+import { lastOf } from "../lists.ts";
 import { createRandom } from "../random.ts";
 import {
+  byFierceness,
   easeOf,
   movesOf,
   paceOf,
-  pressTimes,
+  pressesUntil,
   type DefenseGame,
   type DefenseSetup,
   type Verdict,
@@ -40,7 +42,7 @@ const DAMAGE = { hit: 14, graze: 5 };
 export const BITE: DefenseGame<BiteLayout> = {
   layout: biteLayout,
   durationMs(layout) {
-    return lastSnap(layout).atMs + layout.grazeMs + 400;
+    return lastOf(layout.snaps).atMs + layout.grazeMs + 400;
   },
   judge(layout, moves, untilMs) {
     const verdicts: Verdict[] = [];
@@ -83,7 +85,7 @@ export const BITE: DefenseGame<BiteLayout> = {
       next += 1;
     }
 
-    for (const atMs of pressTimes(movesOf(moves, layout.defenderId), untilMs)) {
+    for (const { atMs } of pressesUntil(movesOf(moves, layout.defenderId), untilMs)) {
       settleSnapsBefore(atMs);
       press(atMs);
     }
@@ -100,7 +102,7 @@ export function biteLayout(setup: DefenseSetup): BiteLayout {
   const closingMs = CLOSING_MS * pace;
   const snaps: Snap[] = [];
   let atMs = FIRST_SNAP_MS;
-  for (let index = 0; index < (setup.fierce ? SNAPS.fierce : SNAPS.calm); index++) {
+  for (let index = 0; index < byFierceness(setup, SNAPS); index++) {
     snaps.push({ atMs, fake: index > 0 && random.next() < FAKE_CHANCE });
     atMs += closingMs + GRAZE_MS * ease + random.between(0, MAX_EXTRA_GAP_MS);
   }
@@ -134,12 +136,4 @@ export function jawGap(cue: SnapCue | undefined): number {
     return 1;
   }
   return cue.broken ? 1 - cue.left : cue.left;
-}
-
-function lastSnap(layout: BiteLayout): Snap {
-  const last = layout.snaps.at(-1);
-  if (last === undefined) {
-    throw new Error("a bite needs at least one snap");
-  }
-  return last;
 }

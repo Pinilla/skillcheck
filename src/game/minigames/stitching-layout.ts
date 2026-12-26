@@ -1,5 +1,6 @@
 import { polylineLength, type Point } from "../geometry.ts";
 import { createRandom, type Random } from "../random.ts";
+import { parTimes, type ParTimes } from "./par-time.ts";
 
 export type StitchingSettings = {
   stitches: number;
@@ -17,7 +18,7 @@ export type Gate = { kind: GateKind; center: Point; radius: number };
 
 export type Flesh = { left: number; right: number; top: number; bottom: number };
 
-export type StitchingLayout = {
+export type StitchingLayout = ParTimes & {
   start: Point;
   padRadius: number;
   gates: Gate[];
@@ -25,8 +26,6 @@ export type StitchingLayout = {
   flesh: Flesh;
   heading: 1 | -1;
   guide: Point[][];
-  parTimeMs: number;
-  timeLimitMs: number;
 };
 
 type Flip = (point: Point) => Point;
@@ -47,7 +46,6 @@ export function stitchingLayout(settings: StitchingSettings, seed: number): Stit
   const flip = flipFor(heading, random.next() < 0.5 ? 1 : -1);
   const guide = guideThrough(gates).map((stretch) => stretch.map(flip));
   const length = guide.reduce((total, stretch) => total + polylineLength(stretch), 0);
-  const parTimeMs = Math.round((length / settings.parSpeed) * 1000);
   return {
     start: flip(START),
     padRadius: PAD_RADIUS,
@@ -56,8 +54,7 @@ export function stitchingLayout(settings: StitchingSettings, seed: number): Stit
     flesh: flippedFlesh(flip),
     heading,
     guide,
-    parTimeMs,
-    timeLimitMs: Math.round(parTimeMs * settings.timeLimitFactor),
+    ...parTimes(length, settings.parSpeed, settings.timeLimitFactor),
   };
 }
 

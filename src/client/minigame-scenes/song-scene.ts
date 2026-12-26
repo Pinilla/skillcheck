@@ -6,13 +6,12 @@ import {
   NOTE_TRAVEL,
   laneNotePosition,
   laneX,
-  type Judgement,
   type LaneKey,
   type RhythmLayout,
   type RhythmState,
 } from "../../game/minigames/rhythm.ts";
+import type { Judgement } from "../../game/minigames/timing.ts";
 import { at, createBrush, darker, polygon, svg, type Canvas, type Corner } from "../art/brush.ts";
-import { sharedCave } from "../art/cave.ts";
 import { createEffects } from "../art/effects.ts";
 import { createHero } from "../art/heroes.ts";
 import { HEIGHT, WIDTH, paintedOnce, vertical } from "../art/still.ts";

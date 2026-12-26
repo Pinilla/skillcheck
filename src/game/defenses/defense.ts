@@ -1,3 +1,4 @@
+import { ARENA } from "../arena.ts";
 import type { Point } from "../geometry.ts";
 
 export type AttackKind = "bite" | "tail" | "rocks" | "imps" | "flame";
@@ -14,6 +15,12 @@ export type DefenseMove =
   | { kind: "press"; atMs: number; at: Point }
   | { kind: "release"; atMs: number }
   | { kind: "steer"; atMs: number; x: number };
+
+export type Press = DefenseMove & { kind: "press" };
+
+export type StandingDefender = { id: string; x: number };
+
+export type ByFierceness<Value> = { calm: Value; fierce: Value };
 
 export type MovesByDefender = Readonly<Record<string, readonly DefenseMove[]>>;
 
@@ -36,10 +43,10 @@ export const DEFENSE_FLOOR = 440;
 export const DEFENSE_INTRO_MS = 2800;
 export const DEFENSE_OUTRO_MS = 1400;
 
-const FIERCE_PACE = 1 / 1.12;
+const PACE = { calm: 1, fierce: 1 / 1.12 };
 
 export function paceOf(setup: DefenseSetup): number {
-  return setup.fierce ? FIERCE_PACE : 1;
+  return byFierceness(setup, PACE);
 }
 
 export function easeOf(setup: DefenseSetup, defenderId: string): number {
@@ -50,10 +57,17 @@ export function movesOf(moves: MovesByDefender, defenderId: string): readonly De
   return moves[defenderId] ?? [];
 }
 
-export function pressTimes(moves: readonly DefenseMove[], untilMs: number): number[] {
-  return moves
-    .filter((move) => move.kind === "press" && move.atMs <= untilMs)
-    .map((move) => move.atMs);
+export function byFierceness<Value>(setup: DefenseSetup, options: ByFierceness<Value>): Value {
+  return setup.fierce ? options.fierce : options.calm;
+}
+
+export function standInRow(setup: DefenseSetup, gap: number): StandingDefender[] {
+  const first = ARENA.width / 2 - (gap * (setup.defenderIds.length - 1)) / 2;
+  return setup.defenderIds.map((id, index) => ({ id, x: first + gap * index }));
+}
+
+export function pressesUntil(moves: readonly DefenseMove[], untilMs: number): Press[] {
+  return moves.filter((move) => move.kind === "press").filter(({ atMs }) => atMs <= untilMs);
 }
 
 export function byTime(one: { atMs: number }, other: { atMs: number }): number {

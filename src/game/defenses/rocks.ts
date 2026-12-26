@@ -1,6 +1,7 @@
 import { ARENA } from "../arena.ts";
 import { createRandom } from "../random.ts";
 import {
+  byFierceness,
   easeOf,
   movesOf,
   paceOf,
@@ -60,7 +61,7 @@ export function rocksLayout(setup: DefenseSetup): RocksLayout {
   const rocks: FallingRock[] = [];
   let atMs = FIRST_ROCK_MS;
   let x = ARENA.width / 2;
-  for (let index = 0; index < (setup.fierce ? ROCKS.fierce : ROCKS.calm); index++) {
+  for (let index = 0; index < byFierceness(setup, ROCKS); index++) {
     x = insideEdges(x + random.between(-MAX_STRIDE, MAX_STRIDE));
     rocks.push({ atMs, x });
     if (index % TWIN_EVERY === TWIN_EVERY - 1) {

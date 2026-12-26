@@ -1,10 +1,10 @@
 import type { Effects } from "../effects.ts";
 import { clampToUnit } from "../geometry.ts";
-import { createRandom } from "../random.ts";
+import { createRandom, shuffled } from "../random.ts";
+import { countText } from "../wording.ts";
 import {
   createScoringLog,
   failure,
-  success,
   toEfficiency,
   type Minigame,
   type MinigameInput,
@@ -13,11 +13,11 @@ import {
 } from "./minigame.ts";
 import {
   TYPING_FEEDBACK_POINT,
+  createTypoCounter,
   isStraySpace,
   isTypedCharacter,
   sameLetter,
   scrambledWord,
-  shuffled,
 } from "./typing.ts";
 import { SMASH_WORDS } from "./word-lists.ts";
 
@@ -76,11 +76,10 @@ export function createTypingBurst(
   const smashStartMs = startMs + settings.readyMs;
   const smashEndMs = smashStartMs + settings.durationMs;
   const scoring = createScoringLog();
+  const typos = createTypoCounter(scoring, settings.typoPenalty, TYPING_FEEDBACK_POINT);
   let wordIndex = 0;
   let typedInWord = 0;
   let correctCharacters = 0;
-  let typos = 0;
-  let lastTypoAtMs: number | undefined;
   let latestMs = startMs;
   let result: MinigameResult | undefined;
 
@@ -101,14 +100,7 @@ export function createTypingBurst(
       return;
     }
     if (!sameLetter(key, word[typedInWord])) {
-      typos += 1;
-      lastTypoAtMs = atMs;
-      scoring.add(
-        atMs,
-        `-${toEfficiency(settings.typoPenalty)} Typo`,
-        "loss",
-        TYPING_FEEDBACK_POINT,
-      );
+      typos.add(atMs);
       return;
     }
     typedInWord += 1;
@@ -126,7 +118,7 @@ export function createTypingBurst(
   }
 
   function score(): number {
-    return clampToUnit(correctCharacters / layout.targetCharacters - typos * settings.typoPenalty);
+    return clampToUnit(correctCharacters / layout.targetCharacters - typos.penalty());
   }
 
   function finish(nowMs: number) {
@@ -135,9 +127,8 @@ export function createTypingBurst(
       result = failure("Typed nothing.");
       return;
     }
-    const finalScore = score();
-    scoring.add(nowMs, `Efficiency ${toEfficiency(finalScore)}`, "gain", TYPING_FEEDBACK_POINT);
-    result = success(finalScore, `Smashed ${correctCharacters} letters with ${typos} typos.`);
+    const summary = `Smashed ${countText(correctCharacters, "letter")} with ${typos.text()}.`;
+    result = scoring.succeed(nowMs, score(), summary, TYPING_FEEDBACK_POINT);
   }
 
   function advanceTo(nowMs: number) {
@@ -162,7 +153,7 @@ export function createTypingBurst(
       layout,
       wordIndex,
       typedInWord,
-      msSinceLastTypo: lastTypoAtMs === undefined ? undefined : latestMs - lastTypoAtMs,
+      msSinceLastTypo: typos.msSinceLatest(latestMs),
       msLeft: Math.max(0, smashEndMs - Math.max(latestMs, smashStartMs)),
       durationMs: settings.durationMs,
       efficiency: toEfficiency(result?.score ?? score()),

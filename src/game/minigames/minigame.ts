@@ -51,14 +51,31 @@ export type Minigame<State extends MinigameState> = {
 
 export type ScoringLog = {
   add(atMs: number, text: string, tone: ScoringTone, at?: Point): void;
+  penalize(atMs: number, penalty: number, text: string, at?: Point): void;
+  succeed(atMs: number, score: number, summary: string, at?: Point): MinigameResult;
+  runOutOfTime(atMs: number, at?: Point): MinigameResult;
   events(): readonly ScoringEvent[];
 };
 
 export function createScoringLog(): ScoringLog {
   const events: ScoringEvent[] = [];
+
+  function add(atMs: number, text: string, tone: ScoringTone, at?: Point) {
+    events.push({ atMs, text, tone, at });
+  }
+
   return {
-    add(atMs, text, tone, at) {
-      events.push({ atMs, text, tone, at });
+    add,
+    penalize(atMs, penalty, text, at) {
+      add(atMs, `-${toEfficiency(penalty)} ${text}`, "loss", at);
+    },
+    succeed(atMs, score, summary, at) {
+      add(atMs, `Efficiency ${toEfficiency(score)}`, "gain", at);
+      return { failed: false, score, summary };
+    },
+    runOutOfTime(atMs, at) {
+      add(atMs, "Out of time!", "loss", at);
+      return failure("Ran out of time.");
     },
     events: () => events,
   };
@@ -74,10 +91,6 @@ export function toEfficiency(score: number): number {
 
 export function failure(summary: string): MinigameResult {
   return { failed: true, score: 0, summary };
-}
-
-export function success(score: number, summary: string): MinigameResult {
-  return { failed: false, score, summary };
 }
 
 export function secondsText(milliseconds: number): string {

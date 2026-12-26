@@ -7,7 +7,7 @@ import {
   type HeartbeatState,
 } from "../../game/minigames/heartbeat.ts";
 import type { Point } from "../../game/geometry.ts";
-import type { Judgement } from "../../game/minigames/rhythm.ts";
+import type { Judgement } from "../../game/minigames/timing.ts";
 import { at, createBrush, oval, svg, type Canvas } from "../art/brush.ts";
 import { sharedCave } from "../art/cave.ts";
 import { createHero } from "../art/heroes.ts";

@@ -2,6 +2,7 @@ import type { ClassId } from "../abilities.ts";
 import type { AttackKind, DefenseSetup } from "../defenses/defense.ts";
 import { ALL_EFFECTS, type Effect } from "../effects.ts";
 import type { ScoringTone } from "../minigames/minigame.ts";
+import { listText } from "../wording.ts";
 import { creditPrevention, statsOf, type FighterStats } from "./stats.ts";
 
 export const DRAGON_ID = "dragon";
@@ -131,6 +132,10 @@ const HARM_SOUNDS: Record<AttackKind, FightSound> = {
 
 export function livingFighters(state: FightState): Fighter[] {
   return state.fighters.filter((fighter) => !fighter.downed);
+}
+
+export function namesOf(fighters: readonly Fighter[]): string {
+  return listText(fighters.map(({ name }) => name));
 }
 
 export function activeDebuffs(fighter: Fighter): Effect[] {

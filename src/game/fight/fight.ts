@@ -1,9 +1,9 @@
-import { REVIVE, abilityById, type Ability, type ClassId } from "../abilities.ts";
+import { REVIVE, abilityById, type Action, type ClassId } from "../abilities.ts";
 import type { MovesByDefender } from "../defenses/defense.ts";
 import type { Effect } from "../effects.ts";
 import type { MinigameResult } from "../minigames/minigame.ts";
 import { judge } from "../outcome.ts";
-import { applyEffect, mendAtTurnStart } from "./ability-effects.ts";
+import { applyEffect, mendAtTurnStart, type EffectContext } from "./ability-effects.ts";
 import { beginDragonTurn, beginNextAttack, endDragonTurn, finishAttack } from "./dragon-turn.ts";
 import { ABILITY_RULES, FIGHT_SETTINGS } from "./rules.ts";
 import {
@@ -26,6 +26,8 @@ export type FightMember = {
   name: string;
   classId: ClassId;
 };
+
+type SuccessfulAction = Pick<EffectContext, "draft" | "note" | "user" | "outcome">;
 
 export function startFight(members: readonly FightMember[], seed: number): FightState {
   const fighters = members.map(newFighter);
@@ -112,23 +114,14 @@ export function resolveAbility(
   targetId: string | undefined,
   result: MinigameResult,
 ): FightUpdate {
-  return recordChanges(state, (draft, note) => {
-    const user = requireFighter(draft, playerId);
-    const ability = abilityById(abilityId);
-    const rule = ABILITY_RULES[abilityId];
-    if (ability === undefined || rule === undefined) {
-      return;
-    }
-    user.boost = 0;
-    const outcome = judge(result, ability.critThreshold);
-    creditMinigame(draft, user.id, outcome.tier, result.score);
-    if (outcome.tier === "failed") {
-      noteFailure(note, user, ability);
-    } else {
-      const label = `${user.name}'s ${ability.name}${outcome.tier === "crit" ? " crits" : ""}`;
-      applyEffect({ draft, note, user, rule, outcome, label, targetId });
-    }
-    passTurn(draft, playerId, note);
+  const ability = abilityById(abilityId);
+  const rule = ABILITY_RULES[abilityId];
+  if (ability === undefined || rule === undefined) {
+    return { state, events: [] };
+  }
+  return resolveAction(state, playerId, ability, result, ({ draft, note, user, outcome }) => {
+    const label = `${user.name}'s ${ability.name}${outcome.tier === "crit" ? " crits" : ""}`;
+    applyEffect({ draft, note, user, rule, outcome, label, targetId });
   });
 }
 
@@ -157,17 +150,8 @@ export function resolveRevive(
   downedId: string,
   result: MinigameResult,
 ): FightUpdate {
-  return recordChanges(state, (draft, note) => {
-    const reviver = requireFighter(draft, reviverId);
-    const outcome = judge(result, REVIVE.critThreshold);
-    reviver.boost = 0;
-    creditMinigame(draft, reviver.id, outcome.tier, result.score);
-    if (outcome.tier === "failed") {
-      noteFailure(note, reviver, REVIVE);
-    } else {
-      bringBack(draft, reviver, requireFighter(draft, downedId), outcome.power, note);
-    }
-    passTurn(draft, reviverId, note);
+  return resolveAction(state, reviverId, REVIVE, result, ({ draft, note, user, outcome }) => {
+    bringBack(draft, user, requireFighter(draft, downedId), outcome.power, note);
   });
 }
 
@@ -217,6 +201,27 @@ export function dropFighter(state: FightState, playerId: string): FightUpdate {
     if (wasActive) {
       passTurn(draft, playerId, note);
     }
+  });
+}
+
+function resolveAction(
+  state: FightState,
+  userId: string,
+  action: Action,
+  result: MinigameResult,
+  succeed: (success: SuccessfulAction) => void,
+): FightUpdate {
+  return recordChanges(state, (draft, note) => {
+    const user = requireFighter(draft, userId);
+    const outcome = judge(result, action.critThreshold);
+    user.boost = 0;
+    creditMinigame(draft, user.id, outcome.tier, result.score);
+    if (outcome.tier === "failed") {
+      noteFailure(note, user, action);
+    } else {
+      succeed({ draft, note, user, outcome });
+    }
+    passTurn(draft, userId, note);
   });
 }
 
@@ -282,7 +287,7 @@ function bringBack(
   });
 }
 
-function noteFailure(note: Note, user: Fighter, action: Pick<Ability, "name">) {
+function noteFailure(note: Note, user: Fighter, action: Action) {
   note(`${user.name}'s ${action.name} fails.`, {
     tone: "loss",
     at: user.id,

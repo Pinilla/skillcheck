@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { failure, success, toEfficiency } from "../../src/game/minigames/minigame.ts";
+import { failure, toEfficiency, type MinigameResult } from "../../src/game/minigames/minigame.ts";
 import { judge } from "../../src/game/outcome.ts";
 import { createRandom } from "../../src/game/random.ts";
 
@@ -10,17 +10,21 @@ describe("judging a minigame result", () => {
   });
 
   test("a score below one half is weak", () => {
-    assert.deepEqual(judge(success(0.2, ""), 0.9), { tier: "weak", power: 0.6 });
+    assert.deepEqual(judge(finishedWith(0.2), 0.9), { tier: "weak", power: 0.6 });
   });
 
   test("a score from one half up to the crit threshold is good", () => {
-    assert.deepEqual(judge(success(0.8, ""), 0.9), { tier: "good", power: 0.9 });
+    assert.deepEqual(judge(finishedWith(0.8), 0.9), { tier: "good", power: 0.9 });
   });
 
   test("a score at the crit threshold is a crit worth one and a half times the power", () => {
-    assert.deepEqual(judge(success(1, ""), 0.9), { tier: "crit", power: 1.5 });
+    assert.deepEqual(judge(finishedWith(1), 0.9), { tier: "crit", power: 1.5 });
   });
 });
+
+function finishedWith(score: number): MinigameResult {
+  return { failed: false, score, summary: "" };
+}
 
 describe("efficiency", () => {
   test("a score becomes a whole number from 0 to 100", () => {

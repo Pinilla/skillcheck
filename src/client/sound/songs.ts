@@ -1,4 +1,5 @@
-import type { Judgement, RhythmLayout, RhythmState } from "../../game/minigames/rhythm.ts";
+import type { RhythmLayout, RhythmState } from "../../game/minigames/rhythm.ts";
+import type { Judgement } from "../../game/minigames/timing.ts";
 import { audioOutput, runningAudioOutput } from "./audio-output.ts";
 import { chordAt, songParts, type Song } from "./song-parts.ts";
 import { playVoice, type PlayingVoice } from "./voices.ts";

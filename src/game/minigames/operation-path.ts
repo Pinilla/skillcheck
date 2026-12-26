@@ -1,5 +1,6 @@
 import { ARENA } from "../arena.ts";
 import type { Point } from "../geometry.ts";
+import { itemAt } from "../lists.ts";
 import { createRandom, type Random } from "../random.ts";
 import { branchesOff, growTree, longestWalk, type Grid, type GridEdge } from "./grid-tree.ts";
 
@@ -139,13 +140,7 @@ function lattice({ columns, rows, jitter, random }: LatticeOptions): (cell: numb
       (Math.floor(cell / columns) / (rows - 1)) * AREA_HEIGHT +
       random.between(-jitter.y, jitter.y),
   }));
-  return (cell) => {
-    const place = places[cell];
-    if (place === undefined) {
-      throw new Error(`the grid has no cell ${cell}`);
-    }
-    return place;
-  };
+  return (cell) => itemAt(places, cell);
 }
 
 function longestOf(walks: readonly number[][]): number[] {
