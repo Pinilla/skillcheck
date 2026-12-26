@@ -25,8 +25,9 @@ const GOLD = "#f2c14e";
 const GO = "#58b85c";
 const STEEL = "#c3cbda";
 const GLOVE = "#7fd3dc";
-const SLEEVE = "#f3f6fb";
+const ARROW = "#ef9f8b";
 const STITCH_GAP = 24;
+const ARROW_GAP = 72;
 const BLIND_LIGHT = 74;
 type Skin = { skin: string; paint(ctx: Canvas, brush: Brush): void };
 
@@ -45,7 +46,7 @@ export function createOperationScene(
 ): MinigameScene<OperationState> {
   const drawTable = paintedOnce((ctx) => paintTable(ctx, layout, PATIENTS[patient]));
   const blind = effects.has("blind");
-  const track = tracedPath(layout.path);
+  const track = tracedCorridors(layout);
   const length = polylineLength(layout.path);
   return {
     hud: (state) => ({
@@ -96,10 +97,28 @@ function touchesText({ allowedTouches, touches }: OperationState): string {
   return allowedTouches === 0 ? "Don't touch the sides" : `Touches ${touches}/${allowedTouches}`;
 }
 
-function tracedPath(points: readonly Point[]): Path2D {
-  const path = new Path2D();
-  points.forEach(({ x, y }, index) => (index === 0 ? path.moveTo(x, y) : path.lineTo(x, y)));
-  return path;
+function tracedCorridors({ path, deadEnds }: OperationLayout): Path2D {
+  const track = new Path2D();
+  for (const corridor of [path, ...deadEnds]) {
+    corridor.forEach(({ x, y }, index) => (index === 0 ? track.moveTo(x, y) : track.lineTo(x, y)));
+  }
+  return track;
+}
+
+function paintArrows(brush: Brush, layout: OperationLayout) {
+  for (let along = ARROW_GAP; along < layout.length - layout.padRadius; along += ARROW_GAP) {
+    const { place, angle } = headingAt(layout.path, along);
+    brush.turned(place, angle, () => brush.flat(svg("M-6 -9 L7 0 L-6 9 L-2 0 z"), ARROW));
+  }
+}
+
+function headingAt(path: readonly Point[], along: number): { place: Point; angle: number } {
+  const from = pointAlongPolyline(path, along - 4);
+  const to = pointAlongPolyline(path, along + 4);
+  return {
+    place: pointAlongPolyline(path, along),
+    angle: Math.atan2(to.y - from.y, to.x - from.x),
+  };
 }
 
 function strokeTrack(ctx: Canvas, track: Path2D, width: number, color: string) {
@@ -119,23 +138,26 @@ function paintTable(ctx: Canvas, layout: OperationLayout, { skin, paint }: Skin)
     ctx.fill(svg(`M${x} 0 h40 Q${x + 80} 270 ${x + 20} 540 h-46 Q${x + 30} 270 ${x} 0 z`));
   }
   const body = blob([
-    [30, 70],
-    [480, 48],
-    [930, 70],
-    [944, 300],
-    [925, 528],
-    [480, 548],
-    [35, 528],
-    [16, 300],
+    [28, 28],
+    [480, 30],
+    [932, 28],
+    [954, 290],
+    [932, 552],
+    [480, 554],
+    [28, 552],
+    [6, 290],
   ]);
   brush.solid(body, skin);
   brush.inside(body, () => paint(ctx, brush));
   brush.outline(body, 7);
-  const track = tracedPath(layout.path);
+  const track = tracedCorridors(layout);
   const { corridorWidth } = layout;
   strokeTrack(ctx, track, corridorWidth + WALL_THICKNESS * 2 + 9, INK);
   strokeTrack(ctx, track, corridorWidth + WALL_THICKNESS * 2, WALL);
   strokeTrack(ctx, track, corridorWidth, FLESH);
+  if (layout.deadEnds.length === 0) {
+    paintArrows(brush, layout);
+  }
 }
 
 function paintWarts(ctx: Canvas, brush: Brush) {
@@ -184,10 +206,8 @@ function drawBuzz(ctx: Canvas, track: Path2D, { corridorWidth }: OperationLayout
 function drawStitches(ctx: Canvas, layout: OperationLayout, doneLength: number) {
   const brush = createBrush(ctx);
   for (let along = STITCH_GAP; along < doneLength; along += STITCH_GAP) {
-    const from = pointAlongPolyline(layout.path, along - 4);
-    const to = pointAlongPolyline(layout.path, along + 4);
-    const angle = Math.atan2(to.y - from.y, to.x - from.x);
-    brush.turned(pointAlongPolyline(layout.path, along), angle, () => {
+    const { place, angle } = headingAt(layout.path, along);
+    brush.turned(place, angle, () => {
       brush.outline(svg("M-7 -9 L7 9 M7 -9 L-7 9"), 3.5);
     });
   }
@@ -288,7 +308,6 @@ function drawTool(
   if (carrying) {
     drawGerm(brush, { x: 0, y: 0 }, layout.carryRadius, clockMs);
   }
-  brush.solid(tube({ x: 84, y: 96 }, { x: 190, y: 190 }, { x: 330, y: 520 }, 44, 110), SLEEVE);
   brush.solid(
     polygon([
       [0, 0],
@@ -298,6 +317,7 @@ function drawTool(
     ]),
     STEEL,
   );
+  brush.solid(tube({ x: 78, y: 88 }, { x: 88, y: 99 }, { x: 98, y: 111 }, 34, 42), GLOVE);
   brush.solid(oval(72, 80, 27, 23, 0.7), GLOVE);
   brush.solid(tube({ x: 74, y: 66 }, { x: 58, y: 52 }, { x: 44, y: 46 }, 17, 13), GLOVE);
   brush.solid(tube({ x: 58, y: 88 }, { x: 46, y: 76 }, { x: 42, y: 62 }, 17, 13), GLOVE);

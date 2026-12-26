@@ -21,8 +21,8 @@ const BLIND_HEART_ALPHA = 0.12;
 const SMALL_HEART_SCALE = 0.27;
 const HEART = "M0 56 C-92 -2 -74 -72 -34 -72 Q-10 -72 0 -46 Q10 -72 34 -72 C74 -72 92 -2 0 56 z";
 const HINTS: Record<HeartbeatPart, string> = {
-  lead: "Tap Space or click with the heartbeat",
-  follow: "These are your teammate's taps. Tap along",
+  lead: "Tap Space or click on the beat",
+  follow: "Your teammate's taps. Tap along",
 };
 const SIGNALS: Record<HeartbeatPart, string> = {
   lead: "Feel the beat...",

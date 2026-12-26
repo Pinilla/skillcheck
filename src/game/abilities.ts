@@ -43,7 +43,7 @@ export const CLASS_NAMES: Record<ClassId, string> = {
   bard: "Bard",
 };
 
-const SURGEON_PATH = { parSpeed: 380, timeLimitFactor: 2 };
+const SURGEON_PATH = { parSpeed: 350, timeLimitFactor: 2 };
 
 const BARD_SONG = { leadInMs: 1600 };
 
@@ -181,15 +181,14 @@ export const ABILITIES: readonly Ability[] = [
     description:
       "Heals a little at the start of each of the target's next 3 turns. The path forgives three wall touches.",
     instructions:
-      "Click the green pad, then guide the needle to the gold pad without touching the walls.",
+      "Click the green pad, then guide the needle around every loop to the gold pad. Go straight on where the thread crosses itself.",
     critThreshold: 0.9,
     describeOutcome: (percent) => `Stitch heals for ${percent}% of its base amount.`,
     minigame: {
       kind: "operation",
       settings: {
-        corridorWidth: 48,
-        lanes: 3,
-        wigglesPerLane: 8,
+        shape: "loops",
+        corridorWidth: 40,
         route: "one-way",
         carryRadius: 0,
         allowedTouches: 3,
@@ -205,15 +204,14 @@ export const ABILITIES: readonly Ability[] = [
     description:
       "A big heal. Any healing past full health becomes a shield for the dragon's next turn. The first wall touch fails it.",
     instructions:
-      "Click the green pad, then guide the needle to the gold pad. One touch and it's over.",
+      "Click the green pad, then follow the spiral in to the gold pad. One touch and it's over.",
     critThreshold: 0.9,
     describeOutcome: (percent) => `Transplant heals for ${percent}% of its base amount.`,
     minigame: {
       kind: "operation",
       settings: {
+        shape: "spiral",
         corridorWidth: 32,
-        lanes: 3,
-        wigglesPerLane: 9,
         route: "one-way",
         carryRadius: 0,
         allowedTouches: 0,
@@ -230,21 +228,20 @@ export const ABILITIES: readonly Ability[] = [
     description:
       "Cures a debuff. Go in, grab it and carry it back out. It is bulky, so the walls feel closer on the way back.",
     instructions:
-      "Click the green pad, reach the purple blob, then bring it back to the green pad. Two touches allowed.",
+      "Find the way through the maze first. Then click the green pad, grab the germ and bring it back. Two touches allowed.",
     critThreshold: 0.9,
     describeOutcome: (percent) => `Extract cures with ${percent}% of its base strength.`,
     minigame: {
       kind: "operation",
       settings: {
+        shape: "maze",
         corridorWidth: 52,
-        lanes: 2,
-        wigglesPerLane: 6,
         route: "there-and-back",
         carryRadius: 12,
         allowedTouches: 2,
         touchPenalty: 0.2,
-        parSpeed: 400,
-        timeLimitFactor: 2,
+        parSpeed: 320,
+        timeLimitFactor: 2.4,
       },
     },
   },
@@ -255,15 +252,14 @@ export const ABILITIES: readonly Ability[] = [
     description:
       "Operate on the dragon without asking. The cleaner and faster the cut, the more it hurts.",
     instructions:
-      "Click the green pad, then cut along the path to the gold pad. One wall touch allowed.",
+      "Click the green pad, then cut around every sharp corner to the gold pad. One wall touch allowed.",
     critThreshold: 0.85,
     describeOutcome: (percent) => `Malpractice hits for ${percent}% of its base damage.`,
     minigame: {
       kind: "operation",
       settings: {
+        shape: "jagged",
         corridorWidth: 40,
-        lanes: 3,
-        wigglesPerLane: 7,
         route: "one-way",
         carryRadius: 0,
         allowedTouches: 1,
