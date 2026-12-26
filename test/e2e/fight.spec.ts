@@ -1,26 +1,18 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import { abilityById } from "../../src/game/abilities.ts";
+import { expect, type Page } from "@playwright/test";
 import { biteLayout } from "../../src/game/defenses/bite.ts";
 import { skipTurn, startFight } from "../../src/game/fight/fight.ts";
 import { FIGHT_SETTINGS } from "../../src/game/fight/rules.ts";
-import { quickDrawLayout } from "../../src/game/minigames/quick-draw.ts";
-import { arenaToView, fitArena } from "../../src/client/arena-layout.ts";
+import {
+  SEED,
+  createRoom,
+  joinAs,
+  shootTargetOnSignal,
+  test,
+  type NewPlayer,
+} from "../support/browser-players.ts";
 
-const SEED = 4242;
-const VIEWPORT = { width: 960, height: 540 };
-
-let pageErrors: string[] = [];
-
-test.beforeEach(() => {
-  pageErrors = [];
-});
-
-test.afterEach(() => {
-  expect(pageErrors).toEqual([]);
-});
-
-test("a quick draw in the fight hurts the dragon and ends the turn", async ({ browser }) => {
-  const ann = await soloFight(browser);
+test("a quick draw in the fight hurts the dragon and ends the turn", async ({ newPlayer }) => {
+  const ann = await soloFight(newPlayer);
   await ann.getByRole("button", { name: /^Quick draw/ }).click();
   await expect(ann.locator("body")).toHaveAttribute("data-scene", "minigame");
   await shootTargetOnSignal(ann);
@@ -33,16 +25,16 @@ test("a quick draw in the fight hurts the dragon and ends the turn", async ({ br
   });
 });
 
-test("skipping a turn hands it to the next fighter", async ({ browser }) => {
-  const { ann, ben } = await fightOfTwo(browser);
+test("skipping a turn hands it to the next fighter", async ({ newPlayer }) => {
+  const { ann, ben } = await fightOfTwo(newPlayer);
   await expect(ben.locator(".turn-line")).toHaveText("Ann's turn.");
   await ann.getByRole("button", { name: "Skip turn" }).click();
   await expect(ben.locator("body")).toHaveAttribute("data-fight-turn", "mine");
 });
 
-test("blocking every snap of the bite strikes back at the dragon", async ({ browser }) => {
+test("blocking every snap of the bite strikes back at the dragon", async ({ newPlayer }) => {
   test.setTimeout(60_000);
-  const ann = await soloFight(browser);
+  const ann = await soloFight(newPlayer);
   await blockTheFirstBite(ann);
   await ann.getByRole("button", { name: "Skip turn" }).click();
   await expect(ann.locator("body")).toHaveAttribute("data-attack", "bite", { timeout: 10_000 });
@@ -50,9 +42,9 @@ test("blocking every snap of the bite strikes back at the dragon", async ({ brow
   await expect(ann.locator(".fight-log")).toContainText("Perfect defense! Ann strikes back");
 });
 
-test("a teammate watches the bite, then both defend against the fire", async ({ browser }) => {
+test("a teammate watches the bite, then both defend against the fire", async ({ newPlayer }) => {
   test.setTimeout(100_000);
-  const { ann, ben } = await fightOfTwo(browser);
+  const { ann, ben } = await fightOfTwo(newPlayer);
   await ann.getByRole("button", { name: "Skip turn" }).click();
   await expect(ben.locator("body")).toHaveAttribute("data-fight-turn", "mine");
   await ben.getByRole("button", { name: "Skip turn" }).click();
@@ -66,9 +58,9 @@ test("a teammate watches the bite, then both defend against the fire", async ({ 
   }
 });
 
-test("a fighter who never defends loses to the dragon", async ({ browser }) => {
+test("a fighter who never defends loses to the dragon", async ({ newPlayer }) => {
   test.setTimeout(100_000);
-  const ann = await soloFight(browser);
+  const ann = await soloFight(newPlayer);
   await ann.getByRole("button", { name: "Skip turn" }).click();
   await expect(ann.locator("body")).toHaveAttribute("data-fight-outcome", "lost", {
     timeout: 80_000,
@@ -117,8 +109,8 @@ async function blockTheFirstBite(page: Page) {
   }, snapTimes);
 }
 
-async function soloFight(browser: Browser): Promise<Page> {
-  const ann = await newPage(browser);
+async function soloFight(newPlayer: NewPlayer): Promise<Page> {
+  const ann = await newPlayer();
   await createRoom(ann, "Ann", "Gunslinger");
   await ann.getByRole("button", { name: "Fight the dragon" }).click();
   await expect(ann.locator("body")).toHaveAttribute("data-scene", "fight");
@@ -126,50 +118,13 @@ async function soloFight(browser: Browser): Promise<Page> {
   return ann;
 }
 
-async function fightOfTwo(browser: Browser): Promise<{ ann: Page; ben: Page }> {
-  const ann = await newPage(browser);
+async function fightOfTwo(newPlayer: NewPlayer): Promise<{ ann: Page; ben: Page }> {
+  const ann = await newPlayer();
   const link = await createRoom(ann, "Ann", "Gunslinger");
-  const ben = await newPage(browser);
+  const ben = await newPlayer();
   await ben.goto(link);
   await joinAs(ben, "Ben", "Troll");
   await ann.getByRole("button", { name: "Fight the dragon" }).click();
   await expect(ben.locator("body")).toHaveAttribute("data-scene", "fight");
   return { ann, ben };
-}
-
-async function newPage(browser: Browser): Promise<Page> {
-  const context = await browser.newContext({ viewport: VIEWPORT });
-  const page = await context.newPage();
-  page.on("pageerror", (error) => pageErrors.push(error.message));
-  return page;
-}
-
-async function createRoom(page: Page, name: string, className: string): Promise<string> {
-  await page.goto(`/?seed=${SEED}`);
-  await page.getByRole("button", { name: "Create a room" }).click();
-  await joinAs(page, name, className);
-  return (await page.locator(".room-link").textContent()) ?? "";
-}
-
-async function joinAs(page: Page, name: string, className: string) {
-  await expect(page.locator("body")).toHaveAttribute("data-scene", "room-join");
-  await page.getByLabel("Name").fill(name);
-  await page.getByRole("button", { name: className, exact: true }).click();
-  await expect(page.locator("body")).toHaveAttribute("data-scene", "room-lobby");
-}
-
-async function shootTargetOnSignal(page: Page) {
-  const minigame = abilityById("quick-draw")?.minigame;
-  if (minigame?.kind !== "quick-draw") {
-    throw new Error("quick draw is not a quick-draw minigame");
-  }
-  const target = quickDrawLayout(minigame.settings, SEED).target;
-  const fit = fitArena(VIEWPORT.width, VIEWPORT.height);
-  const above = arenaToView(fit, { x: target.x, y: 100 });
-  await page.mouse.move(above.x, above.y);
-  await expect(page.locator("body")).toHaveAttribute("data-phase", "draw", { timeout: 12_000 });
-  const point = arenaToView(fit, target);
-  await page.mouse.move(point.x, point.y);
-  await page.mouse.down();
-  await page.mouse.up();
 }
