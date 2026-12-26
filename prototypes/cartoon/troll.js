@@ -1,4 +1,4 @@
-import { footShadow, wave } from "./actor.js";
+import { footShadow, stridingFeet, wave } from "./actor.js";
 import { INK, at, bendOf, blob, oval, polygon, rotated, svg, tube } from "./brush.js";
 
 const SKIN = "#7fb04a";
@@ -12,8 +12,7 @@ const TONGUE = "#e0647c";
 
 const HIP = at(0, -48);
 const HEAD = at(18, -154);
-const STRIDE = 26;
-const STRIDE_LIFT = 20;
+const STRIDE = { length: 26, lift: 20 };
 
 export const TROLL = {
   rest: {
@@ -56,7 +55,7 @@ export const TROLL = {
   draw(brush, pose, clockMs) {
     const hip = at(HIP.x + (pose.hipX ?? 0), HIP.y + (pose.hipY ?? 0));
     const onBody = (x, y) => rotated(at(x + hip.x, y + hip.y - HIP.y), hip, pose.lean);
-    const feet = stridingFeet(pose, clockMs);
+    const feet = stridingFeet(pose, clockMs, STRIDE);
     drawArm(brush, onBody(-48, -102), at(pose.handLx, pose.handLy), -1);
     drawLeg(brush, at(hip.x - 26, hip.y), feet.left);
     drawLeg(brush, at(hip.x + 26, hip.y), feet.right);
@@ -70,21 +69,6 @@ export const TROLL = {
     drawArm(brush, onBody(44, -94), hand, 1);
   },
 };
-
-function stridingFeet(pose, clockMs) {
-  const run = pose.run ?? 0;
-  const phase = (clockMs / 300) * Math.PI * 2;
-  const step = (shift) => ({
-    x: Math.cos(phase + shift) * STRIDE * run,
-    y: -Math.max(0, Math.sin(phase + shift)) * STRIDE_LIFT * run,
-  });
-  const left = step(0);
-  const right = step(Math.PI);
-  return {
-    left: at(pose.footLx + left.x, pose.footLy + left.y),
-    right: at(pose.footRx + right.x, pose.footRy + right.y),
-  };
-}
 
 function drawLeg(brush, from, foot) {
   const ankle = at(foot.x, foot.y - 12);

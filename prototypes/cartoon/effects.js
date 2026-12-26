@@ -1,11 +1,26 @@
-import { INK } from "./brush.js";
+import { INK, createBrush, svg } from "./brush.js";
 
 const GRAVITY = 900;
+const CHARMS = {
+  cross: {
+    color: "#6fe07a",
+    path: svg("M-5 -15 h10 v10 h10 v10 h-10 v10 h-10 v-10 h-10 v-10 h10 z"),
+  },
+  note: {
+    color: "#c79bff",
+    path: svg("M-2 8 V-18 L16 -23 V-13 L4 -10 V10 Q2 18 -7 17 Q-15 15 -12 8 Q-8 4 -2 8 z"),
+  },
+  puck: {
+    color: "#f2c14e",
+    path: svg("M0 -18 L5 -6 L18 -5 L8 3 L12 16 L0 9 L-12 16 L-8 3 L-18 -5 L-5 -6 z"),
+  },
+};
 
 export function createEffects() {
   let particles = [];
   let texts = [];
   let bursts = [];
+  let charms = [];
   let shake = { startMs: 0, ms: 1, size: 0 };
 
   function spray(
@@ -78,6 +93,9 @@ export function createEffects() {
         grows: true,
       });
     },
+    send(kind, from, to, startMs, { ms = 620, arc = 60 } = {}) {
+      charms.push({ kind, from, to, startMs, ms, arc });
+    },
     say(at, nowMs, text, color, size = 34) {
       texts.push({ at, startMs: nowMs, text, color, size });
     },
@@ -94,10 +112,28 @@ export function createEffects() {
       bursts = bursts.filter(({ startMs, ms }) => nowMs - startMs < ms);
       texts = texts.filter(({ startMs }) => nowMs - startMs < 1100);
       particles.forEach((particle) => drawParticle(ctx, particle, nowMs));
+      charms = charms.filter(({ startMs, ms }) => nowMs - startMs < ms);
+      charms
+        .filter(({ startMs }) => nowMs >= startMs)
+        .forEach((charm) => drawCharm(ctx, charm, nowMs));
       bursts.forEach((burst) => drawBurst(ctx, burst, nowMs));
       texts.forEach((text) => drawText(ctx, text, nowMs));
     },
   };
+}
+
+function drawCharm(ctx, { kind, from, to, startMs, ms, arc }, nowMs) {
+  const share = (nowMs - startMs) / ms;
+  const size = Math.min(1, share * 6) * Math.min(1, (1 - share) * 5);
+  ctx.save();
+  ctx.translate(
+    from.x + (to.x - from.x) * share,
+    from.y + (to.y - from.y) * share - Math.sin(share * Math.PI) * arc,
+  );
+  ctx.rotate(Math.sin(share * 9) * 0.25);
+  ctx.scale(size, size);
+  createBrush(ctx).solid(CHARMS[kind].path, CHARMS[kind].color);
+  ctx.restore();
 }
 
 function drawParticle(ctx, particle, nowMs) {

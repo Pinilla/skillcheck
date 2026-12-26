@@ -4,7 +4,7 @@ import { createFight } from "./fight.js";
 const WIDTH = 960;
 const HEIGHT = 540;
 const LONGEST_STEP_MS = 50;
-const ROUND = ["shoot", "smash", "bite", "fire"];
+const ROUND = ["anthem", "shoot", "smash", "strike", "bite", "stitch", "fire", "imps"];
 
 const canvas = document.querySelector("canvas");
 const ctx = canvas.getContext("2d");

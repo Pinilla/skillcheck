@@ -1,4 +1,4 @@
-import { createBrush } from "./brush.js";
+import { at, createBrush } from "./brush.js";
 
 const EASINGS = {
   smooth: (share) => share * share * (3 - 2 * share),
@@ -8,6 +8,7 @@ const EASINGS = {
 };
 const BLINK_EVERY_MS = 3400;
 const BLINK_MS = 130;
+const STRIDE_MS = 300;
 
 export function createActor({ character, place, scale, phase = 0, footwork = () => ({}) }) {
   let clip;
@@ -43,6 +44,7 @@ export function createActor({ character, place, scale, phase = 0, footwork = () 
       clipStartMs = nowMs;
       firedCues = 0;
     },
+    pointAt: (x, y) => at(place.x + x * scale, place.y + y * scale),
     isBusy: () => clip !== undefined,
     advance(nowMs) {
       if (clip === undefined) {
@@ -103,6 +105,20 @@ export function footShadow(ctx, x, radiusX, radiusY, strength) {
   ctx.beginPath();
   ctx.ellipse(x, 0, Math.max(0, radiusX), Math.max(0, radiusY), 0, 0, Math.PI * 2);
   ctx.fill();
+}
+
+export function stridingFeet(pose, clockMs, stride) {
+  const run = pose.run ?? 0;
+  const phase = (clockMs / STRIDE_MS) * Math.PI * 2;
+  const step = (x, y, shift) =>
+    at(
+      x + Math.cos(phase + shift) * stride.length * run,
+      y - Math.max(0, Math.sin(phase + shift)) * stride.lift * run,
+    );
+  return {
+    left: step(pose.footLx, pose.footLy, 0),
+    right: step(pose.footRx, pose.footRy, Math.PI),
+  };
 }
 
 export function wave(clockMs, periodMs, shift = 0) {

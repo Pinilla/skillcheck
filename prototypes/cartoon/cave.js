@@ -62,6 +62,7 @@ function paintStillCave(ctx) {
   ctx.fill(new Path2D(RIGHT_PILLAR));
   ctx.fillStyle = "#1c112e";
   ctx.fill(new Path2D(NEAR_ROCK));
+  paintDimEdges(ctx);
 }
 
 function paintBricks(ctx) {
@@ -113,6 +114,9 @@ function paintFloor(ctx) {
 function paintFrontRocks(ctx) {
   ctx.fillStyle = "#160c24";
   ctx.fill(new Path2D(FRONT_ROCKS));
+}
+
+function paintDimEdges(ctx) {
   const edges = ctx.createRadialGradient(480, 280, 300, 480, 280, 620);
   edges.addColorStop(0, "rgba(14, 6, 24, 0)");
   edges.addColorStop(1, "rgba(14, 6, 24, 0.6)");
