@@ -19,6 +19,8 @@ import type {
 import { createOperation, operationLayout } from "../game/minigames/operation.ts";
 import { createQuickDraw, quickDrawLayout } from "../game/minigames/quick-draw.ts";
 import { createRhythm, rhythmLayout } from "../game/minigames/rhythm.ts";
+import { stitchingLayout } from "../game/minigames/stitching-layout.ts";
+import { createStitching } from "../game/minigames/stitching.ts";
 import { createTypingBurst, typingBurstLayout } from "../game/minigames/typing-burst.ts";
 import { createTypingDefense, typingDefenseLayout } from "../game/minigames/typing-defense.ts";
 import { createTypingLine, typingLineLayout } from "../game/minigames/typing-line.ts";
@@ -30,7 +32,7 @@ import { createCurtain } from "./art/curtain.ts";
 import { drawHud } from "./art/hud.ts";
 import { createPopups } from "./art/popups.ts";
 import type { MinigameScene } from "./minigame-scenes/minigame-scene.ts";
-import { createOperationScene, type Patient } from "./minigame-scenes/operation-scene.ts";
+import { createOperationScene } from "./minigame-scenes/operation-scene.ts";
 import { createReviveScene } from "./minigame-scenes/revive-scene.ts";
 import {
   createCalledShotScene,
@@ -38,6 +40,8 @@ import {
   createQuickDrawScene,
 } from "./minigame-scenes/shooting-scenes.ts";
 import { createSongScene } from "./minigame-scenes/song-scene.ts";
+import { createStitchingScene } from "./minigame-scenes/stitching-scene.ts";
+import type { Patient } from "./minigame-scenes/surgery-art.ts";
 import {
   createGuardScene,
   createSmashScene,
@@ -75,7 +79,6 @@ type Pairing<State extends MinigameState> = {
 
 const INTRO_MS = 3600;
 const PATIENTS: Partial<Record<Action["id"], Patient>> = {
-  stitch: "troll",
   malpractice: "dragon",
 };
 
@@ -135,6 +138,11 @@ function createStartedSession(
         scene: createOperationScene(layout, effects, PATIENTS[action.id] ?? "person"),
       });
     }
+    case "stitching":
+      return bind(action, {
+        game: createStitching(minigame.settings, seed, effects),
+        scene: createStitchingScene(stitchingLayout(minigame.settings, seed), effects),
+      });
     case "quick-draw":
       return bind(action, {
         game: createQuickDraw(minigame.settings, seed, effects, startMs),

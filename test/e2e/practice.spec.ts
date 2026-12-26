@@ -10,6 +10,7 @@ import { ATTACKS } from "../../src/game/defenses/attacks.ts";
 import { NO_EFFECTS } from "../../src/game/effects.ts";
 import type { Point } from "../../src/game/geometry.ts";
 import { operationLayout } from "../../src/game/minigames/operation.ts";
+import { stitchingLayout } from "../../src/game/minigames/stitching-layout.ts";
 import { quickDrawLayout } from "../../src/game/minigames/quick-draw.ts";
 import { LANE_KEYS, rhythmLayout } from "../../src/game/minigames/rhythm.ts";
 import { typingBurstLayout } from "../../src/game/minigames/typing-burst.ts";
@@ -102,7 +103,7 @@ test("fetching the extract and carrying it back finishes it", async ({ page }) =
   await openPracticeMenu(page);
   await startAbility(page, "Extract");
   const path = operationPath("extract");
-  await traceOperationPath(page, path);
+  await tracePath(page, path);
   for (const point of [...path].reverse().slice(1)) {
     await moveTo(page, point, 1);
   }
@@ -155,11 +156,11 @@ test("sitting out both halves of a practice revive leaves the teammate down", as
   await expectResult(page, "FAILED", "The heartbeat never caught.", 50_000);
 });
 
-test("tracing the stitch path without touching a wall finishes it", async ({ page }) => {
+test("sewing through every hole closes the wound", async ({ page }) => {
   await openPracticeMenu(page);
   await startAbility(page, "Stitch");
-  await traceOperationPath(page, everySecondPoint(operationPath("stitch")));
-  await expectResult(page, LANDED, /no wall touches/);
+  await tracePath(page, sewingPath());
+  await expectResult(page, LANDED, /no slips/);
 });
 
 test("cutting straight across the transplant path fails it", async ({ page }) => {
@@ -175,8 +176,8 @@ test("with confused on, the surgeon's needle moves upside down", async ({ page }
   await openPracticeMenu(page);
   await page.getByLabel(/Confused/).check();
   await startAbility(page, "Stitch");
-  await traceOperationPath(page, everySecondPoint(operationPath("stitch")).map(mirroredVertically));
-  await expectResult(page, LANDED, /no wall touches/);
+  await tracePath(page, sewingPath().map(mirroredVertically));
+  await expectResult(page, LANDED, /no slips/);
 });
 
 test("shooting before the signal is a misfire", async ({ page }) => {
@@ -268,15 +269,11 @@ async function pressSpaceAsTheResultAppears(page: Page) {
   await page.keyboard.press(" ");
 }
 
-async function traceOperationPath(page: Page, path: readonly Point[]) {
+async function tracePath(page: Page, path: readonly Point[]) {
   await clickAt(page, path[0]);
   for (const point of path.slice(1)) {
     await moveTo(page, point, 1);
   }
-}
-
-function everySecondPoint(path: readonly Point[]): Point[] {
-  return path.filter((_, index) => index % 2 === 0 || index === path.length - 1);
 }
 
 async function shootTargetOnSignal(page: Page) {
@@ -310,6 +307,11 @@ async function moveTo(page: Page, arenaPoint: Point | undefined, steps: number) 
   }
   const viewPoint = arenaToView(fitArena(VIEWPORT.width, VIEWPORT.height), arenaPoint);
   await page.mouse.move(viewPoint.x, viewPoint.y, { steps });
+}
+
+function sewingPath(): Point[] {
+  const { start, guide } = stitchingLayout(minigameOf("stitch", "stitching").settings, SEED);
+  return [start, ...guide.flat()];
 }
 
 function operationPath(abilityId: string): Point[] {

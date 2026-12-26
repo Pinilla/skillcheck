@@ -91,7 +91,7 @@ Every player can also move and revive.
   - Bumper car: a big shield, and each attack the carnie defends against hits the dragon back.
   - High striker: a fast rush of moles that sets the damage of a mallet swing.
 - Surgeon
-  - Stitch: a small heal on a wide path that forgives a few wall touches.
+  - Stitch: a small heal. Thread the needle and sew a wound shut. It forgives a few slips.
   - Transplant: a big heal on a narrow path that fails on the first touch.
   - Extract: carry a debuff out of a teammate's body along a path, curing it.
   - Malpractice: operate on the dragon for damage, so the surgeon has something to do when nobody is hurt.
@@ -182,7 +182,8 @@ The owner said the grid and tiles didn't work well and wasn't fluid. Three proto
 - Every minigame has a start, since the owner found them rushed (2026-12-25). An ability opens on a curtain with the hero, the name and the instructions, counts 3, 2, 1, and the curtain parts after 3.6 seconds. A dragon attack shows its warning for 2.4 seconds, then a title card and the same countdown over the scene for 2.8 seconds. It ends with a 1.4 second pause. Watchers see the same start. Input before the start does not count.
 - The minigames are also longer. Dragon attacks last about 11 to 13 seconds, up from 8 to 10. Most ability minigames last about 8 to 12 seconds, so part 2's limit of 10 seconds is now a rough guide.
 - Malpractice has a base of 50 damage and allows one wall touch.
-- Each surgeon ability has its own kind of path, since the owner found the games too similar (2026-12-25). Stitch is a thread with three loops that cross over themselves. Transplant is a spiral that winds in to the middle. Extract is a small maze with dead ends, and going into one costs only time. The clock starts with the first click, so the surgeon can study the maze first. Malpractice is a jagged cut that turns in all four directions. Every path can start from any side.
+- Each surgeon ability has its own kind of path, since the owner found the games too similar (2026-12-25). Transplant is a spiral that winds in to the middle. Extract is a small maze with dead ends, and going into one costs only time. The clock starts with the first click, so the surgeon can study the maze first. Malpractice is a jagged cut that turns in all four directions. Every path can start from any side. A trail of small X's shows the path the needle really took.
+- Stitch is its own minigame, because the owner wanted it to capture what stitching is, while the surgeon stays a game of mouse precision and long mouse movements (2026-12-25). The surgeon pulls the thread through the needle's eye, then sews back and forth across the wound: in through a hole on one side, under the wound, and out through a hole on the other. Only the first click is a click. Touching the skin's red edge anywhere but the glowing hole is a slip, and three are forgiven. The wound closes behind each stitch, and the thread stays where the needle went.
 - The gunslinger's targets grow as if they rush at the screen, then shrink away, like an old aim trainer, at the owner's request on 2026-12-25. The size on screen is the size a shot has to hit, and the rings grow and shrink with it. Fan the hammer's targets live 1.5 seconds, up from 1.1. Quick draw's target rushes up once, at the signal. Called shot's weak spot grows and shrinks every 2 seconds.
 - Each ability's card shows its base amount in large, coloured text above the description, at the owner's request on 2026-12-25: red for damage, green for healing, blue for protection and yellow for other help. `src/game/fight/impact.ts` reads the amounts from the fight rules. A crit does up to 1.5 times the base.
 - Practice mode has every dragon attack, played alone.

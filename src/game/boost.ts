@@ -10,6 +10,15 @@ export function boostedMinigame(minigame: AbilityMinigame, power: number): Abili
         kind: "operation",
         settings: { ...minigame.settings, corridorWidth: minigame.settings.corridorWidth * ease },
       };
+    case "stitching":
+      return {
+        kind: "stitching",
+        settings: {
+          ...minigame.settings,
+          holeRadius: minigame.settings.holeRadius * ease,
+          eyeRadius: minigame.settings.eyeRadius * ease,
+        },
+      };
     case "quick-draw":
       return {
         kind: "quick-draw",

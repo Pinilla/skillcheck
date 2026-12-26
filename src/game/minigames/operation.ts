@@ -15,7 +15,6 @@ import {
   createScoringLog,
   failure,
   secondsText,
-  speedScore,
   success,
   toEfficiency,
   type Minigame,
@@ -23,6 +22,8 @@ import {
   type MinigameResult,
   type ScoringEvent,
 } from "./minigame.ts";
+import { surgeonScore } from "./surgeon-score.ts";
+import { createTrail } from "./trail.ts";
 
 export type OperationRoute = "one-way" | "there-and-back";
 
@@ -64,6 +65,7 @@ export type OperationState = {
   touches: number;
   allowedTouches: number;
   progress: number;
+  trail: readonly Point[];
   elapsedMs: number;
   timeLimitMs: number;
   efficiency: number;
@@ -73,7 +75,7 @@ export type OperationState = {
 const SAMPLE_STEP = 4;
 const MINIMUM_PROGRESS_SLACK = 40;
 const PROGRESS_SLACK_IN_CORRIDOR_WIDTHS = 1.5;
-const BASE_SCORE_FOR_FINISHING = 0.4;
+const TRAIL_SPACING = 12;
 
 export function operationLayout(settings: OperationSettings, seed: number): OperationLayout {
   const { path, deadEnds } = generateOperationPath(settings.shape, settings.corridorWidth, seed);
@@ -117,6 +119,7 @@ export function createOperation(
   let result: MinigameResult | undefined;
   let parAnnounced = false;
   const scoring = createScoringLog();
+  const trail = createTrail(TRAIL_SPACING);
 
   function input(event: MinigameInput) {
     if (result !== undefined || event.kind === "key") {
@@ -169,6 +172,7 @@ export function createOperation(
   }
 
   function visit(point: Point, atMs: number) {
+    trail.add(point);
     if (!isInsideWalls(point)) {
       onTrack = false;
       touchWall(point, atMs);
@@ -256,12 +260,13 @@ export function createOperation(
   }
 
   function scoreAt(elapsedMs: number): number {
-    const speed = speedScore(elapsedMs, layout.parTimeMs, layout.timeLimitMs);
-    return clampToUnit(
-      BASE_SCORE_FOR_FINISHING +
-        (1 - BASE_SCORE_FOR_FINISHING) * speed -
-        settings.touchPenalty * touches,
-    );
+    return surgeonScore({
+      elapsedMs,
+      parTimeMs: layout.parTimeMs,
+      timeLimitMs: layout.timeLimitMs,
+      mistakes: touches,
+      mistakePenalty: settings.touchPenalty,
+    });
   }
 
   function efficiency(): number {
@@ -325,6 +330,7 @@ export function createOperation(
       touches,
       allowedTouches: settings.allowedTouches,
       progress: clampToUnit((legIndex + progressLength / layout.length) / layout.legs.length),
+      trail: trail.points(),
       elapsedMs: elapsedMs(),
       timeLimitMs: layout.timeLimitMs,
       efficiency: efficiency(),
