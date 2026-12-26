@@ -1,3 +1,4 @@
+import { countText } from "../wording.ts";
 import type { FightState } from "./state.ts";
 import { averageScore, totalDamageTaken, type FighterStats } from "./stats.ts";
 
@@ -32,32 +33,32 @@ const AWARD_RULES: readonly AwardRule[] = [
   {
     title: "Crit streak",
     measure: (stats) => stats.bestCritStreak,
-    detail: (value) => `${value} crits in a row`,
+    detail: (value) => `${countText(value, "crit")} in a row`,
   },
   {
     title: "Imp exterminator",
     measure: (stats) => stats.impsKilled,
-    detail: (value) => `${value} imps swatted`,
+    detail: (value) => `${countText(value, "imp")} swatted`,
   },
   {
     title: "Untouchable",
     measure: (stats) => stats.perfectDefenses,
-    detail: (value) => `${value} perfect defenses`,
+    detail: (value) => countText(value, "perfect defense"),
   },
   {
     title: "Trick shot",
     measure: (stats) => stats.chokes,
-    detail: (value) => `cost the dragon ${value} attacks`,
+    detail: (value) => `cost the dragon ${countText(value, "attack")}`,
   },
   {
     title: "Medic",
     measure: (stats) => stats.revives,
-    detail: (value) => `${value} revives`,
+    detail: (value) => countText(value, "revive"),
   },
   {
     title: "Crowd pleaser",
     measure: (stats) => stats.inspired,
-    detail: (value) => `inspired allies ${value} times`,
+    detail: (value) => `inspired allies ${countText(value, "time")}`,
   },
   {
     title: "Steady hands",

@@ -8,7 +8,7 @@ import {
   createHeartbeatLead,
   heartbeatFollowLayout,
   heartbeatLeadLayout,
-  type HeartbeatSettings,
+  type HeartbeatLayout,
 } from "../game/minigames/heartbeat.ts";
 import type {
   Minigame,
@@ -188,46 +188,28 @@ function createStartedSession(
         dispose: () => song.stop(),
       });
     }
-    case "heartbeat":
-      return play.leadTaps === undefined
-        ? heartbeatLead(action, minigame.settings, play, clock)
-        : heartbeatFollow(action, minigame.settings, play, clock, play.leadTaps);
+    case "heartbeat": {
+      const { settings } = minigame;
+      const { leadTaps } = play;
+      if (leadTaps === undefined) {
+        const game = createHeartbeatLead(settings, seed, effects, startMs);
+        return bind(action, {
+          game,
+          ...audibleHeart(heartbeatLeadLayout(settings, seed, effects), clock),
+          relayTaps: () => game.state().taps,
+        });
+      }
+      return bind(action, {
+        game: createHeartbeatFollow(settings, seed, effects, startMs, leadTaps),
+        ...audibleHeart(heartbeatFollowLayout(settings, seed, effects, leadTaps), clock),
+      });
+    }
   }
 }
 
-function heartbeatLead(
-  action: Action,
-  settings: HeartbeatSettings,
-  play: MinigamePlay,
-  clock: SessionClock,
-): MinigameSession {
-  const effects: Effects = new Set(play.effects);
-  const layout = heartbeatLeadLayout(settings, play.seed, effects);
-  const game = createHeartbeatLead(settings, play.seed, effects, clock.startMs);
+function audibleHeart(layout: HeartbeatLayout, clock: SessionClock) {
   const thumps = startThumps(layout.pulsesMs, localStart(clock));
-  return bind(action, {
-    game,
-    scene: createReviveScene(layout),
-    relayTaps: () => game.state().taps,
-    dispose: () => thumps.stop(),
-  });
-}
-
-function heartbeatFollow(
-  action: Action,
-  settings: HeartbeatSettings,
-  play: MinigamePlay,
-  clock: SessionClock,
-  leadTaps: readonly number[],
-): MinigameSession {
-  const effects: Effects = new Set(play.effects);
-  const layout = heartbeatFollowLayout(settings, play.seed, effects, leadTaps);
-  const thumps = startThumps(layout.pulsesMs, localStart(clock));
-  return bind(action, {
-    game: createHeartbeatFollow(settings, play.seed, effects, clock.startMs, leadTaps),
-    scene: createReviveScene(layout),
-    dispose: () => thumps.stop(),
-  });
+  return { scene: createReviveScene(layout), dispose: () => thumps.stop() };
 }
 
 function localStart(clock: SessionClock): number {

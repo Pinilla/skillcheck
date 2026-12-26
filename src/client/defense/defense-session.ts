@@ -2,6 +2,7 @@ import { ATTACKS, isPerfect, startDefense } from "../../game/defenses/attacks.ts
 import {
   DEFENSE_INTRO_MS,
   DEFENSE_OUTRO_MS,
+  withMoves,
   type AttackKind,
   type DefenseMove,
   type DefenseSetup,
@@ -9,6 +10,7 @@ import {
   type Verdict,
 } from "../../game/defenses/defense.ts";
 import type { ScoringEvent, ScoringTone } from "../../game/minigames/minigame.ts";
+import { listText } from "../../game/wording.ts";
 import { showInArena } from "../arena-screen.ts";
 import type { Canvas } from "../art/brush.ts";
 import { drawHud } from "../art/hud.ts";
@@ -66,7 +68,6 @@ export function startDefenseSession(options: DefenseSessionOptions): DefenseSess
   const startedAtMs = options.startedAtMs + DEFENSE_INTRO_MS;
   const attack = ATTACKS[setup.attack];
   const running = startDefense(setup);
-  const moves: Record<string, DefenseMove[]> = copyMoves(options.moves);
   const scene = createScene(setup, cast);
   const popups = createPopups();
   const titleCard = createTitleCard(attack, () => scene.hop(performance.now()));
@@ -75,6 +76,7 @@ export function startDefenseSession(options: DefenseSessionOptions): DefenseSess
   const hint = defending ? attack.title : watchingText(setup, cast);
   const announced = new Set<string>();
   const scored: ScoringEvent[] = [];
+  let moves = options.moves;
   let unsent: DefenseMove[] = [];
   let sentAtMs = 0;
   let ended = false;
@@ -90,15 +92,11 @@ export function startDefenseSession(options: DefenseSessionOptions): DefenseSess
       movesSoFar: () => moves,
       record(move) {
         if (move.atMs >= 0 && !ended) {
-          movesFrom(playerId).push(move);
+          moves = withMoves(moves, playerId, [move]);
           unsent.push(move);
         }
       },
     });
-  }
-
-  function movesFrom(defenderId: string): DefenseMove[] {
-    return (moves[defenderId] ??= []);
   }
 
   function sendUnsent(nowMs: number) {
@@ -178,7 +176,7 @@ export function startDefenseSession(options: DefenseSessionOptions): DefenseSess
   document.body.dataset.attack = setup.attack;
   return {
     receive(defenderId, received) {
-      movesFrom(defenderId).push(...received);
+      moves = withMoves(moves, defenderId, received);
     },
     stop() {
       hide();
@@ -204,10 +202,6 @@ function createScene(setup: DefenseSetup, cast: Cast): DefenseScene {
   }
 }
 
-function copyMoves(moves: MovesByDefender): Record<string, DefenseMove[]> {
-  return Object.fromEntries(Object.entries(moves).map(([id, own]) => [id, [...own]]));
-}
-
 function isMineAlone(attack: AttackKind, verdict: Verdict, myId: string | undefined): boolean {
   if (verdict.defenderId !== myId) {
     return false;
@@ -229,5 +223,5 @@ function keyOf({ defenderId, beat, tone, atMs }: Verdict): string {
 }
 
 function watchingText(setup: DefenseSetup, cast: Cast): string {
-  return `Watching ${setup.defenderIds.map((id) => cast.nameOf(id)).join(", ")}`;
+  return `Watching ${listText(setup.defenderIds.map((id) => cast.nameOf(id)))}`;
 }

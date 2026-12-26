@@ -3,6 +3,7 @@ import { LANE_KEYS } from "../game/minigames/rhythm.ts";
 import { isTypedCharacter } from "../game/minigames/typing.ts";
 import { arenaPointOf, showInArena } from "./arena-screen.ts";
 import type { Canvas } from "./art/brush.ts";
+import { isPlainKey } from "./dom.ts";
 import type { MinigameSession } from "./minigame-session.ts";
 import type { Screen } from "./screen.ts";
 
@@ -24,9 +25,8 @@ export function runMinigame(
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    const modified = event.ctrlKey || event.metaKey || event.altKey;
     const key = playedKey(event);
-    if (event.repeat || modified || !isMinigameKey(key)) {
+    if (!isPlainKey(event) || !isMinigameKey(key)) {
       return;
     }
     event.preventDefault();

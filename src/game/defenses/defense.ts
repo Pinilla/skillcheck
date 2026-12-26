@@ -57,6 +57,14 @@ export function movesOf(moves: MovesByDefender, defenderId: string): readonly De
   return moves[defenderId] ?? [];
 }
 
+export function withMoves(
+  moves: MovesByDefender,
+  defenderId: string,
+  added: readonly DefenseMove[],
+): MovesByDefender {
+  return { ...moves, [defenderId]: [...movesOf(moves, defenderId), ...added] };
+}
+
 export function byFierceness<Value>(setup: DefenseSetup, options: ByFierceness<Value>): Value {
   return setup.fierce ? options.fierce : options.calm;
 }

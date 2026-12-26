@@ -1,20 +1,20 @@
 import { REVIVE, type Action } from "../../game/abilities.ts";
 import type { Effect } from "../../game/effects.ts";
 import type { MinigameResult } from "../../game/minigames/minigame.ts";
-import { judge } from "../../game/outcome.ts";
 import type { MinigamePlay } from "../../game/protocol.ts";
 import { randomSeed } from "../../game/random.ts";
 import { ATTACKS, damageFrom, isPerfect } from "../../game/defenses/attacks.ts";
 import type { AttackKind, Verdict } from "../../game/defenses/defense.ts";
 import { startDefenseSession, type DefenseSession } from "../defense/defense-session.ts";
 import { showScene } from "../dom.ts";
+import type { PanelAction } from "../menu-parts.ts";
+import { renderMessagePanel } from "../message-panel.ts";
 import { runMinigame, type RunningMinigame } from "../minigame-runner.ts";
 import { createMinigameSession, type MinigameSession } from "../minigame-session.ts";
 import { fixedSeed } from "../page-options.ts";
-import { renderMessagePanel } from "../room/room-panels.ts";
+import { renderResultPanel } from "../result-panel.ts";
 import type { Screen } from "../screen.ts";
 import { renderPracticeMenu } from "./practice-menu.ts";
-import { renderResultPanel } from "./result-panel.ts";
 
 const PLAYER_ID = "you";
 
@@ -32,21 +32,7 @@ export function openPractice(screen: Screen, ui: HTMLElement, onExit: () => void
   function showMenu() {
     showScene("practice-menu");
     onEscape = exit;
-    renderPracticeMenu(ui, {
-      effects,
-      onToggleEffect: toggleEffect,
-      onPick: play,
-      onDefend: defend,
-      onBack: exit,
-    });
-  }
-
-  function toggleEffect(effect: Effect, on: boolean) {
-    if (on) {
-      effects.add(effect);
-    } else {
-      effects.delete(effect);
-    }
+    renderPracticeMenu(ui, { effects, onPick: play, onDefend: defend, onBack: exit });
   }
 
   function play(action: Action) {
@@ -65,7 +51,7 @@ export function openPractice(screen: Screen, ui: HTMLElement, onExit: () => void
       screen,
       setup: {
         attack,
-        seed: fixedSeed() ?? randomSeed(),
+        seed: nextSeed(),
         defenderIds: [PLAYER_ID],
         eases: {},
         fierce: false,
@@ -92,11 +78,15 @@ export function openPractice(screen: Screen, ui: HTMLElement, onExit: () => void
       text: perfect
         ? `Only ${damage} damage got through, the least this attack can do. In a fight, everyone who defended would strike back.`
         : `${ATTACKS[attack].instructions} A perfect defense takes only ${ATTACKS[attack].leastDamage}.`,
-      actions: [
-        { label: "Again", onClick: () => defend(attack) },
-        { label: "Back to practice", onClick: showMenu },
-      ],
+      actions: againOrBack(() => defend(attack)),
     });
+  }
+
+  function againOrBack(again: () => void): PanelAction[] {
+    return [
+      { label: "Again", onClick: again },
+      { label: "Back to practice", onClick: showMenu },
+    ];
   }
 
   function playReviveLead() {
@@ -128,7 +118,7 @@ export function openPractice(screen: Screen, ui: HTMLElement, onExit: () => void
   }
 
   function playFor(action: Action): MinigamePlay {
-    return { actionId: action.id, seed: fixedSeed() ?? randomSeed(), effects: [...effects] };
+    return { actionId: action.id, seed: nextSeed(), effects: [...effects] };
   }
 
   function abandonMinigame() {
@@ -144,9 +134,7 @@ export function openPractice(screen: Screen, ui: HTMLElement, onExit: () => void
     renderResultPanel(ui, {
       action,
       result,
-      outcome: judge(result, action.critThreshold),
-      primary: { label: "Again", onClick: () => play(action) },
-      secondary: { label: "Back to practice", onClick: showMenu },
+      actions: againOrBack(() => play(action)),
     });
   }
 
@@ -158,4 +146,8 @@ export function openPractice(screen: Screen, ui: HTMLElement, onExit: () => void
 
   document.addEventListener("keydown", onKeyDown);
   showMenu();
+}
+
+function nextSeed(): number {
+  return fixedSeed() ?? randomSeed();
 }

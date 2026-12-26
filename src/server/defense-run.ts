@@ -2,6 +2,8 @@ import { startDefense } from "../game/defenses/attacks.ts";
 import {
   DEFENSE_INTRO_MS,
   DEFENSE_OUTRO_MS,
+  movesOf,
+  withMoves,
   type DefenseMove,
   type MovesByDefender,
 } from "../game/defenses/defense.ts";
@@ -34,7 +36,7 @@ const GRACE_AFTER_END_MS = 4000;
 const MAX_MOVES_PER_DEFENDER = 5000;
 
 export function createDefenseRun(defense: PendingDefense, host: DefenseHost): DefenseRun {
-  const moves: Record<string, DefenseMove[]> = {};
+  let moves: MovesByDefender = {};
   const ready = new Set<string>();
   const done = new Set<string>();
   let startedAtMs: number | undefined;
@@ -98,13 +100,12 @@ export function createDefenseRun(defense: PendingDefense, host: DefenseHost): De
       }
     },
     addMoves(defenderId, added) {
-      const own = moves[defenderId] ?? [];
       const allowed =
         startedAtMs !== undefined &&
         defense.defenderIds.includes(defenderId) &&
-        own.length + added.length <= MAX_MOVES_PER_DEFENDER;
+        movesOf(moves, defenderId).length + added.length <= MAX_MOVES_PER_DEFENDER;
       if (allowed) {
-        moves[defenderId] = [...own, ...added];
+        moves = withMoves(moves, defenderId, added);
       }
       return allowed;
     },

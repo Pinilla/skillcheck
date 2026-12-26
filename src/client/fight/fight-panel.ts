@@ -1,9 +1,11 @@
-import { ABILITIES, CLASS_NAMES, REVIVE, type Ability } from "../../game/abilities.ts";
+import { CLASS_NAMES, REVIVE, abilitiesOf, type Ability } from "../../game/abilities.ts";
 import { ALL_EFFECTS, type Effect } from "../../game/effects.ts";
 import { abilityBlocker, downedTeammates, reviveRefusal } from "../../game/fight/fight.ts";
 import { fighterById, type Fighter, type FightState } from "../../game/fight/state.ts";
+import { clampToUnit } from "../../game/geometry.ts";
+import { countText, percentText } from "../../game/wording.ts";
 import { button, element } from "../dom.ts";
-import { impactLine } from "../menu-parts.ts";
+import { choiceButton, impactLine } from "../menu-parts.ts";
 
 export type TargetChoice = {
   id: string;
@@ -29,6 +31,15 @@ export type FightPanelOptions = {
   onBackToRoom(): void;
   statsShown: boolean;
   onShowStats(): void;
+};
+
+type TurnChoice = {
+  kind: "fight-ability" | "fight-revive";
+  actionId: string;
+  title: string;
+  text: string;
+  blocker: string | undefined;
+  onPick(): void;
 };
 
 const LOG_LINES = 8;
@@ -66,7 +77,7 @@ function headline(fight: FightState): string {
 
 function turnLine({ fight, myId }: FightPanelOptions): string {
   if (fight.outcome !== undefined) {
-    return `The fight lasted ${fight.round} rounds.`;
+    return `The fight lasted ${countText(fight.round, "round")}.`;
   }
   if (fight.activeId === undefined) {
     return "The dragon's turn.";
@@ -104,7 +115,7 @@ function statuses(fighter: Fighter): string {
     ...ALL_EFFECTS.filter((effect) => fighter.debuffs[effect] > 0).map(
       (effect) => `${DEBUFF_NAMES[effect]} (${fighter.debuffs[effect]})`,
     ),
-    fighter.block > 0 ? `Guarded ${Math.round(fighter.block * 100)}%` : "",
+    fighter.block > 0 ? `Guarded ${percentText(fighter.block)}` : "",
     fighter.shield > 0 ? `Shield ${fighter.shield}` : "",
     fighter.hitBack > 0 ? `Hits back ${fighter.hitBack}` : "",
     fighter.mending !== undefined
@@ -117,7 +128,7 @@ function statuses(fighter: Fighter): string {
 
 function meter(fraction: number, className: string): HTMLElement {
   const fill = element("div", { className: "meter-fill" });
-  fill.style.width = `${Math.round(Math.max(0, Math.min(1, fraction)) * 100)}%`;
+  fill.style.width = percentText(clampToUnit(fraction));
   return element("div", { className }, [fill]);
 }
 
@@ -147,17 +158,16 @@ function myAbilities(options: FightPanelOptions): HTMLElement[] {
   if (me === undefined) {
     return [];
   }
-  return ABILITIES.filter((ability) => ability.classId === me.classId).map((ability) => {
-    const blocker = abilityBlocker(options.fight, me.id, ability.id);
-    const picked = button("", () => options.onAbility(ability), "button ability fight-ability");
-    picked.append(
-      element("strong", { text: ability.name }),
-      impactLine(ability.id),
-      element("span", { text: blocker ?? ability.description }),
-    );
-    picked.disabled = blocker !== undefined;
-    return picked;
-  });
+  return abilitiesOf(me.classId).map((ability) =>
+    turnChoice({
+      kind: "fight-ability",
+      actionId: ability.id,
+      title: ability.name,
+      text: ability.description,
+      blocker: abilityBlocker(options.fight, me.id, ability.id),
+      onPick: () => options.onAbility(ability),
+    }),
+  );
 }
 
 function reviveButtons(options: FightPanelOptions): HTMLElement[] {
@@ -165,17 +175,24 @@ function reviveButtons(options: FightPanelOptions): HTMLElement[] {
   if (myId === undefined) {
     return [];
   }
-  return downedTeammates(options.fight, myId).map((downed) => {
-    const blocker = reviveRefusal(options.fight, myId, downed.id);
-    const revive = button("", () => options.onRevive(downed), "button ability fight-revive");
-    revive.append(
-      element("strong", { text: `Revive ${downed.name}` }),
-      impactLine(REVIVE.id),
-      element("span", { text: blocker ?? "They tap their heartbeat, then you tap along." }),
-    );
-    revive.disabled = blocker !== undefined;
-    return revive;
-  });
+  return downedTeammates(options.fight, myId).map((downed) =>
+    turnChoice({
+      kind: "fight-revive",
+      actionId: REVIVE.id,
+      title: `Revive ${downed.name}`,
+      text: "They tap their heartbeat, then you tap along.",
+      blocker: reviveRefusal(options.fight, myId, downed.id),
+      onPick: () => options.onRevive(downed),
+    }),
+  );
+}
+
+function turnChoice({ kind, actionId, title, text, blocker, onPick }: TurnChoice): HTMLElement {
+  const details = [impactLine(actionId), element("span", { text: blocker ?? text })];
+  const choice = choiceButton({ title, details, onPick });
+  choice.classList.add(kind);
+  choice.disabled = blocker !== undefined;
+  return choice;
 }
 
 function targetPicker(options: FightPanelOptions, picking: TargetPicking): HTMLElement[] {
