@@ -7,20 +7,24 @@ import { GUNSLINGER, GUNSLINGER_CLIPS } from "./gunslinger.js";
 import { TROLL, TROLL_CLIPS } from "./troll.js";
 
 const DAMAGE = "#ff5a4a";
-const HERO_SCALE = 0.86;
-const GUNSLINGER_SCALE = 0.95;
-const DRAGON_SCALE = 0.93;
-const GUNSLINGER_PLACE = at(196, 398);
-const TROLL_PLACE = at(334, 486);
-const DRAGON_PLACE = at(706, 470);
-const DRAGON_CHEST = at(640, 306);
-const SMASH_REACH = 192;
-const SMASH_POINT = at(664, 404);
-const MUZZLE = at(300, 292);
-const BITE_REACH = -92;
-const BITE_POINT = at(372, 352);
-const FIRE_MOUTH = at(500, 262);
+const TROLL_SCALE = 0.62;
+const GUNSLINGER_SCALE = 0.68;
+const DRAGON_SCALE = 1.22;
+const GUNSLINGER_PLACE = at(150, 404);
+const TROLL_PLACE = at(286, 484);
+const DRAGON_PLACE = at(724, 514);
+const SMASH_REACH = 246;
+const BITE_REACH = -96;
+const DRAGON_CHEST = pointOn(DRAGON_PLACE, DRAGON_SCALE, at(-71, -176));
+const FIRE_MOUTH = pointOn(DRAGON_PLACE, DRAGON_SCALE, at(-221, -224));
+const MUZZLE = pointOn(GUNSLINGER_PLACE, GUNSLINGER_SCALE, at(110, -112));
+const SMASH_POINT = pointOn(TROLL_PLACE, TROLL_SCALE, at(SMASH_REACH / TROLL_SCALE + 160, -95));
+const BITE_POINT = pointOn(TROLL_PLACE, TROLL_SCALE, at(44, -156));
 const HIT_STOP_MS = 85;
+
+function pointOn(place, scale, offset) {
+  return at(place.x + offset.x * scale, place.y + offset.y * scale);
+}
 
 export function createFight() {
   const cave = createCave();
@@ -34,7 +38,7 @@ export function createFight() {
   const trollActor = createActor({
     character: TROLL,
     place: TROLL_PLACE,
-    scale: HERO_SCALE,
+    scale: TROLL_SCALE,
     phase: 900,
   });
   const dragonActor = createActor({
@@ -116,7 +120,7 @@ export function createFight() {
   }
 
   function breatheFire() {
-    const aim = at(GUNSLINGER_PLACE.x + 60, GUNSLINGER_PLACE.y - 40);
+    const aim = at(GUNSLINGER_PLACE.x, GUNSLINGER_PLACE.y - 50);
     const puffs = Array.from({ length: 34 }, (_, index) => ({
       at: 800 + index * 27,
       run: (nowMs) => effects.fireBreath(at(FIRE_MOUTH.x, FIRE_MOUTH.y + index * 0.4), aim, nowMs),
@@ -124,8 +128,8 @@ export function createFight() {
     const burns = {
       at: 1240,
       run: (nowMs) => {
-        hit(at(TROLL_PLACE.x, TROLL_PLACE.y - 120), "15", 40);
-        hit(at(GUNSLINGER_PLACE.x, GUNSLINGER_PLACE.y - 110), "15", 40);
+        hit(at(TROLL_PLACE.x, TROLL_PLACE.y - 86), "15", 40);
+        hit(at(GUNSLINGER_PLACE.x, GUNSLINGER_PLACE.y - 80), "15", 40);
         trollActor.play(TROLL_CLIPS.hurt(), nowMs);
         if (!down) {
           gunslingerActor.play(GUNSLINGER_CLIPS.hurt(), nowMs);
@@ -144,7 +148,7 @@ export function createFight() {
           run: (nowMs) => {
             enraged = !enraged;
             dragon.setEnraged(enraged);
-            effects.say(at(560, 90), nowMs, enraged ? "RAAAWR!" : "rawr?", "#f2c14e", 46);
+            effects.say(at(400, 110), nowMs, enraged ? "RAAAWR!" : "rawr?", "#f2c14e", 46);
             effects.shake(nowMs, 12, 900);
           },
         },
@@ -158,7 +162,13 @@ export function createFight() {
     const clip = down ? GUNSLINGER_CLIPS.fall() : GUNSLINGER_CLIPS.rise();
     gunslingerActor.play(clip, clockMs);
     if (down) {
-      effects.say(at(GUNSLINGER_PLACE.x, 250), clockMs, "Knocked out!", DAMAGE, 26);
+      effects.say(
+        at(GUNSLINGER_PLACE.x, GUNSLINGER_PLACE.y - 100),
+        clockMs,
+        "Knocked out!",
+        DAMAGE,
+        26,
+      );
     }
   }
 

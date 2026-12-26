@@ -69,7 +69,7 @@ export function createEffects() {
       spray(from, nowMs, {
         count: 7,
         colors: ["#ffe07a", "#ff8a2b", "#e8452f"],
-        speed: 640,
+        speed: 860,
         angle: Math.atan2(to.y - from.y, to.x - from.x),
         spread: 0.34,
         size: 34,

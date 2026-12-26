@@ -5,7 +5,7 @@ const LIGHT_SHIFT = { x: -5, y: -6 };
 const CURVE_STEPS = 10;
 
 export function createBrush(ctx, scale = 1) {
-  const line = OUTLINE / scale;
+  const line = OUTLINE / Math.sqrt(scale);
   const light = { x: LIGHT_SHIFT.x / scale, y: LIGHT_SHIFT.y / scale };
 
   function outline(path, width = line) {
