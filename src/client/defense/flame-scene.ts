@@ -1,36 +1,43 @@
 import { DEFENSE_FLOOR, type DefenseSetup } from "../../game/defenses/defense.ts";
 import {
-  bracingAt,
-  comingBurst,
+  catchersFor,
   currentBurst,
+  flameAt,
   flameLayout,
-  type Bracing,
+  holderAt,
+  nextBurst,
+  type FlameLayout,
+  type FlameState,
+  type Shield,
 } from "../../game/defenses/flame.ts";
+import { clampToUnit, interpolate, type Point } from "../../game/geometry.ts";
 import { INK, at, createBrush, oval, svg, type Canvas } from "../art/brush.ts";
-import { BLUE, RED, STEEL } from "../art/colors.ts";
+import { BLUE, CREAM, GOLD, RED, STEEL } from "../art/colors.ts";
 import { sharedCave } from "../art/cave.ts";
 import { drawPill } from "../art/hud.ts";
-import { drawWords } from "../art/words.ts";
+import { drawPlainWords, drawWords } from "../art/words.ts";
 import {
   DRAGON_MOUTH,
   createDefenders,
   createWatchingDragon,
   type Cast,
   type DefenseScene,
+  type Status,
 } from "./scene-parts.ts";
-
-type Lane = Bracing & { x: number; burning: boolean; warned: boolean };
 
 const BLOCKER_FEET = DEFENSE_FLOOR + 34;
 const NOTICE_MS = 450;
 const PUFFS = 22;
 const SPLASH_FROM = 0.75;
 const SHIELD_Y = BLOCKER_FEET - 162;
+const CARRIED = at(44, BLOCKER_FEET - 62);
+const THROW_HEIGHT = 90;
 const LOW_BREATH = 0.3;
 
 export function createFlameScene(setup: DefenseSetup, cast: Cast): DefenseScene {
   const layout = flameLayout(setup);
   const braced = new Set<string>();
+  let state = flameAt(layout, {}, 0);
   let blowing = 0;
   let wanted = 0;
   let clock = 0;
@@ -54,46 +61,157 @@ export function createFlameScene(setup: DefenseSetup, cast: Cast): DefenseScene 
   for (const { id, x } of layout.blockers) {
     defenders.stand(id, x, BLOCKER_FEET);
   }
+
+  function drawLane(ctx: Canvas, lane: number, nowMs: number, clockMs: number) {
+    const x = layout.blockers[lane]?.x ?? 0;
+    const { breath, blocking } = state.bracings[lane] ?? { breath: 1, blocking: false };
+    if (currentBurst(layout, nowMs)?.lane === lane) {
+      drawFire(ctx, x, blocking, clockMs);
+    }
+    drawPill(ctx, x - 52, BLOCKER_FEET + 38, 104, 17, breath, breath < LOW_BREATH ? RED : BLUE);
+  }
+
   return {
     placeOf: ({ defenderId }) => defenders.headOf(defenderId),
     hop: defenders.hop,
     react: defenders.react,
+    status: ({ nowMs }) => statusFor(layout, state, cast, nowMs),
     draw(ctx, { nowMs, clockMs, moves }) {
       clock = clockMs;
-      const burning = currentBurst(layout, nowMs);
-      const coming = comingBurst(layout, nowMs, NOTICE_MS);
-      const lanes = layout.blockers.map(({ id, x }, lane) => ({
-        ...bracingAt(layout, lane, moves, nowMs),
-        id,
-        x,
-        burning: burning?.lanes.includes(lane) ?? false,
-        warned: coming?.lanes.includes(lane) ?? false,
-      }));
-      wanted = burning === undefined ? 0 : 1;
+      state = flameAt(layout, moves, nowMs);
+      const next = nextBurst(layout, nowMs);
+      const target = layout.blockers[next?.lane ?? -1];
+      wanted = currentBurst(layout, nowMs) === undefined ? 0 : 1;
       braced.clear();
-      lanes.filter(({ blocking }) => blocking).forEach(({ id }) => braced.add(id));
+      layout.blockers
+        .filter((_, lane) => state.bracings[lane]?.blocking)
+        .forEach(({ id }) => braced.add(id));
       sharedCave().drawBehind(ctx, clockMs);
-      lanes.filter(({ warned }) => warned).forEach(({ x }) => drawAimedCone(ctx, x, clockMs));
+      if (target !== undefined && next !== undefined && next.atMs - nowMs < NOTICE_MS) {
+        drawAimedCone(ctx, target.x, clockMs);
+      }
       dragon.draw(ctx, clockMs);
       defenders.draw(ctx, clockMs);
-      lanes.forEach((lane) => drawLane(ctx, lane, clockMs));
+      drawShieldInPlay(ctx, layout, state, nowMs);
+      layout.blockers.forEach((_, lane) => drawLane(ctx, lane, nowMs, clockMs));
+      if (target !== undefined) {
+        drawNextMark(ctx, target.x, clockMs);
+      }
+      drawThrowKeys(ctx, layout, state.shield, cast, nowMs);
     },
   };
 }
 
-function drawLane(ctx: Canvas, { x, breath, blocking, burning, warned }: Lane, clockMs: number) {
-  if (blocking) {
-    drawShield(ctx, x);
+function statusFor(
+  layout: FlameLayout,
+  { shield }: FlameState,
+  { myId }: Cast,
+  nowMs: number,
+): Status {
+  const mine = layout.blockers.findIndex(({ id }) => id === myId);
+  if (mine < 0 || layout.blockers.length === 1) {
+    return {};
   }
-  if (burning) {
-    drawFire(ctx, x, blocking, clockMs);
+  const burning = currentBurst(layout, nowMs)?.lane;
+  const next = nextBurst(layout, nowMs)?.lane;
+  if (holderAt(shield, nowMs) !== mine) {
+    return { signal: next === mine || burning === mine ? "You're next!" : "" };
   }
-  if (warned) {
-    const jolt = Math.abs(Math.sin(clockMs / 70)) * 10;
-    drawWords(ctx, "!", at(x, SHIELD_Y - 66 - jolt), { size: 66, color: RED });
+  if (burning === mine) {
+    return { signal: "Block!" };
   }
-  const breathColor = breath < LOW_BREATH ? RED : BLUE;
-  drawPill(ctx, x - 52, BLOCKER_FEET + 38, 104, 17, breath, breathColor);
+  return { signal: next === undefined || next === mine ? "You have the shield!" : "Throw it!" };
+}
+
+function drawShieldInPlay(
+  ctx: Canvas,
+  layout: FlameLayout,
+  { shield, bracings }: FlameState,
+  nowMs: number,
+) {
+  const holder = holderAt(shield, nowMs);
+  const { from, to, thrownAtMs, landsAtMs } = shield;
+  if (holder === undefined) {
+    const share = clampToUnit((nowMs - thrownAtMs) / (landsAtMs - thrownAtMs));
+    const place = interpolate(carriedAt(layout, from), carriedAt(layout, to), share);
+    drawRoundShield(ctx, at(place.x, place.y - Math.sin(share * Math.PI) * THROW_HEIGHT), share);
+    return;
+  }
+  if (bracings[holder]?.blocking) {
+    drawRaisedShield(ctx, layout.blockers[holder]?.x ?? 0);
+    return;
+  }
+  drawRoundShield(ctx, carriedAt(layout, holder), 0);
+}
+
+function carriedAt({ blockers }: FlameLayout, lane: number): Point {
+  return at((blockers[lane]?.x ?? 0) + CARRIED.x, CARRIED.y);
+}
+
+function drawRoundShield(ctx: Canvas, { x, y }: Point, turn: number) {
+  const brush = createBrush(ctx);
+  brush.turned(at(x, y), turn * Math.PI * 4, () => {
+    brush.solid(oval(0, 0, 36), "#b9763f");
+    brush.outline(svg("M-13 -33 V33 M13 -33 V33"), 3);
+    brush.solid(oval(0, 0, 12), STEEL);
+  });
+}
+
+function drawRaisedShield(ctx: Canvas, x: number) {
+  const brush = createBrush(ctx);
+  ctx.strokeStyle = "rgba(127, 200, 248, 0.55)";
+  ctx.lineWidth = 12;
+  ctx.stroke(oval(x, SHIELD_Y, 78, 38));
+  brush.solid(oval(x, SHIELD_Y, 68, 28), "#b9763f");
+  brush.outline(
+    svg(
+      `M${x - 26} ${SHIELD_Y - 25} V${SHIELD_Y + 25} M${x + 26} ${SHIELD_Y - 25} V${SHIELD_Y + 25}`,
+    ),
+    3,
+  );
+  brush.solid(oval(x, SHIELD_Y - 3, 20, 11), STEEL);
+}
+
+function drawNextMark(ctx: Canvas, x: number, clockMs: number) {
+  const y = SHIELD_Y - 66 - Math.abs(Math.sin(clockMs / 140)) * 9;
+  const brush = createBrush(ctx);
+  brush.solid(svg(`M${x - 17} ${y + 14} H${x + 17} L${x} ${y + 38} z`), RED);
+  drawWords(ctx, "NEXT", at(x, y), { size: 24, color: RED });
+}
+
+function drawThrowKeys(
+  ctx: Canvas,
+  layout: FlameLayout,
+  shield: Shield,
+  { myId }: Cast,
+  nowMs: number,
+) {
+  const holder = holderAt(shield, nowMs);
+  if (holder === undefined || layout.blockers[holder]?.id !== myId) {
+    return;
+  }
+  const catchers = catchersFor(layout, holder);
+  if (catchers === undefined) {
+    return;
+  }
+  if (catchers.left === catchers.right) {
+    drawKey(ctx, layout, catchers.left, catchers.left < holder ? "A" : "D");
+    return;
+  }
+  drawKey(ctx, layout, catchers.left, "A");
+  drawKey(ctx, layout, catchers.right, "D");
+}
+
+function drawKey(ctx: Canvas, { blockers }: FlameLayout, lane: number, key: string) {
+  const x = (blockers[lane]?.x ?? 0) - 62;
+  const y = BLOCKER_FEET - 92;
+  const cap = new Path2D();
+  cap.roundRect(x - 18, y - 18, 36, 36, 8);
+  createBrush(ctx).solid(cap, CREAM);
+  ctx.strokeStyle = GOLD;
+  ctx.lineWidth = 2;
+  ctx.stroke(cap);
+  drawPlainWords(ctx, key, at(x, y + 1), { size: 22, color: INK });
 }
 
 function drawAimedCone(ctx: Canvas, x: number, clockMs: number) {
@@ -133,19 +251,4 @@ function drawFire(ctx: Canvas, x: number, blocked: boolean, clockMs: number) {
       }
     }
   }
-}
-
-function drawShield(ctx: Canvas, x: number) {
-  const brush = createBrush(ctx);
-  ctx.strokeStyle = "rgba(127, 200, 248, 0.55)";
-  ctx.lineWidth = 12;
-  ctx.stroke(oval(x, SHIELD_Y, 78, 38));
-  brush.solid(oval(x, SHIELD_Y, 68, 28), "#b9763f");
-  brush.outline(
-    svg(
-      `M${x - 26} ${SHIELD_Y - 25} V${SHIELD_Y + 25} M${x + 26} ${SHIELD_Y - 25} V${SHIELD_Y + 25}`,
-    ),
-    3,
-  );
-  brush.solid(oval(x, SHIELD_Y - 3, 20, 11), STEEL);
 }

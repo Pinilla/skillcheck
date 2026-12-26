@@ -1,4 +1,4 @@
-import { ATTACKS, isPerfect, startDefense } from "../../game/defenses/attacks.ts";
+import { guideFor, isPerfect, startDefense } from "../../game/defenses/attacks.ts";
 import {
   DEFENSE_INTRO_MS,
   DEFENSE_OUTRO_MS,
@@ -59,21 +59,21 @@ const SOUNDS: Record<AttackKind, VerdictSounds> = {
   tail: { hit: "whip", good: "jump" },
   rocks: { hit: "debris", good: "bonk" },
   imps: { hit: "imps", good: "poof", slip: "whiff" },
-  flame: { hit: "hurt" },
+  flame: { hit: "hurt", good: "clang" },
 };
 
 export function startDefenseSession(options: DefenseSessionOptions): DefenseSession {
   const { screen, setup, cast } = options;
   const { myId } = cast;
   const startedAtMs = options.startedAtMs + DEFENSE_INTRO_MS;
-  const attack = ATTACKS[setup.attack];
+  const guide = guideFor(setup.attack, setup.defenderIds.length);
   const running = startDefense(setup);
   const scene = createScene(setup, cast);
   const popups = createPopups();
-  const titleCard = createTitleCard(attack, () => scene.hop(performance.now()));
+  const titleCard = createTitleCard(guide, () => scene.hop(performance.now()));
   const defending = myId !== undefined && setup.defenderIds.includes(myId);
   const controls = defending ? controlsFor(myId) : undefined;
-  const hint = defending ? attack.title : watchingText(setup, cast);
+  const hint = defending ? guide.title : watchingText(setup, cast);
   const announced = new Set<string>();
   const scored: ScoringEvent[] = [];
   let moves = options.moves;
@@ -108,7 +108,7 @@ export function startDefenseSession(options: DefenseSessionOptions): DefenseSess
   }
 
   function isCertain(verdict: Verdict, nowMs: number): boolean {
-    return isMineAlone(setup.attack, verdict, myId) || nowMs - verdict.atMs >= TEAMMATE_DELAY_MS;
+    return isMineAlone(setup, verdict, myId) || nowMs - verdict.atMs >= TEAMMATE_DELAY_MS;
   }
 
   function announce(verdict: Verdict, clockMs: number) {
@@ -160,9 +160,11 @@ export function startDefenseSession(options: DefenseSessionOptions): DefenseSess
     controls?.sample(nowMs);
     const shownMs = Math.max(0, defending ? nowMs : nowMs - WATCH_DELAY_MS);
     const verdicts = running.judge(moves, shownMs).filter((verdict) => isCertain(verdict, shownMs));
-    scene.draw(ctx, { nowMs: shownMs, clockMs, moves, verdicts });
+    const frame = { nowMs: shownMs, clockMs, moves, verdicts };
+    scene.draw(ctx, frame);
     verdicts.forEach((verdict) => announce(verdict, clockMs));
-    drawHud(ctx, { timeLeft: 1 - shownMs / running.durationMs, hint: nowMs < 0 ? "" : hint });
+    const status = nowMs < 0 ? { hint: "" } : scene.status?.(frame);
+    drawHud(ctx, { timeLeft: 1 - shownMs / running.durationMs, hint, ...status });
     popups.draw(ctx, clockMs);
     titleCard.draw(ctx, clockMs - options.startedAtMs);
     if (nowMs - sentAtMs >= SEND_EVERY_MS) {
@@ -202,20 +204,13 @@ function createScene(setup: DefenseSetup, cast: Cast): DefenseScene {
   }
 }
 
-function isMineAlone(attack: AttackKind, verdict: Verdict, myId: string | undefined): boolean {
-  if (verdict.defenderId !== myId) {
-    return false;
-  }
-  switch (attack) {
-    case "bite":
-    case "tail":
-    case "flame":
-      return true;
-    case "imps":
-      return verdict.tone !== "hit";
-    case "rocks":
-      return false;
-  }
+function isMineAlone(
+  { attack, defenderIds }: DefenseSetup,
+  { defenderId, tone }: Verdict,
+  myId: string | undefined,
+): boolean {
+  const mySwat = attack === "imps" && tone !== "hit";
+  return defenderId === myId && (defenderIds.length === 1 || mySwat);
 }
 
 function keyOf({ defenderId, beat, tone, atMs }: Verdict): string {

@@ -3,7 +3,7 @@ import type { Effect } from "../../game/effects.ts";
 import type { MinigameResult } from "../../game/minigames/minigame.ts";
 import type { MinigamePlay } from "../../game/protocol.ts";
 import { randomSeed } from "../../game/random.ts";
-import { ATTACKS, damageFrom, isPerfect } from "../../game/defenses/attacks.ts";
+import { ATTACKS, damageFrom, guideFor, isPerfect } from "../../game/defenses/attacks.ts";
 import type { AttackKind, Verdict } from "../../game/defenses/defense.ts";
 import { startDefenseSession, type DefenseSession } from "../defense/defense-session.ts";
 import { showScene } from "../dom.ts";
@@ -77,7 +77,7 @@ export function openPractice(screen: Screen, ui: HTMLElement, onExit: () => void
       title: perfect ? "Perfect defense!" : `You took ${damage} damage`,
       text: perfect
         ? `Only ${damage} damage got through, the least this attack can do. In a fight, everyone who defended would strike back.`
-        : `${ATTACKS[attack].instructions} A perfect defense takes only ${ATTACKS[attack].leastDamage}.`,
+        : `${guideFor(attack, 1).instructions} A perfect defense takes only ${ATTACKS[attack].leastDamage}.`,
       actions: againOrBack(() => defend(attack)),
     });
   }

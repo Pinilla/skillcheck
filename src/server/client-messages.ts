@@ -142,9 +142,12 @@ function isDefenseMove(value: unknown): value is DefenseMove {
     case "release":
       return true;
     case "press":
+    case "aim":
       return isPoint(value.at);
     case "steer":
       return isFiniteNumber(value.x);
+    case "throw":
+      return typeof value.toId === "string";
     default:
       return false;
   }

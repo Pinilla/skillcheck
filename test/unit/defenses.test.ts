@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { ATTACKS, startDefense } from "../../src/game/defenses/attacks.ts";
+import { ATTACKS, guideFor, startDefense } from "../../src/game/defenses/attacks.ts";
 import { biteLayout } from "../../src/game/defenses/bite.ts";
 import type {
   AttackKind,
@@ -9,8 +9,8 @@ import type {
   MovesByDefender,
   Verdict,
 } from "../../src/game/defenses/defense.ts";
-import { flameLayout } from "../../src/game/defenses/flame.ts";
-import { impPosition, impsLayout } from "../../src/game/defenses/imps.ts";
+import { flameAt, flameLayout, holderAt } from "../../src/game/defenses/flame.ts";
+import { impPosition, impsLayout, lightAt, rolesAt } from "../../src/game/defenses/imps.ts";
 import { rocksLayout, startingX, walkWithBlanket } from "../../src/game/defenses/rocks.ts";
 import { JUMP_MS, acceptedJumps, tailArrivalMs, tailLayout } from "../../src/game/defenses/tail.ts";
 import { movesOfSkill } from "../support/defense-players.ts";
@@ -136,6 +136,32 @@ describe("the tail whip", () => {
     assert.equal(firstVerdict(setup, [press(arrivalMs - JUMP_MS - 50)])?.tone, "hit");
   });
 
+  describe("with two holding hands", () => {
+    const pair = setupOf("tail", { defenderIds: ["a", "b"] });
+    const { jumpers, sweeps, togetherMs } = tailLayout(pair);
+    const middle = (jumpers[0]!.x + jumpers[1]!.x) / 2;
+    const goodMs = tailArrivalMs(sweeps[0]!, middle) - JUMP_MS / 2;
+    const firstSweep = (moves: MovesByDefender) =>
+      verdictsOf(pair, moves)
+        .filter(({ beat }) => beat === 0)
+        .map(({ text }) => text);
+
+    test("jumping at the same moment clears the tail for both", () => {
+      assert.deepEqual(firstSweep({ a: [press(goodMs)], b: [press(goodMs)] }), ["Hop!", "Hop!"]);
+    });
+
+    test("one who doesn't jump pulls the other down", () => {
+      assert.deepEqual(firstSweep({ a: [press(goodMs)] }), ["Pulled down!", "Oof!"]);
+    });
+
+    test("both trip when their jumps are too far apart, even if each would clear it", () => {
+      const apartMs = togetherMs / 2 + 20;
+      const [first, last] = sweeps[0]!.fromLeft ? ["a", "b"] : ["b", "a"];
+      const moves = { [first!]: [press(goodMs - apartMs)], [last!]: [press(goodMs + apartMs)] };
+      assert.deepEqual(firstSweep(moves), ["Not together!", "Not together!"]);
+    });
+  });
+
   test("a press in mid-air doesn't start another jump", () => {
     assert.deepEqual(acceptedJumps([press(0), press(200), press(700)], Infinity), [0, 700]);
   });
@@ -174,10 +200,44 @@ describe("the imps", () => {
   const swatAtMs = first.atMs + first.flightMs / 2;
   const where = impPosition(layout, first, swatAtMs);
 
-  test("either player can swat an imp aimed at the other", () => {
+  test("the swatter can swat an imp whoever it is flying at", () => {
+    const verdicts = verdictsOf(setup, movesOfSkill(setup, 1, 1));
+    const swats = verdicts.filter(({ beat, tone }) => beat < 2 && tone === "good");
+    assert.deepEqual(
+      swats.map(({ defenderId }) => defenderId),
+      ["a", "a"],
+    );
+    assert.notEqual(layout.imps[0]?.target, layout.imps[1]?.target);
+  });
+
+  test("the one with the lantern can't swat", () => {
     const verdicts = verdictsOf(setup, { b: [press(swatAtMs, where)] });
-    const swat = verdicts.find(({ tone }) => tone === "good");
-    assert.deepEqual([swat?.defenderId, swat?.beat, first.target], ["b", 0, 0]);
+    assert.ok(verdicts.every(({ tone }) => tone === "hit"));
+  });
+
+  test("the two swap jobs after the first half has landed", () => {
+    const { imps, swapAtMs } = layout;
+    const jobs = [0, swapAtMs].map((atMs) => {
+      const roles = rolesAt(layout, atMs);
+      return [roles?.swatter.id, roles?.bearer.id];
+    });
+    assert.deepEqual(jobs, [
+      ["a", "b"],
+      ["b", "a"],
+    ]);
+    assert.ok(imps.every(({ atMs, flightMs }) => atMs > swapAtMs || atMs + flightMs < swapAtMs));
+  });
+
+  test("the light follows the one with the lantern", () => {
+    const aim = (x: number): DefenseMove => ({ kind: "aim", atMs: 100, at: { x, y: 200 } });
+    const moves = { a: [aim(111)], b: [aim(222)] };
+    assert.equal(lightAt(layout, moves, 200).x, 222);
+    assert.equal(lightAt(layout, moves, layout.swapAtMs).x, 111);
+  });
+
+  test("someone alone holds the lantern and swats", () => {
+    const roles = rolesAt(impsLayout(setupOf("imps")), 0);
+    assert.deepEqual([roles?.swatter.id, roles?.bearer.id], ["a", "a"]);
   });
 
   test("a miss stuns, so an instant second swing does nothing", () => {
@@ -190,7 +250,7 @@ describe("the imps", () => {
   });
 
   test("one imp can't be swatted twice", () => {
-    const moves = { a: [press(swatAtMs, where)], b: [press(swatAtMs + 1, where)] };
+    const moves = { a: [press(swatAtMs, where), press(swatAtMs + 1, where)] };
     const beats = verdictsOf(setup, moves)
       .filter(({ tone }) => tone === "good")
       .map(({ beat }) => beat);
@@ -199,13 +259,51 @@ describe("the imps", () => {
 });
 
 describe("the fire breath", () => {
-  test("the last burst covers everyone", () => {
-    const layout = flameLayout(setupOf("flame", { defenderIds: ["a", "b", "c"] }));
-    assert.deepEqual(layout.bursts.at(-1)?.lanes, [0, 1, 2]);
+  const trio = setupOf("flame", { defenderIds: ["a", "b", "c"] });
+  const layout = flameLayout(trio);
+  const holder = layout.firstHolder;
+  const holderId = trio.defenderIds[holder] ?? "";
+  const [catcherId = "", otherId = ""] = trio.defenderIds.filter((id) => id !== holderId);
+  const throwAt = (atMs: number, toId: string): DefenseMove => ({ kind: "throw", atMs, toId });
+  const shieldAt = (moves: MovesByDefender, atMs: number) => {
+    const { shield } = flameAt(layout, moves, atMs);
+    return trio.defenderIds[holderAt(shield, atMs) ?? -1];
+  };
+
+  test("the fire never comes for the same player twice in a row, nor first for the holder", () => {
+    const lanes = [holder, ...layout.bursts.map(({ lane }) => lane)];
+    assert.ok(lanes.every((lane, index) => lane !== lanes[index + 1]));
+  });
+
+  test("a thrown shield is in the air for a moment, then the catcher has it", () => {
+    const moves = { [holderId]: [throwAt(100, catcherId)] };
+    const seen = [50, 200, 700].map((atMs) => shieldAt(moves, atMs));
+    assert.deepEqual(seen, [holderId, undefined, catcherId]);
+  });
+
+  test("someone without the shield can't throw it", () => {
+    const moves = { [catcherId]: [throwAt(100, otherId)] };
+    assert.equal(shieldAt(moves, 700), holderId);
+  });
+
+  test("blocking without the shield doesn't stop the fire", () => {
+    const moves = Object.fromEntries(trio.defenderIds.map((id) => [id, [press(0)]]));
+    const firstBurnt = trio.defenderIds[layout.bursts[0]?.lane ?? 0];
+    const hit = verdictsOf(trio, moves).find(({ tone }) => tone === "hit");
+    assert.equal(hit?.defenderId, firstBurnt);
   });
 
   test("holding the block the whole time runs out of breath", () => {
     const setup = setupOf("flame");
     assert.ok(damageOf(verdictsOf(setup, { a: [press(0)] })) > 0);
+  });
+});
+
+describe("the instructions", () => {
+  test("a shared attack explains itself differently to someone alone", () => {
+    for (const attack of ["tail", "rocks", "imps", "flame"] as const) {
+      const alone = guideFor(attack, 1).instructions;
+      assert.notEqual(alone, guideFor(attack, 2).instructions);
+    }
   });
 });

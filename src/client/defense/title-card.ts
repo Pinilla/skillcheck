@@ -1,4 +1,4 @@
-import type { Attack } from "../../game/defenses/attacks.ts";
+import type { Guide } from "../../game/defenses/attacks.ts";
 import { DEFENSE_INTRO_MS } from "../../game/defenses/defense.ts";
 import { clampToUnit } from "../../game/geometry.ts";
 import { at, type Canvas } from "../art/brush.ts";
@@ -14,7 +14,7 @@ export type TitleCard = {
 const FADE_MS = 600;
 const LINE_HEIGHT = 30;
 
-export function createTitleCard(attack: Attack, onCount: () => void): TitleCard {
+export function createTitleCard(guide: Guide, onCount: () => void): TitleCard {
   const countdown = createCountdown({ at: at(800, 300), startWord: "GO!", onCount });
   return {
     draw(ctx, sinceOpenedMs) {
@@ -24,14 +24,14 @@ export function createTitleCard(attack: Attack, onCount: () => void): TitleCard 
         return;
       }
       ctx.globalAlpha = 1 - fading;
-      drawAttackText(ctx, attack);
+      drawGuide(ctx, guide);
       countdown.draw(ctx, leftMs);
       ctx.globalAlpha = 1;
     },
   };
 }
 
-function drawAttackText(ctx: Canvas, { title, instructions, controls }: Attack) {
+function drawGuide(ctx: Canvas, { title, instructions, controls }: Guide) {
   const lines = wrappedLines(ctx, instructions, 22, 660);
   drawCard(ctx, 110, 40, 740, 112 + lines.length * LINE_HEIGHT);
   drawWords(ctx, title, at(480, 82), { size: 46, color: GOLD });

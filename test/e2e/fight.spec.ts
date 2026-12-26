@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { biteLayout } from "../../src/game/defenses/bite.ts";
-import { skipTurn, startFight } from "../../src/game/fight/fight.ts";
+import type { AttackKind, DefenseMove, DefenseSetup } from "../../src/game/defenses/defense.ts";
+import { resolveDefense, skipTurn, startFight } from "../../src/game/fight/fight.ts";
 import { FIGHT_SETTINGS } from "../../src/game/fight/rules.ts";
 import {
   SEED,
@@ -10,6 +11,9 @@ import {
   test,
   type NewPlayer,
 } from "../support/browser-players.ts";
+import { movesOfSkill } from "../support/defense-players.ts";
+
+type TimedKey = { atMs: number; type: "keydown" | "keyup"; code: string };
 
 test("a quick draw in the fight hurts the dragon and ends the turn", async ({ newPlayer }) => {
   const ann = await soloFight(newPlayer);
@@ -42,9 +46,15 @@ test("blocking every snap of the bite strikes back at the dragon", async ({ newP
   await expect(ann.locator(".fight-log")).toContainText("Perfect defense! Ann strikes back");
 });
 
-test("a teammate watches the bite, then both defend against the fire", async ({ newPlayer }) => {
-  test.setTimeout(100_000);
+test("a teammate watches the bite, then both pass the shield under the fire", async ({
+  newPlayer,
+}) => {
+  test.setTimeout(120_000);
   const { ann, ben } = await fightOfTwo(newPlayer);
+  const fire = attackAfterTheBite();
+  const moves = movesOfSkill(fire, 1, SEED);
+  await playKeysDuring(ann, "flame", keysFor(moves.ann ?? []));
+  await playKeysDuring(ben, "flame", keysFor(moves.ben ?? []));
   await ann.getByRole("button", { name: "Skip turn" }).click();
   await expect(ben.locator("body")).toHaveAttribute("data-fight-turn", "mine");
   await ben.getByRole("button", { name: "Skip turn" }).click();
@@ -56,6 +66,9 @@ test("a teammate watches the bite, then both defend against the fire", async ({ 
   for (const page of [ann, ben]) {
     await expect(page.locator("body")).toHaveAttribute("data-attack", "flame", { timeout: 10_000 });
   }
+  await expect(ann.locator(".fight-log")).toContainText(/Perfect defense! .+ and .+ strike back/, {
+    timeout: 35_000,
+  });
 });
 
 test("a fighter who never defends loses to the dragon", async ({ newPlayer }) => {
@@ -84,29 +97,67 @@ async function blockTheFirstBite(page: Page) {
   if (defense?.attack !== "bite") {
     throw new Error("the first attack is not a bite");
   }
-  const snapTimes = biteLayout(defense)
+  const keys = biteLayout(defense)
     .snaps.filter(({ fake }) => !fake)
-    .map(({ atMs }) => atMs);
-  await page.evaluate((times) => {
-    const pressSpaceAt = (timeStamp: number) => {
-      for (const type of ["keydown", "keyup"]) {
-        const event = new KeyboardEvent(type, { code: "Space", bubbles: true });
+    .flatMap(({ atMs }): TimedKey[] => [
+      { atMs, type: "keydown", code: "Space" },
+      { atMs, type: "keyup", code: "Space" },
+    ]);
+  await playKeysDuring(page, "bite", keys);
+}
+
+function attackAfterTheBite(): DefenseSetup {
+  const party = [
+    { id: "ann", name: "Ann", classId: "gunslinger" as const },
+    { id: "ben", name: "Ben", classId: "troll" as const },
+  ];
+  let fight = startFight(party, SEED);
+  for (const { id } of party) {
+    const update = skipTurn(fight, id);
+    if ("refused" in update) {
+      throw new Error(update.refused);
+    }
+    fight = update.state;
+  }
+  const { defense } = resolveDefense(fight, {}).state;
+  if (defense?.attack !== "flame") {
+    throw new Error("the second attack is not the fire");
+  }
+  return defense;
+}
+
+function keysFor(moves: readonly DefenseMove[]): TimedKey[] {
+  return moves.map(({ kind, atMs }): TimedKey => {
+    if (kind === "throw") {
+      return { atMs, type: "keydown", code: "KeyD" };
+    }
+    return { atMs, type: kind === "press" ? "keydown" : "keyup", code: "Space" };
+  });
+}
+
+async function playKeysDuring(page: Page, attack: AttackKind, keys: readonly TimedKey[]) {
+  await page.evaluate(
+    ([wanted, timedKeys]) => {
+      const send = ({ type, code }: TimedKey, timeStamp: number) => {
+        const event = new KeyboardEvent(type, { code, bubbles: true });
         Object.defineProperty(event, "timeStamp", { value: timeStamp });
         document.dispatchEvent(event);
-      }
-    };
-    const observer = new MutationObserver(() => {
-      if (document.body.dataset.attack !== "bite") {
-        return;
-      }
-      observer.disconnect();
-      const startMs = Number(document.body.dataset.attackStartMs);
-      for (const atMs of times) {
-        setTimeout(() => pressSpaceAt(startMs + atMs), startMs + atMs - performance.now());
-      }
-    });
-    observer.observe(document.body, { attributes: true, attributeFilter: ["data-attack"] });
-  }, snapTimes);
+      };
+      const observer = new MutationObserver(() => {
+        if (document.body.dataset.attack !== wanted) {
+          return;
+        }
+        observer.disconnect();
+        const startMs = Number(document.body.dataset.attackStartMs);
+        for (const key of timedKeys) {
+          const dueMs = startMs + key.atMs;
+          setTimeout(() => send(key, dueMs), dueMs - performance.now());
+        }
+      });
+      observer.observe(document.body, { attributes: true, attributeFilter: ["data-attack"] });
+    },
+    [attack, keys] as const,
+  );
 }
 
 async function soloFight(newPlayer: NewPlayer): Promise<Page> {

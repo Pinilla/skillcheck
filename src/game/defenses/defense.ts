@@ -14,7 +14,9 @@ export type DefenseSetup = {
 export type DefenseMove =
   | { kind: "press"; atMs: number; at: Point }
   | { kind: "release"; atMs: number }
-  | { kind: "steer"; atMs: number; x: number };
+  | { kind: "steer"; atMs: number; x: number }
+  | { kind: "throw"; atMs: number; toId: string }
+  | { kind: "aim"; atMs: number; at: Point };
 
 export type Press = DefenseMove & { kind: "press" };
 
@@ -51,6 +53,10 @@ export function paceOf(setup: DefenseSetup): number {
 
 export function easeOf(setup: DefenseSetup, defenderId: string): number {
   return setup.eases[defenderId] ?? 1;
+}
+
+export function easiestOf(setup: DefenseSetup): number {
+  return Math.max(...setup.defenderIds.map((id) => easeOf(setup, id)));
 }
 
 export function movesOf(moves: MovesByDefender, defenderId: string): readonly DefenseMove[] {

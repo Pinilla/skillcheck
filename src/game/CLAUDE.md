@@ -35,6 +35,8 @@ Add it to `AttackKind`, and the compiler finds most of the rest. Then put it in 
 
 A defense's `judge` is called again on every frame with all moves so far, so it must be a pure function of them. `leastDamage` is what a perfect defense still takes, and a `Verdict` adds damage only for a mistake.
 
+An attack for two or three players has to need teamwork, and it also has to work for someone alone, in practice or as the last one standing. `alone` in `ATTACKS` holds the text for that. A teammate's moves arrive about 0.1 to 0.2 seconds late, so judge by each move's `atMs`, and don't make a rule depend on what a player could see of their teammate at that instant.
+
 ## Fight
 
 The functions in `fight/fight.ts` take a `FightState` and return a new state with events. They work on a cloned draft, so changing the draft is fine. Each event carries `after`, the state at that moment, so the client can move a health bar when the hit lands instead of all at once.
