@@ -1,5 +1,5 @@
 import type { Effects } from "../../game/effects.ts";
-import { pointAlongPolyline, polylineLength, type Point } from "../../game/geometry.ts";
+import { pointAlongPolyline, type Point } from "../../game/geometry.ts";
 import { WALL_THICKNESS } from "../../game/minigames/operation-path.ts";
 import type { OperationLayout, OperationState } from "../../game/minigames/operation.ts";
 import {
@@ -15,39 +15,30 @@ import {
 } from "../art/brush.ts";
 import { HEIGHT, WIDTH, paintedOnce } from "../art/still.ts";
 import type { MinigameScene } from "./minigame-scene.ts";
+import {
+  FLESH,
+  GOLD,
+  STEEL,
+  WALL,
+  drawDarkness,
+  drawHand,
+  drawStartPad,
+  paintPatient,
+  type Patient,
+} from "./surgery-art.ts";
 
-const DRAPE = "#2f8c88";
-const DRAPE_FOLD = "#26736f";
-const FLESH = "#ffc4ae";
-const WALL = "#d5404a";
 const GERM = "#a65ad8";
-const GOLD = "#f2c14e";
-const GO = "#58b85c";
-const STEEL = "#c3cbda";
-const GLOVE = "#7fd3dc";
 const ARROW = "#ef9f8b";
-const STITCH_GAP = 24;
+const TRAIL_CROSS_SIZE = 4;
 const ARROW_GAP = 72;
-const BLIND_LIGHT = 74;
-type Skin = { skin: string; paint(ctx: Canvas, brush: Brush): void };
-
-const PATIENTS = {
-  troll: { skin: "#7fb04a", paint: paintWarts },
-  person: { skin: "#f2b88c", paint: paintFreckles },
-  dragon: { skin: "#f4dc8a", paint: paintBellyPlates },
-};
-
-export type Patient = keyof typeof PATIENTS;
-
 export function createOperationScene(
   layout: OperationLayout,
   effects: Effects,
   patient: Patient,
 ): MinigameScene<OperationState> {
-  const drawTable = paintedOnce((ctx) => paintTable(ctx, layout, PATIENTS[patient]));
+  const drawTable = paintedOnce((ctx) => paintTable(ctx, layout, patient));
   const blind = effects.has("blind");
   const track = tracedCorridors(layout);
-  const length = polylineLength(layout.path);
   return {
     hud: (state) => ({
       timeLeft: 1 - state.elapsedMs / state.timeLimitMs,
@@ -62,9 +53,7 @@ export function createOperationScene(
       if (state.touching) {
         drawBuzz(ctx, track, layout, clockMs);
       }
-      if (layout.route === "one-way" && state.phase !== "waiting") {
-        drawStitches(ctx, layout, state.progress * length);
-      }
+      drawTrail(ctx, state.trail);
       drawStart(ctx, layout, state, clockMs);
       if (blind) {
         drawDarkness(ctx, state.needle ?? state.resumePoint);
@@ -129,27 +118,9 @@ function strokeTrack(ctx: Canvas, track: Path2D, width: number, color: string) {
   ctx.stroke(track);
 }
 
-function paintTable(ctx: Canvas, layout: OperationLayout, { skin, paint }: Skin) {
+function paintTable(ctx: Canvas, layout: OperationLayout, patient: Patient) {
+  paintPatient(ctx, patient);
   const brush = createBrush(ctx);
-  ctx.fillStyle = DRAPE;
-  ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  ctx.fillStyle = DRAPE_FOLD;
-  for (const x of [-20, 150, 330, 540, 720, 890]) {
-    ctx.fill(svg(`M${x} 0 h40 Q${x + 80} 270 ${x + 20} 540 h-46 Q${x + 30} 270 ${x} 0 z`));
-  }
-  const body = blob([
-    [28, 28],
-    [480, 30],
-    [932, 28],
-    [954, 290],
-    [932, 552],
-    [480, 554],
-    [28, 552],
-    [6, 290],
-  ]);
-  brush.solid(body, skin);
-  brush.inside(body, () => paint(ctx, brush));
-  brush.outline(body, 7);
   const track = tracedCorridors(layout);
   const { corridorWidth } = layout;
   strokeTrack(ctx, track, corridorWidth + WALL_THICKNESS * 2 + 9, INK);
@@ -157,41 +128,6 @@ function paintTable(ctx: Canvas, layout: OperationLayout, { skin, paint }: Skin)
   strokeTrack(ctx, track, corridorWidth, FLESH);
   if (layout.deadEnds.length === 0) {
     paintArrows(brush, layout);
-  }
-}
-
-function paintWarts(ctx: Canvas, brush: Brush) {
-  for (const [x, y, radius] of [
-    [70, 250, 9],
-    [890, 330, 11],
-    [905, 180, 7],
-    [60, 420, 7],
-    [500, 96, 8],
-    [300, 505, 7],
-  ] as const) {
-    brush.solid(oval(x, y, radius), "#9cc862");
-  }
-}
-
-function paintFreckles(ctx: Canvas) {
-  ctx.fillStyle = "#d9946a";
-  for (const [x, y] of [
-    [64, 230],
-    [80, 250],
-    [60, 262],
-    [890, 340],
-    [906, 356],
-    [884, 366],
-    [500, 94],
-    [520, 104],
-  ] as const) {
-    ctx.fill(oval(x, y, 4));
-  }
-}
-
-function paintBellyPlates(ctx: Canvas, brush: Brush) {
-  for (let y = 100; y < HEIGHT; y += 74) {
-    brush.outline(svg(`M0 ${y} Q480 ${y + 36} 960 ${y}`), 4);
   }
 }
 
@@ -203,22 +139,25 @@ function drawBuzz(ctx: Canvas, track: Path2D, { corridorWidth }: OperationLayout
   ctx.restore();
 }
 
-function drawStitches(ctx: Canvas, layout: OperationLayout, doneLength: number) {
-  const brush = createBrush(ctx);
-  for (let along = STITCH_GAP; along < doneLength; along += STITCH_GAP) {
-    const { place, angle } = headingAt(layout.path, along);
-    brush.turned(place, angle, () => {
-      brush.outline(svg("M-7 -9 L7 9 M7 -9 L-7 9"), 3.5);
-    });
-  }
+function drawTrail(ctx: Canvas, trail: readonly Point[]) {
+  const crosses = new Path2D();
+  trail.forEach(({ x, y }, index) => {
+    const before = trail[index - 1] ?? { x: x - 1, y };
+    const angle = Math.atan2(y - before.y, x - before.x);
+    for (const slant of [Math.PI / 4, -Math.PI / 4]) {
+      const reachX = Math.cos(angle + slant) * TRAIL_CROSS_SIZE;
+      const reachY = Math.sin(angle + slant) * TRAIL_CROSS_SIZE;
+      crosses.moveTo(x - reachX, y - reachY);
+      crosses.lineTo(x + reachX, y + reachY);
+    }
+  });
+  createBrush(ctx).outline(crosses, 2);
 }
 
 function drawStart(ctx: Canvas, layout: OperationLayout, state: OperationState, clockMs: number) {
   const { x, y } = layout.path[0] ?? state.resumePoint;
-  const brush = createBrush(ctx);
   const pulse = state.phase === "waiting" ? 1 + Math.sin(clockMs / 160) * 0.07 : 1;
-  brush.solid(oval(x, y, layout.padRadius * pulse), GO);
-  brush.flat(svg(`M${x - 5} ${y - 14} h10 v9 h9 v10 h-9 v9 h-10 v-9 h-9 v-10 h9 z`), "#ffffff");
+  drawStartPad(ctx, { x, y }, layout.padRadius * pulse);
 }
 
 function drawGoal(ctx: Canvas, { layout, carrying, goal }: OperationState, clockMs: number) {
@@ -286,14 +225,6 @@ function drawResumePoint(ctx: Canvas, state: OperationState) {
   }
 }
 
-function drawDarkness(ctx: Canvas, light: Point) {
-  const shade = new Path2D();
-  shade.rect(0, 0, WIDTH, HEIGHT);
-  shade.arc(light.x, light.y, BLIND_LIGHT, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(8, 3, 16, 0.97)";
-  ctx.fill(shade, "evenodd");
-}
-
 function drawTool(
   ctx: Canvas,
   { needle, carrying, touching, layout }: OperationState,
@@ -317,10 +248,7 @@ function drawTool(
     ]),
     STEEL,
   );
-  brush.solid(tube({ x: 78, y: 88 }, { x: 88, y: 99 }, { x: 98, y: 111 }, 34, 42), GLOVE);
-  brush.solid(oval(72, 80, 27, 23, 0.7), GLOVE);
-  brush.solid(tube({ x: 74, y: 66 }, { x: 58, y: 52 }, { x: 44, y: 46 }, 17, 13), GLOVE);
-  brush.solid(tube({ x: 58, y: 88 }, { x: 46, y: 76 }, { x: 42, y: 62 }, 17, 13), GLOVE);
+  drawHand(brush);
   brush.solid(oval(0, 0, 5.5), touching ? "#ff5a4a" : "#ffffff");
   ctx.restore();
 }

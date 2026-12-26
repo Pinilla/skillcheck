@@ -3,7 +3,7 @@ import type { Point } from "../geometry.ts";
 import { createRandom, type Random } from "../random.ts";
 import { branchesOff, growTree, longestWalk, type Grid, type GridEdge } from "./grid-tree.ts";
 
-export type PathShape = "loops" | "spiral" | "maze" | "jagged";
+export type PathShape = "spiral" | "maze" | "jagged";
 
 export type OperationPath = {
   path: Point[];
@@ -20,16 +20,6 @@ const AREA = { left: 110, right: 850, top: 104, bottom: 486 };
 const AREA_WIDTH = AREA.right - AREA.left;
 const AREA_HEIGHT = AREA.bottom - AREA.top;
 const GAP_BETWEEN_WALLS = 16;
-
-const THREAD_ROWS = { spacing: 108, right: 796 };
-const LOOP_SPOTS = [
-  { from: 218, to: 372 },
-  { from: 590, to: 735 },
-];
-const LOOP_RADIUS = 50;
-const LOOP_FILLET = 54;
-const LOOP_ARC_STEP = Math.PI / 10;
-const HUMP = { height: 84, halfWidth: 105, steps: 12 };
 
 const SPIRAL_END = 0.1;
 const SPIRAL_STEP = Math.PI / 24;
@@ -55,8 +45,6 @@ export function corridorClearance(corridorWidth: number): number {
 
 function drawShape(shape: PathShape, corridorWidth: number, random: Random): OperationPath {
   switch (shape) {
-    case "loops":
-      return { path: loopedThread(random), deadEnds: [] };
     case "spiral":
       return { path: spiral(corridorWidth, random), deadEnds: [] };
     case "jagged":
@@ -72,68 +60,6 @@ function randomFlip(random: Random): (point: Point) => Point {
   return ({ x, y }) => ({
     x: flipsX ? ARENA.width - x : x,
     y: flipsY ? AREA.top + AREA.bottom - y : y,
-  });
-}
-
-function loopedThread(random: Random): Point[] {
-  const middle = (AREA.top + AREA.bottom) / 2;
-  const humpAt = Math.floor(random.next() * LOOP_SPOTS.length * 2);
-  const upper = threadRow(humpAt, random);
-  const lower = threadRow(humpAt - LOOP_SPOTS.length, random);
-  const half = THREAD_ROWS.spacing / 2;
-  return [
-    ...upper.map(({ x, y }) => ({ x, y: middle - half + y })),
-    ...arc({ x: THREAD_ROWS.right, y: middle }, half, -Math.PI / 2, Math.PI / 2, Math.PI / 8),
-    ...lower.map(({ x, y }) => ({ x, y: middle + half - y })).reverse(),
-  ];
-}
-
-function threadRow(humpAt: number, random: Random): Point[] {
-  return [
-    { x: AREA.left, y: 0 },
-    ...LOOP_SPOTS.flatMap(({ from, to }, spot) => {
-      const x = random.between(from, to);
-      return spot === humpAt ? humpAround(x) : loopAround(x);
-    }),
-    { x: THREAD_ROWS.right, y: 0 },
-  ];
-}
-
-function loopAround(x: number): Point[] {
-  const slant = Math.PI / 4;
-  const reach = LOOP_FILLET * Math.sin(slant);
-  const crossingY = -LOOP_FILLET * (1 - Math.cos(slant));
-  const center = { x, y: crossingY - LOOP_RADIUS * Math.SQRT2 };
-  const rising = arc(
-    { x: x - reach, y: -LOOP_FILLET },
-    LOOP_FILLET,
-    Math.PI / 2,
-    slant,
-    Math.PI / 12,
-  );
-  const falling = rising.map((point) => ({ x: x * 2 - point.x, y: point.y })).reverse();
-  return [
-    ...rising,
-    ...arc(center, LOOP_RADIUS, slant, slant - Math.PI * 1.5, LOOP_ARC_STEP),
-    ...falling,
-  ];
-}
-
-function humpAround(x: number): Point[] {
-  return Array.from({ length: HUMP.steps + 1 }, (_, step) => {
-    const share = step / HUMP.steps;
-    return {
-      x: x + (share * 2 - 1) * HUMP.halfWidth,
-      y: (-HUMP.height * (1 - Math.cos(share * Math.PI * 2))) / 2,
-    };
-  });
-}
-
-function arc(center: Point, radius: number, from: number, to: number, step: number): Point[] {
-  const steps = Math.ceil(Math.abs(to - from) / step);
-  return Array.from({ length: steps + 1 }, (_, index) => {
-    const angle = from + ((to - from) * index) / steps;
-    return { x: center.x + Math.cos(angle) * radius, y: center.y + Math.sin(angle) * radius };
   });
 }
 

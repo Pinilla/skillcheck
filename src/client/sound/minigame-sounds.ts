@@ -10,6 +10,7 @@ type ToneSounds = Partial<Record<ScoringTone, SoundName>>;
 
 const SOUNDS_BY_MINIGAME: Record<AbilityMinigame["kind"], ToneSounds> = {
   operation: { gain: "snip", neutral: "snip", loss: "buzzer" },
+  stitching: { gain: "stitch", neutral: "stitch", loss: "buzzer" },
   "quick-draw": { gain: "gunshot", neutral: "gunshot", loss: "ricochet" },
   "fan-the-hammer": { gain: "gunshot", neutral: "gunshot", loss: "ricochet" },
   "called-shot": { gain: "gunshot", neutral: "gunshot", loss: "ricochet" },

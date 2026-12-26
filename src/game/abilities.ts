@@ -4,6 +4,7 @@ import type { HeartbeatSettings } from "./minigames/heartbeat.ts";
 import type { OperationSettings } from "./minigames/operation.ts";
 import type { QuickDrawSettings } from "./minigames/quick-draw.ts";
 import type { RhythmSettings } from "./minigames/rhythm.ts";
+import type { StitchingSettings } from "./minigames/stitching-layout.ts";
 import type { TypingBurstSettings } from "./minigames/typing-burst.ts";
 import type { TypingDefenseSettings } from "./minigames/typing-defense.ts";
 import type { TypingLineSettings } from "./minigames/typing-line.ts";
@@ -13,6 +14,7 @@ export type ClassId = "troll" | "carnie" | "surgeon" | "gunslinger" | "bard";
 
 export type AbilityMinigame =
   | { kind: "operation"; settings: OperationSettings }
+  | { kind: "stitching"; settings: StitchingSettings }
   | { kind: "quick-draw"; settings: QuickDrawSettings }
   | { kind: "fan-the-hammer"; settings: FanTheHammerSettings }
   | { kind: "called-shot"; settings: CalledShotSettings }
@@ -179,20 +181,19 @@ export const ABILITIES: readonly Ability[] = [
     name: "Stitch",
     classId: "surgeon",
     description:
-      "Heals a little at the start of each of the target's next 3 turns. The path forgives three wall touches.",
+      "Heals a little at the start of each of the target's next 3 turns. Thread the needle and sew the wound shut. Three slips are forgiven.",
     instructions:
-      "Click the green pad, then guide the needle around every loop to the gold pad. Go straight on where the thread crosses itself.",
+      "Click the green pad and pull the thread through the needle's eye. Then sew through each glowing hole without touching the red.",
     critThreshold: 0.9,
     describeOutcome: (percent) => `Stitch heals for ${percent}% of its base amount.`,
     minigame: {
-      kind: "operation",
+      kind: "stitching",
       settings: {
-        shape: "loops",
-        corridorWidth: 40,
-        route: "one-way",
-        carryRadius: 0,
-        allowedTouches: 3,
-        touchPenalty: 0.15,
+        stitches: 7,
+        holeRadius: 18,
+        eyeRadius: 15,
+        allowedSlips: 3,
+        slipPenalty: 0.15,
         ...SURGEON_PATH,
       },
     },

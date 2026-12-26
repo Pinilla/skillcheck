@@ -12,7 +12,14 @@ function settingsOf(abilityId: string, power: number): Record<string, unknown> {
 describe("anthem boost", () => {
   test("an inspired surgeon gets a wider path", () => {
     assert.ok(
-      Number(settingsOf("stitch", 1).corridorWidth) > Number(settingsOf("stitch", 0).corridorWidth),
+      Number(settingsOf("transplant", 1).corridorWidth) >
+        Number(settingsOf("transplant", 0).corridorWidth),
+    );
+  });
+
+  test("an inspired surgeon gets bigger holes to sew through", () => {
+    assert.ok(
+      Number(settingsOf("stitch", 1).holeRadius) > Number(settingsOf("stitch", 0).holeRadius),
     );
   });
 

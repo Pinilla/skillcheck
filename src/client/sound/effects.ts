@@ -13,6 +13,7 @@ export type SoundName =
   | "typo"
   | "word"
   | "snip"
+  | "stitch"
   | "buzzer"
   | "bonk"
   | "clang"
@@ -53,6 +54,7 @@ const RECIPES: Record<SoundName, readonly Voice[]> = {
   typo: [tone("square", 150, 120, 0.1, 0.18)],
   word: [tone("triangle", 660, 990, 0.09, 0.25)],
   snip: [noise("highpass", 4000, 6000, 0.04, 0.3), noise("highpass", 3500, 5000, 0.05, 0.3, 0.07)],
+  stitch: [noise("highpass", 2500, 5200, 0.09, 0.25), tone("sine", 520, 980, 0.1, 0.16)],
   buzzer: [tone("square", 110, 105, 0.35, 0.28), tone("sawtooth", 117, 111, 0.35, 0.2)],
   bonk: [tone("sine", 420, 130, 0.13, 0.6), noise("lowpass", 1500, 400, 0.05, 0.4)],
   clang: [tone("square", 1250, 1180, 0.2, 0.1), tone("triangle", 1870, 1800, 0.3, 0.2)],
