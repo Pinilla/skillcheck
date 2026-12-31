@@ -24,6 +24,7 @@ const HEAD = at(18, -154);
 const STRIDE = { length: 26, lift: 20 };
 
 export const TROLL: Character = {
+  reach: { left: 115, right: 190, up: 265, down: 30 },
   rest: {
     lean: 0,
     headTurn: 0,

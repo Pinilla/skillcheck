@@ -50,6 +50,7 @@ const BUILD: Build = {
   armLength: 27,
   armWidth: 20,
 };
+const REACH = { left: 125, right: 210, up: 310, down: 20 };
 const STRIDE = { length: 20, lift: 16 };
 
 export function createPerson({
@@ -96,6 +97,7 @@ export function createPerson({
   }
 
   return {
+    reach: REACH,
     rest: { ...REST, ...rest },
     idle: (clockMs) => ({ ...breathing(clockMs), ...idle }),
     shadow(ctx, { fallen, rootY }) {
