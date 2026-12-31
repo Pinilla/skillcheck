@@ -11,7 +11,7 @@ type Chord = readonly [root: number, third: number, fifth: number];
 
 export type Song = {
   lute: OscillatorType;
-  chords: readonly Chord[];
+  progressions: readonly (readonly Chord[])[];
   beatsPerChord: number;
   bassWave: OscillatorType;
   padVolume: number;
@@ -40,17 +40,11 @@ const B_FLAT_MAJOR: Chord = [46, 50, 53];
 
 const ANTHEM: Song = {
   lute: "triangle",
-  chords: [
-    C_MAJOR,
-    G_MAJOR,
-    A_MINOR,
-    F_MAJOR,
-    C_MAJOR,
-    G_MAJOR,
-    A_MINOR,
-    F_MAJOR,
-    G_MAJOR,
-    C_MAJOR,
+  progressions: [
+    [...repeated([C_MAJOR, G_MAJOR, A_MINOR, F_MAJOR]), G_MAJOR, C_MAJOR],
+    [...repeated([C_MAJOR, A_MINOR, F_MAJOR, G_MAJOR]), F_MAJOR, C_MAJOR],
+    [...repeated([A_MINOR, F_MAJOR, C_MAJOR, G_MAJOR]), F_MAJOR, C_MAJOR],
+    [...repeated([F_MAJOR, G_MAJOR, C_MAJOR, A_MINOR]), G_MAJOR, C_MAJOR],
   ],
   beatsPerChord: 2,
   bassWave: "square",
@@ -62,7 +56,11 @@ const ANTHEM: Song = {
 
 const DIRGE: Song = {
   lute: "sawtooth",
-  chords: [D_MINOR, B_FLAT_MAJOR, F_MAJOR, A_MINOR, B_FLAT_MAJOR, D_MINOR],
+  progressions: [
+    [D_MINOR, B_FLAT_MAJOR, F_MAJOR, A_MINOR, B_FLAT_MAJOR, D_MINOR],
+    [D_MINOR, F_MAJOR, A_MINOR, B_FLAT_MAJOR, A_MINOR, D_MINOR],
+    [D_MINOR, A_MINOR, B_FLAT_MAJOR, F_MAJOR, A_MINOR, D_MINOR],
+  ],
   beatsPerChord: 2,
   bassWave: "triangle",
   padVolume: 0.09,
@@ -73,7 +71,11 @@ const DIRGE: Song = {
 
 const CLEANSING_CHORD: Song = {
   lute: "sine",
-  chords: [F_MAJOR, C_MAJOR, D_MINOR, G_MAJOR, A_MINOR, F_MAJOR, G_MAJOR, C_MAJOR],
+  progressions: [
+    [F_MAJOR, C_MAJOR, D_MINOR, G_MAJOR, A_MINOR, F_MAJOR, G_MAJOR, C_MAJOR],
+    [C_MAJOR, F_MAJOR, A_MINOR, G_MAJOR, F_MAJOR, D_MINOR, G_MAJOR, C_MAJOR],
+    [A_MINOR, D_MINOR, F_MAJOR, C_MAJOR, D_MINOR, F_MAJOR, G_MAJOR, C_MAJOR],
+  ],
   beatsPerChord: 2,
   bassWave: "sine",
   padVolume: 0.1,
@@ -103,13 +105,22 @@ export function songParts(song: Song, layout: RhythmLayout): TimedVoice[] {
 export function chordAt(song: Song, layout: RhythmLayout, atMs: number): SoundingChord {
   const firstBeatMs = layout.beatTimesMs[0] ?? 0;
   const beat = Math.max(0, Math.floor((atMs - firstBeatMs) / beatLength(layout) + 0.01));
-  const index = Math.floor(beat / song.beatsPerChord) % song.chords.length;
-  const [root, third, fifth] = song.chords[index] ?? C_MAJOR;
+  const chords = progressionOf(song, layout);
+  const index = Math.floor(beat / song.beatsPerChord) % chords.length;
+  const [root, third, fifth] = chords[index] ?? C_MAJOR;
   return {
     bass: hertzOf(root),
     pad: [root, third, fifth].map((note) => hertzOf(note + SEMITONES)),
     lanes: [root, third, fifth, root + SEMITONES].map((note) => hertzOf(note + LUTE_OCTAVE)),
   };
+}
+
+function progressionOf({ progressions }: Song, { tune }: RhythmLayout): readonly Chord[] {
+  return progressions[Math.floor(tune * progressions.length)] ?? [];
+}
+
+function repeated(chords: readonly Chord[]): readonly Chord[] {
+  return [...chords, ...chords];
 }
 
 function beatLength(layout: RhythmLayout): number {

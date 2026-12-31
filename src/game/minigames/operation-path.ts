@@ -1,7 +1,7 @@
 import { ARENA } from "../arena.ts";
-import type { Point } from "../geometry.ts";
+import { distanceBetween, type Point } from "../geometry.ts";
 import { itemAt } from "../lists.ts";
-import { createRandom, type Random } from "../random.ts";
+import { createRandom, pickOne, type Random } from "../random.ts";
 import { branchesOff, growTree, longestWalk, type Grid, type GridEdge } from "./grid-tree.ts";
 
 export type PathShape = "spiral" | "maze" | "jagged";
@@ -10,6 +10,8 @@ export type OperationPath = {
   path: Point[];
   deadEnds: Point[][];
 };
+
+type Outline = (angle: number) => Point;
 
 type BranchingWalk = { walk: number[]; branches: GridEdge[] };
 
@@ -22,9 +24,11 @@ const AREA_WIDTH = AREA.right - AREA.left;
 const AREA_HEIGHT = AREA.bottom - AREA.top;
 const GAP_BETWEEN_WALLS = 16;
 
-const SPIRAL_END = 0.1;
-const SPIRAL_STEP = Math.PI / 24;
-const SPIRAL_RIPPLE = { size: 14, perTurn: 7 };
+const FULL_TURN = Math.PI * 2;
+const SPIRAL = { end: 0.1, stepsPerTurn: 48, mostOffCenter: 40 };
+const OUTLINE = { slimmest: 0.72, shortestReach: 148, attempts: 24 };
+const LOBES = { counts: [2, 3, 4, 5], least: 0.45, most: 0.85 };
+const RIPPLE = { size: 0.03, perTurn: 7 };
 
 const JAGGED = { columns: 8, rows: 4, shortest: 19, mostJitter: 14, attempts: 12 };
 const MAZE = { wandering: 0.6, steps: 13, branchDepth: 3, fewestDeadEndCells: 10, attempts: 16 };
@@ -65,22 +69,78 @@ function randomFlip(random: Random): (point: Point) => Point {
 }
 
 function spiral(corridorWidth: number, random: Random): Point[] {
-  const shrinkPerTurn = corridorClearance(corridorWidth) / (AREA_HEIGHT / 2);
-  const totalAngle = ((1 - SPIRAL_END) / shrinkPerTurn) * Math.PI * 2;
-  const startAngle = random.between(0, Math.PI * 2);
-  const rippleShift = random.between(0, Math.PI * 2);
-  const steps = Math.ceil(totalAngle / SPIRAL_STEP);
+  const outline = roomyOutline(random);
+  const startAngle = random.between(0, FULL_TURN);
+  const middle = {
+    x: ARENA.width / 2 + offCenter(outline, random),
+    y: (AREA.top + AREA.bottom) / 2,
+  };
+  const shrinkPerTurn = corridorClearance(corridorWidth) / narrowestReach(outline);
+  const turns = (1 - SPIRAL.end) / shrinkPerTurn;
+  const steps = Math.ceil(turns * SPIRAL.stepsPerTurn);
   return Array.from({ length: steps + 1 }, (_, step) => {
     const share = step / steps;
-    const angle = startAngle + share * totalAngle;
-    const reach = 1 - share * (1 - SPIRAL_END);
-    const ripple =
-      SPIRAL_RIPPLE.size * reach * Math.sin(angle * SPIRAL_RIPPLE.perTurn + rippleShift);
-    return {
-      x: ARENA.width / 2 + Math.cos(angle) * ((AREA_WIDTH / 2) * reach + ripple),
-      y: (AREA.top + AREA.bottom) / 2 + Math.sin(angle) * (AREA_HEIGHT / 2) * reach,
-    };
+    const { x, y } = outline(startAngle + share * turns * FULL_TURN);
+    const reach = 1 - share * (1 - SPIRAL.end);
+    return { x: middle.x + x * reach, y: middle.y + y * reach };
   });
+}
+
+function roomyOutline(random: Random): Outline {
+  const outlines = Array.from({ length: OUTLINE.attempts }, () =>
+    fittedOutline(lobedOutline(random), random),
+  );
+  return (
+    outlines.find((outline) => narrowestReach(outline) >= OUTLINE.shortestReach) ??
+    outlines.reduce((best, next) => (narrowestReach(next) > narrowestReach(best) ? next : best))
+  );
+}
+
+function lobedOutline(random: Random): Outline {
+  const lobes = pickOne(LOBES.counts, random);
+  const depth = random.between(LOBES.least, LOBES.most) / lobes;
+  const lobeShift = random.between(0, FULL_TURN);
+  const rippleShift = random.between(0, FULL_TURN);
+  return (angle) => {
+    const reach =
+      1 +
+      depth * Math.cos(angle * lobes + lobeShift) +
+      RIPPLE.size * Math.sin(angle * RIPPLE.perTurn + rippleShift);
+    return { x: Math.cos(angle) * reach, y: Math.sin(angle) * reach };
+  };
+}
+
+function fittedOutline(outline: Outline, random: Random): Outline {
+  const points = pointsAround(outline);
+  const width = (AREA_WIDTH / 2) * random.between(OUTLINE.slimmest, 1);
+  const scaleX = width / Math.max(...points.map(({ x }) => Math.abs(x)));
+  const scaleY = AREA_HEIGHT / 2 / Math.max(...points.map(({ y }) => Math.abs(y)));
+  return (angle) => {
+    const { x, y } = outline(angle);
+    return { x: x * scaleX, y: y * scaleY };
+  };
+}
+
+function offCenter(outline: Outline, random: Random): number {
+  const width = Math.max(...pointsAround(outline).map(({ x }) => Math.abs(x)));
+  const room = Math.min(SPIRAL.mostOffCenter, AREA_WIDTH / 2 - width);
+  return random.between(-room, room);
+}
+
+function narrowestReach(outline: Outline): number {
+  const points = pointsAround(outline);
+  return Math.min(
+    ...points.map((point, index) => {
+      const next = itemAt(points, (index + 1) % points.length);
+      return Math.abs(point.x * next.y - point.y * next.x) / distanceBetween(point, next);
+    }),
+  );
+}
+
+function pointsAround(outline: Outline): Point[] {
+  return Array.from({ length: SPIRAL.stepsPerTurn }, (_, step) =>
+    outline((step / SPIRAL.stepsPerTurn) * FULL_TURN),
+  );
 }
 
 function jaggedCut(corridorWidth: number, random: Random): Point[] {

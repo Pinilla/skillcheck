@@ -21,6 +21,7 @@ import {
 const SEED = 4;
 const EARLY_ON_THE_PATH = 60;
 const OUTSIDE_THE_WALL = 45;
+const OUT_OF_THE_PATIENT = { x: 0, y: 0 };
 const NOWHERE = { x: Infinity, y: Infinity };
 const TRANSPLANT = operationSettings("transplant");
 const EXTRACT = operationSettings("extract");
@@ -28,7 +29,7 @@ const MALPRACTICE = operationSettings("malpractice");
 const CUT = { ...MALPRACTICE, allowedTouches: 3 };
 const FORGIVING_CUT = { ...MALPRACTICE, allowedTouches: 99 };
 const EVERY_OPERATION = [TRANSPLANT, EXTRACT, MALPRACTICE];
-const SEEDS = Array.from({ length: 40 }, (_, seed) => seed);
+const SEEDS = Array.from({ length: 200 }, (_, seed) => seed);
 const CUT_LAYOUT = operationLayout(CUT, SEED);
 
 function operationSettings(abilityId: string): OperationSettings {
@@ -146,9 +147,26 @@ describe("operation layout", () => {
     const middle = { x: ARENA.width / 2, y: 295 };
     for (const seed of SEEDS) {
       const path = operationLayout(TRANSPLANT, seed).path;
-      assert.ok(distanceBetween(at(path, path.length - 1), middle) < 60, `seed ${seed}`);
-      assert.ok(distanceBetween(at(path, 0), middle) > 150, `seed ${seed}`);
+      assert.ok(distanceBetween(at(path, path.length - 1), middle) < 85, `seed ${seed}`);
+      assert.ok(distanceBetween(at(path, 0), middle) > 120, `seed ${seed}`);
     }
+  });
+
+  test("the spiral goes around at least one and a half times", () => {
+    for (const seed of SEEDS) {
+      const { path } = operationLayout(TRANSPLANT, seed);
+      const middle = at(path, path.length - 1);
+      const crossings = path.slice(1).filter((point, index) => {
+        const before = at(path, index);
+        return point.y > middle.y !== before.y > middle.y;
+      });
+      assert.ok(crossings.length >= 3, `seed ${seed}`);
+    }
+  });
+
+  test("the spiral takes a different shape from one seed to the next", () => {
+    const lengths = SEEDS.map((seed) => Math.round(operationLayout(TRANSPLANT, seed).length / 20));
+    assert.ok(new Set(lengths).size > 10);
   });
 
   test("neighbouring turns of the spiral keep two walls and a gap between them", () => {
@@ -230,7 +248,7 @@ describe("operation efficiency", () => {
   test("a touch beyond the allowance is logged as the failure", () => {
     const { game, start } = startOperation(TRANSPLANT);
     press(game, start, 0);
-    wanderOffPath(game, start, 10);
+    move(game, OUT_OF_THE_PATIENT, 10);
     assert.deepEqual(texts(game), ["Wall touch! Failed"]);
     assert.equal(game.state().efficiency, 0);
   });
@@ -423,7 +441,7 @@ describe("operation", () => {
   test("transplant fails on the first wall touch", () => {
     const { game, start } = startOperation(TRANSPLANT);
     press(game, start, 0);
-    wanderOffPath(game, start, 10);
+    move(game, OUT_OF_THE_PATIENT, 10);
     assert.equal(game.result()?.summary, "Touched the wall.");
   });
 

@@ -4,9 +4,11 @@ import { abilityById } from "../../src/game/abilities.ts";
 import { ARENA, mirroredVertically } from "../../src/game/arena.ts";
 import { boostedMinigame } from "../../src/game/boost.ts";
 import { NO_EFFECTS, type Effects } from "../../src/game/effects.ts";
-import type { Point } from "../../src/game/geometry.ts";
+import { distanceBetween, interpolate, type Point } from "../../src/game/geometry.ts";
 import type { Minigame } from "../../src/game/minigames/minigame.ts";
 import {
+  isInFlesh,
+  middleOfFlesh,
   stitchingLayout,
   type Gate,
   type StitchingSettings,
@@ -14,7 +16,7 @@ import {
 import { createStitching, type StitchingState } from "../../src/game/minigames/stitching.ts";
 
 const SEED = 42;
-const SEEDS = Array.from({ length: 40 }, (_, seed) => seed);
+const SEEDS = Array.from({ length: 300 }, (_, seed) => seed);
 const MOST_POWER = 1.5;
 const STITCH = stitchSettings(0);
 const LAYOUT = stitchingLayout(STITCH, SEED);
@@ -57,8 +59,8 @@ function besideHole({ center, radius }: Gate): Point {
   return { x: center.x + radius + 8, y: center.y };
 }
 
-function outward({ y }: Point): number {
-  return y < (LAYOUT.flesh.top + LAYOUT.flesh.bottom) / 2 ? -1 : 1;
+function outward({ x, y }: Point): number {
+  return y < middleOfFlesh(LAYOUT.flesh, x) ? -1 : 1;
 }
 
 function pokeBesideFirstHole(game: Minigame<StitchingState>, atMs: number) {
@@ -96,13 +98,38 @@ describe("stitching layout", () => {
     const settings = stitchSettings(MOST_POWER);
     for (const seed of SEEDS) {
       const holes = stitchingLayout(settings, seed).gates.filter(({ kind }) => kind !== "eye");
-      for (const y of new Set(holes.map(({ center }) => center.y))) {
-        const row = holes.filter(({ center }) => center.y === y).map(({ center }) => center.x);
-        row.sort((one, other) => one - other);
-        row.slice(1).forEach((x, index) => {
-          assert.ok(x - (row[index] ?? x) > settings.holeRadius * 2, `seed ${seed}`);
-        });
-      }
+      holes.forEach((hole, index) => {
+        for (const other of holes.slice(index + 1)) {
+          const gap = distanceBetween(hole.center, other.center);
+          assert.ok(gap > settings.holeRadius * 2, `seed ${seed}`);
+        }
+      });
+    }
+  });
+
+  test("the wound curves differently from one seed to the next", () => {
+    const [one, other] = [7, 8].map((seed) => stitchingLayout(STITCH, seed).flesh);
+    assert.ok(one && other);
+    const furthest = Math.max(
+      ...[250, 400, 550, 700].map((x) => Math.abs(middleOfFlesh(one, x) - middleOfFlesh(other, x))),
+    );
+    assert.ok(furthest > 20, `the middles differ by ${furthest}`);
+  });
+
+  test("the thread between two stitches stays outside the skin", () => {
+    for (const seed of SEEDS) {
+      const { gates, guide, flesh } = stitchingLayout(STITCH, seed);
+      gates.forEach(({ kind }, index) => {
+        const [from, turn, to] = guide[index] ?? [];
+        if (kind === "in" && from && turn && to) {
+          for (const [start, end] of [
+            [from, turn],
+            [turn, to],
+          ] as const) {
+            assert.ok(!isInFlesh(interpolate(start, end, 0.5), flesh), `seed ${seed}`);
+          }
+        }
+      });
     }
   });
 

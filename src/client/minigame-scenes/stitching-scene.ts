@@ -1,6 +1,10 @@
 import type { Effects } from "../../game/effects.ts";
-import { clampToUnit, interpolate, type Point } from "../../game/geometry.ts";
-import type { Gate, StitchingLayout } from "../../game/minigames/stitching-layout.ts";
+import { clampToUnit, type Point } from "../../game/geometry.ts";
+import {
+  middleOfFlesh,
+  type Gate,
+  type StitchingLayout,
+} from "../../game/minigames/stitching-layout.ts";
 import type { StitchingState, ThreadSection } from "../../game/minigames/stitching.ts";
 import { INK, createBrush, oval, polygon, polylines, svg, type Canvas } from "../art/brush.ts";
 import { GOLD, RED } from "../art/colors.ts";
@@ -77,9 +81,8 @@ function signalFor(state: StitchingState): string {
 
 function paintTable(ctx: Canvas, layout: StitchingLayout) {
   paintPatient(ctx, "troll");
-  const { left, right, top, bottom } = layout.flesh;
-  const flesh = new Path2D();
-  flesh.rect(left, top, right - left, bottom - top);
+  const { topEdge, bottomEdge } = layout.flesh;
+  const flesh = polygon([...topEdge, ...bottomEdge.toReversed()].map(({ x, y }) => [x, y]));
   createBrush(ctx).outline(flesh, EDGE_WIDTH + 8);
   ctx.fillStyle = FLESH;
   ctx.fill(flesh);
@@ -113,15 +116,14 @@ function createClosing({ flesh, gates, heading }: StitchingLayout) {
 }
 
 function drawWound(ctx: Canvas, { flesh, heading }: StitchingLayout, closedTo: number) {
-  const middle = (flesh.top + flesh.bottom) / 2;
-  const from = { x: flesh.left + WOUND_MARGIN, y: middle };
-  const to = { x: flesh.right - WOUND_MARGIN, y: middle };
+  const from = flesh.left + WOUND_MARGIN;
+  const to = flesh.right - WOUND_MARGIN;
   const upper: Point[] = [];
   const lower: Point[] = [];
   for (let step = 0; step <= WOUND_STEPS; step++) {
     const share = step / WOUND_STEPS;
-    const { x } = interpolate(from, to, share);
-    const y = middle + Math.sin(share * 19) * 5;
+    const x = from + (to - from) * share;
+    const y = middleOfFlesh(flesh, x) + Math.sin(share * 19) * 5;
     const stillOpen = clampToUnit(((x - closedTo) * heading) / CLOSING_SLOPE);
     const half = 2 + WOUND_HALF_HEIGHT * Math.sin(share * Math.PI) ** 0.6 * stillOpen;
     upper.push({ x, y: y - half });

@@ -8,6 +8,8 @@ The order of draws from a `Random` is part of the rules. An extra draw in the mi
 
 Each file exports a layout function and a create function. The layout is everything the seed decides (paths, targets, words, notes). The scene draws from the layout, so the game and the picture agree. `create...` returns a `Minigame`, fed by `input` and `advanceTo`.
 
+Two seeds have to give layouts that a player sees as different, but about as hard. Try a new layout on a few thousand seeds, and look at a dozen of them drawn side by side.
+
 Scores run from 0 to 1. Players see efficiency, 0 to 100, through `toEfficiency`. Report every gain and loss through `createScoringLog`, because popups, sounds and watchers read its events.
 
 | Need | Use |
@@ -18,6 +20,7 @@ Scores run from 0 to 1. Players see efficiency, 0 to 100, through `toEfficiency`
 | A game decided by one shot | `minigames/one-shot.ts` |
 | "1 typo", "no typos", "A, B and C", percentages | `wording.ts` |
 | First, last or nth item that must exist | `lists.ts` |
+| Which notes a song has | `minigames/chart.ts` |
 | Clamping, distances, polylines | `geometry.ts` |
 | Confused's flipped mouse | `aimPoint` in `arena.ts` |
 

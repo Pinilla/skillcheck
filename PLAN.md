@@ -46,6 +46,7 @@ Players act in a fixed order within the player phase for now.
 - TypeScript for both client and server, following the owner's code style: oxlint with `curly: "all"` and Prettier at print width 100.
 - The client draws on a 2D canvas with no drawing library.
 - A Node server talks to clients over WebSockets and owns the fight state, which covers turns, health and boss decisions. Clients send actions and minigame results, and the server applies them.
+- Every play of a minigame has to look different from the last one, at the owner's request, while keeping its theme and its difficulty. A flip or a few pixels of jitter isn't enough.
 - Each minigame starts from a seed the server sends, so every client generates the same targets, paths and notes. The active player's client streams its inputs through the server, and the watching clients replay them on the same seed. Watchers see the minigame a fraction of a second behind, which doesn't matter because they aren't playing.
 - No anti-cheat. The players are friends.
 - Automated tests drive the client in a headless browser with scripted input, so Claude can play through fights without the owner.
@@ -90,7 +91,7 @@ On your turn you use one ability or revive someone, and then your turn is over. 
 **Troll.** A typo costs 5 points in all three games, and a space typed when it isn't the next character is never a typo. Full marks take about 110 words a minute.
 
 - Trash talk: type an insult, such as "Your mother was a lizard and your father smelled of lava". Everyone else takes 50% less damage. It needs a standing teammate.
-- Guard: words fly at a chosen teammate, and the player types each one before it arrives. The teammate takes 80% less damage, so it is the stronger choice for one ally. It sends 17 words, one every 0.5 seconds, each crossing in 2.2 seconds.
+- Guard: words fly at a chosen teammate, and the player types each one before it arrives. The teammate takes 80% less damage, so it is the stronger choice for one ally. It sends 17 words with different first letters, one every 0.5 seconds, each crossing in 2.2 seconds.
 - Smash: type as many battle words as possible in 8 seconds, for 60 damage.
 
 **Carnie.** A carnival worker with a giant mallet, in the style of Tontie. The moles work on the numpad with num lock on or off, on the number row, and on QWE, ASD and ZXC. Moles take one hit and moles in helmets take two. Bombs and bunnies must be left alone. A quick hit is worth full marks and a slow one 60%. A bomb costs 15 points, a bunny 10 and an empty hole 3. A mole climbs out over 0.24 seconds and sinks back over 0.24 seconds, because the owner asked for slower moles and more of them.
@@ -101,8 +102,8 @@ On your turn you use one ability or revive someone, and then your turn is over. 
 
 **Surgeon.** Each ability has its own kind of path, since the owner found the games too similar. Every path can start from any side, and a trail of small X's shows the path the needle really took. The owner wants the surgeon to stay a game of mouse precision and long mouse movements.
 
-- Stitch: heals 15 at the start of each of the target's next 3 turns. Casting it again restarts it. The surgeon pulls the thread through the needle's eye, then sews back and forth across the wound: in through a hole on one side, under the wound, and out through a hole on the other. Only the first click is a click. Touching the skin's red edge anywhere but the glowing hole is a slip, and three are forgiven. The wound closes behind each stitch, and the thread stays where the needle went.
-- Transplant: heals 65, and any healing past full health becomes a shield. The path is a narrow spiral that winds in to the middle, and the first wall touch fails it. Its time limit is 2.1 times par, at a par speed of 300 pixels a second.
+- Stitch: heals 15 at the start of each of the target's next 3 turns. Casting it again restarts it. The surgeon pulls the thread through the needle's eye, then sews back and forth across a wound that curves, leans and spaces its holes differently every time: in through a hole on one side, under the wound, and out through a hole on the other. Only the first click is a click. Touching the skin's red edge anywhere but the glowing hole is a slip, and three are forgiven. The wound closes behind each stitch, and the thread stays where the needle went.
+- Transplant: heals 65, and any healing past full health becomes a shield. The path is a narrow spiral that winds in to the middle, with a new outline every time and at least one and a half turns, and the first wall touch fails it. Its time limit is 2.1 times par, at a par speed of 300 pixels a second.
 - Extract: carry every debuff out of a teammate's body. The path is a small maze with dead ends, and going into one costs only time. The clock starts with the first click, so the surgeon can study the maze first. Two wall touches are allowed.
 - Malpractice: 50 damage, so the surgeon has something to do when nobody is hurt. The path is a jagged cut that turns in all four directions. One wall touch is allowed.
 
@@ -112,7 +113,7 @@ On your turn you use one ability or revive someone, and then your turn is over. 
 - Fan the hammer: ten targets and ten bullets, for 65 damage. Each target lives 1.5 seconds.
 - Called shot: hit a small moving weak spot that grows and shrinks every 2 seconds. The dragon skips its second attack.
 
-**Bard.** Arrows rise from the bottom into four outlines at the top, in the order left, down, up, right, and the player uses the arrow keys. An arrow on the beat is yellow and an arrow on the eighth note between beats is blue, at the owner's request. A chord takes the colour of its timing.
+**Bard.** Arrows rise from the bottom into four outlines at the top, in the order left, down, up, right, and the player uses the arrow keys. An arrow on the beat is yellow and an arrow on the eighth note between beats is blue, at the owner's request. A chord takes the colour of its timing. Every play writes a new chart: two bar rhythms in a random order, and arrows that run in stairs, zigzags, repeats and leaps. The song's chords change too.
 
 - Anthem: makes each ally's next minigame easier, on their turn or the dragon's, with wider paths, bigger targets, slower songs, more time to type and moles that stay up longer.
 - Dirge: weakens both attacks of the dragon's next turn by 40%.
