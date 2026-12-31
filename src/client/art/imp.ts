@@ -7,7 +7,7 @@ const WING = "#2f6470";
 const HORN = "#f7ead0";
 const HOVER = -70;
 
-export const IMP: Character = {
+export const IMP: Omit<Character, "reach"> = {
   rest: { rootY: HOVER, lean: 0, claw: 0, jaw: 0.5 },
   idle(clockMs) {
     return {

@@ -55,6 +55,7 @@ export function createDragon(enragedFromStart = false): Dragon {
     setEnraged(enraged) {
       colors = dragonColors(enraged);
     },
+    reach: { left: 245, right: 335, up: 455, down: 20 },
     rest: {
       lean: 0,
       headX: -84,

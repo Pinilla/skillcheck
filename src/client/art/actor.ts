@@ -1,5 +1,6 @@
 import type { Point } from "../../game/geometry.ts";
 import { at, createBrush, type Brush, type Canvas } from "./brush.ts";
+import { createSprite, type Reach } from "./sprite.ts";
 
 const STILL = {
   rootX: 0,
@@ -49,6 +50,7 @@ export type Pose = typeof STILL;
 export type PoseChange = Partial<Pose>;
 
 export type Character = {
+  reach: Reach;
   rest: PoseChange;
   idle(clockMs: number): PoseChange;
   shadow(ctx: Canvas, pose: Pose): void;
@@ -90,6 +92,7 @@ const EASINGS = {
 const JOINTS = Object.keys(STILL) as (keyof Pose)[];
 const BLINK_EVERY_MS = 3400;
 const BLINK_MS = 130;
+const UNSEEN_CHANGE = 0.005;
 const STRIDE_MS = 300;
 
 export function createActor({
@@ -100,15 +103,16 @@ export function createActor({
   phase = 0,
   posture = () => ({}),
 }: ActorOptions): Actor {
+  const sprite = createSprite(character.reach);
   let clip: Clip | undefined;
   let clipStartMs = 0;
   let firedCues = 0;
+  let lastHeld: PoseChange = {};
 
-  function poseAt(nowMs: number): Pose {
+  function poseAt(nowMs: number, held: PoseChange): Pose {
     const offsets = clip === undefined ? {} : offsetsAt(clip.frames, nowMs - clipStartMs);
     const calm = 1 - (offsets.tense ?? 0);
     const idle = character.idle(nowMs + phase);
-    const held = posture();
     const pose = poseWith(character.rest);
     for (const joint of JOINTS) {
       pose[joint] += (idle[joint] ?? 0) * calm + (offsets[joint] ?? 0) + (held[joint] ?? 0);
@@ -136,6 +140,10 @@ export function createActor({
     }
   }
 
+  function drawFigure(ctx: Canvas, pose: Pose, nowMs: number) {
+    character.draw(createBrush(ctx, scale), pose, nowMs + phase);
+  }
+
   return {
     place,
     play(next, nowMs) {
@@ -147,13 +155,21 @@ export function createActor({
     draw(ctx, nowMs) {
       fireCues(nowMs);
       endClip(nowMs);
-      const pose = poseAt(nowMs);
+      const held = posture();
+      const isResting = clip === undefined && isSamePosture(held, lastHeld);
+      const pose = poseAt(nowMs, held);
+      lastHeld = held;
       ctx.save();
       ctx.translate(place.x + pose.rootX * facing, place.y);
       ctx.scale(scale * facing, scale);
       character.shadow(ctx, pose);
       ctx.translate(0, pose.rootY);
-      character.draw(createBrush(ctx, scale), pose, nowMs + phase);
+      if (isResting) {
+        sprite.show(ctx, nowMs, (canvas) => drawFigure(canvas, pose, nowMs));
+      } else {
+        sprite.expire();
+        drawFigure(ctx, pose, nowMs);
+      }
       ctx.restore();
     },
   };
@@ -161,6 +177,10 @@ export function createActor({
 
 export function poseWith(change: PoseChange): Pose {
   return { ...STILL, ...change };
+}
+
+function isSamePosture(one: PoseChange, other: PoseChange): boolean {
+  return JOINTS.every((joint) => Math.abs((one[joint] ?? 0) - (other[joint] ?? 0)) < UNSEEN_CHANGE);
 }
 
 function isBlinking(clockMs: number): boolean {
