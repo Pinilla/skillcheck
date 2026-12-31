@@ -14,6 +14,7 @@ import {
 } from "./minigame.ts";
 import { timedScore } from "./par-time.ts";
 import {
+  isInFlesh,
   stitchingLayout,
   type Gate,
   type StitchingLayout,
@@ -212,14 +213,10 @@ function isBefore(gate: Gate, point: Point, layout: StitchingLayout): boolean {
     case "eye":
       return (point.x - gate.center.x) * layout.heading < 0;
     case "in":
-      return !isInFlesh(point, layout);
+      return !isInFlesh(point, layout.flesh);
     case "out":
-      return isInFlesh(point, layout);
+      return isInFlesh(point, layout.flesh);
   }
-}
-
-function isInFlesh({ x, y }: Point, { flesh }: StitchingLayout): boolean {
-  return x > flesh.left && x < flesh.right && y > flesh.top && y < flesh.bottom;
 }
 
 function isThrough({ center, radius }: Gate, point: Point): boolean {

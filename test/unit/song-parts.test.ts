@@ -45,6 +45,15 @@ describe("a bard song", () => {
     }
   });
 
+  test("follows different chords in different plays", () => {
+    for (const id of SONG_IDS) {
+      const basses = [0, 0.99].map((tune) =>
+        LAYOUT.beatTimesMs.map((beatMs) => chordAt(songFor(id), { ...LAYOUT, tune }, beatMs).bass),
+      );
+      assert.notDeepEqual(basses[0], basses[1]);
+    }
+  });
+
   test("changes chord every two beats", () => {
     const song = songFor("anthem");
     assert.equal(chordAt(song, LAYOUT, 2000).bass, chordAt(song, LAYOUT, 2500).bass);

@@ -1,7 +1,7 @@
 import type { Effects } from "../effects.ts";
 import { clampToUnit, type Point } from "../geometry.ts";
 import { itemAt } from "../lists.ts";
-import { createRandom, shuffled } from "../random.ts";
+import { createRandom, pickOne, shuffled } from "../random.ts";
 import {
   createScoringLog,
   failure,
@@ -71,7 +71,9 @@ export function typingDefenseLayout(
   effects: Effects,
 ): TypingDefenseLayout {
   const random = createRandom(seed);
-  const texts = shuffled(GUARD_WORDS, random).slice(0, settings.words);
+  const texts = shuffled(GUARD_WORDS, random)
+    .slice(0, settings.words)
+    .map((sameLetterWords) => pickOne(sameLetterWords, random));
   return {
     words: texts.map((text, index) => ({
       text,

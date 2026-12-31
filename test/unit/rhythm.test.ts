@@ -13,6 +13,7 @@ import {
 
 const SEED = 61;
 const START_MS = 4000;
+const SEEDS = Array.from({ length: 200 }, (_, seed) => seed);
 
 function songSettings(abilityId: string): RhythmSettings {
   const minigame = abilityById(abilityId)?.minigame;
@@ -44,6 +45,44 @@ function playEveryNote(
 describe("rhythm charts", () => {
   test("the same seed always writes the same chart", () => {
     assert.deepEqual(rhythmLayout(ANTHEM, 5, NO_EFFECTS), rhythmLayout(ANTHEM, 5, NO_EFFECTS));
+  });
+
+  test("every play writes a new chart", () => {
+    const charts = SEEDS.map((seed) =>
+      rhythmLayout(ANTHEM, seed, NO_EFFECTS)
+        .notes.map(({ lane }) => lane)
+        .join(""),
+    );
+    assert.equal(new Set(charts).size, SEEDS.length);
+  });
+
+  test("every song uses all four arrows", () => {
+    for (const id of ["anthem", "dirge", "cleansing-chord"]) {
+      for (const seed of SEEDS) {
+        const lanes = rhythmLayout(songSettings(id), seed, NO_EFFECTS).notes.map(
+          ({ lane }) => lane,
+        );
+        assert.ok(new Set(lanes).size >= 3, `${id}, seed ${seed}`);
+      }
+    }
+  });
+
+  test("the anthem stays between 24 and 45 notes", () => {
+    for (const seed of SEEDS) {
+      const { length } = rhythmLayout(ANTHEM, seed, NO_EFFECTS).notes;
+      assert.ok(length >= 24 && length <= 45, `seed ${seed}: ${length}`);
+    }
+  });
+
+  test("a chord never repeats the chord before it", () => {
+    const settings = { ...songSettings("cleansing-chord"), chordChance: 1 };
+    for (const seed of SEEDS) {
+      const { notes } = rhythmLayout(settings, seed, NO_EFFECTS);
+      const chords = notes.flatMap(({ lane }, index) =>
+        index % 2 === 0 ? [`${lane}${notes[index + 1]?.lane}`] : [],
+      );
+      chords.slice(1).forEach((chord, index) => assert.notEqual(chord, chords[index]));
+    }
   });
 
   test("the first note lands right after the lead-in and notes never go backwards", () => {

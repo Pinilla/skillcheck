@@ -1,6 +1,7 @@
 import type { Effects } from "../effects.ts";
 import type { Point } from "../geometry.ts";
 import { createRandom, shuffled, type Random } from "../random.ts";
+import { writeChart, type ChartSettings } from "./chart.ts";
 import {
   createScoringLog,
   failure,
@@ -18,12 +19,8 @@ import {
   type TimingWindows,
 } from "./timing.ts";
 
-export type RhythmSettings = {
+export type RhythmSettings = ChartSettings & {
   beatsPerMinute: number;
-  beats: number;
-  notesPerBeat: number;
-  noteChance: number;
-  chordChance: number;
   leadInMs: number;
 };
 
@@ -36,6 +33,7 @@ export type RhythmNote = {
 export type RhythmLayout = {
   notes: RhythmNote[];
   beatTimesMs: number[];
+  tune: number;
   laneKeys: LaneKey[];
   endMs: number;
 };
@@ -78,6 +76,7 @@ export function rhythmLayout(
       { length: settings.beats },
       (_, beat) => settings.leadInMs + beat * beatMs,
     ),
+    tune: random.next(),
     laneKeys: effects.has("confused") ? confusedKeys(random) : [...LANE_KEYS],
     endMs: lastNoteMs + AFTER_LAST_NOTE_MS,
   };
@@ -182,25 +181,11 @@ export function laneNotePosition(note: RhythmNote, msIntoSong: number, approachM
 
 function chartNotes(settings: RhythmSettings, random: Random, beatMs: number): RhythmNote[] {
   const stepMs = beatMs / settings.notesPerBeat;
-  const steps = settings.beats * settings.notesPerBeat;
-  const notes: RhythmNote[] = [];
-  for (let step = 0; step < steps; step++) {
-    if (step > 0 && random.next() >= settings.noteChance) {
-      continue;
-    }
+  return writeChart(settings, random).flatMap(({ step, lanes }) => {
     const atMs = settings.leadInMs + step * stepMs;
     const onBeat = step % settings.notesPerBeat === 0;
-    for (const lane of lanesForStep(settings, random)) {
-      notes.push({ atMs, lane, onBeat });
-    }
-  }
-  return notes;
-}
-
-function lanesForStep(settings: RhythmSettings, random: Random): number[] {
-  const lanes = shuffled([0, 1, 2, 3], random);
-  const size = random.next() < settings.chordChance ? 2 : 1;
-  return lanes.slice(0, size).sort();
+    return lanes.map((lane) => ({ atMs, lane, onBeat }));
+  });
 }
 
 function confusedKeys(random: Random): LaneKey[] {

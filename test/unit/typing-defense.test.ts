@@ -41,6 +41,14 @@ describe("guard", () => {
     assert.equal(new Set(firstLetters).size, firstLetters.length);
   });
 
+  test("two plays share few words", () => {
+    const words = [1, 2].map((seed) =>
+      typingDefenseLayout(SETTINGS, seed, NO_EFFECTS).words.map(({ text }) => text),
+    );
+    const shared = words[0]?.filter((word) => words[1]?.includes(word)) ?? [];
+    assert.ok(shared.length < SETTINGS.words / 2, `shared ${shared.join(", ")}`);
+  });
+
   test("typing every word as it appears blocks them all and scores 1", () => {
     const game = startGuard();
     LAYOUT.words.forEach((_, index) => typeWord(game, wordText(index), spawnTime(index) + 50));
