@@ -1,0 +1,24 @@
+[Unit]
+Description=Skill Check, a co-op boss fight where every action is a minigame
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=skillcheck
+Group=skillcheck
+WorkingDirectory=/opt/skillcheck
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=3500
+ExecStart=/opt/node/bin/node src/server/main.ts
+Restart=on-failure
+RestartSec=5
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
